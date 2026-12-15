@@ -617,7 +617,7 @@ describe("Homeconnect stored login", () => {
   it("ends the start when its data folder cannot be used — one error line, exit code 6 (start-failure standard)", async () => {
     const { writeFileSync } = await import("node:fs");
     const base = dataFolder.path;
-    // A file where the folder's parent should be: no folder can be made below it, for root as well.
+    // A file where the folder's parent should be: no folder and no file can be made below it, for root as well.
     writeFileSync(join(base, "blocker"), "");
     dataFolder.path = join(base, "blocker", "homeconnect.0");
     try {
@@ -1987,7 +1987,12 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
       await vi.advanceTimersByTimeAsync(100);
       await read;
       const file = join(dataFolder.path, "request-times.json");
-      expect(existsSync(file)).toBe(false);
+      type Kept = { windows: Record<string, Record<string, { account?: unknown[] }>> };
+      const day = (): unknown[] =>
+        (JSON.parse(readFileSync(file, "utf8")) as Kept).windows["Home Connect REST API"]?.["86400"]?.account ?? [];
+      // The start wrote back the places it took over (none here) — the read's place follows within a minute, not at once.
+      expect(existsSync(file)).toBe(true);
+      expect(day()).toEqual([]);
       await vi.advanceTimersByTimeAsync(60_000);
       const kept = JSON.parse(readFileSync(file, "utf8")) as { windows: Record<string, Record<string, unknown>> };
       expect(kept.windows["Home Connect REST API"]["86400"]).toEqual({ account: [calls[0].answered] });
