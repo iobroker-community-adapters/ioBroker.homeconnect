@@ -23,7 +23,6 @@ export default class DiagnosticsConfig extends ConfigGeneric<ConfigGenericProps,
         socket={ctx.socket}
         namespace={`${ctx.adapterName}.${ctx.instance}`}
         repository="https://github.com/iobroker-community-adapters/ioBroker.homeconnect"
-        tabIds={["_main", "_expert"]}
       />
     );
   }

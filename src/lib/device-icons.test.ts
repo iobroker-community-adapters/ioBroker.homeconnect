@@ -83,7 +83,8 @@ describe("admin/icons", () => {
     const onDisk = readdirSync(ICON_DIR)
       .filter(f => f.endsWith(".svg"))
       .sort();
-    const mapped = Object.values(ICON_BY_TYPE).sort();
+    // one file per pictogram — two names of one appliance (Hob, Cooktop) share theirs
+    const mapped = [...new Set(Object.values(ICON_BY_TYPE))].sort();
     expect(mapped).toEqual(onDisk);
   });
 

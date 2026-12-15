@@ -65,7 +65,11 @@
     },
     "rename": true,
     "rejectLogin": true,
-    "dropDevice": true
+    "dropDevice": true,
+    "invalidSettings": {
+      "accessMode": "api",
+      "clientID": ""
+    }
   },
   "fixtureLimits": [
     {

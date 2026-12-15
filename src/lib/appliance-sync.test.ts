@@ -262,7 +262,7 @@ class FakePort implements AdapterPort {
     }
     return carried;
   }
-  delObject(id: string): Promise<void> {
+  removeObject(id: string): Promise<void> {
     this.deleted.push(id);
     this.objects.delete(id);
     this.states.delete(id);
@@ -4987,6 +4987,27 @@ describe("ApplianceSync settings definitions (the single-setting endpoint)", () 
     expect(port.writes).toHaveLength(1);
   });
 
+  it("lets the write gate follow what the datapoint says, also for access a list entry declares", async () => {
+    for (const access of ["readWrite", "read"]) {
+      const port = new FakePort();
+      appliance(port, "HA-1", "Kuehlschrank", {
+        type: "FridgeFreezer",
+        status: [],
+        settings: [{ key: TEMP, value: -18, unit: "°C", constraints: { access } }],
+      });
+      port.getResponses.delete(`/api/homeappliances/HA-1/settings/${encodeURIComponent(TEMP)}`);
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      const writable = (
+        port.objects.get("kuehlschrank-1.settings.setpointTemperatureFreezer")?.common as
+          ioBroker.StateCommon | undefined
+      )?.write;
+      await sync.handleWrite(`${NS}.kuehlschrank-1.settings.setpointTemperatureFreezer`, -20);
+      // A datapoint that reads writable is written; one that reads read-only is not — never the one without the other.
+      expect(port.writes.length > 0).toBe(writable === true);
+    }
+  });
+
   it("sends no write for a setting its definition marks read-only", async () => {
     const port = new FakePort();
     storedFridge(port);
@@ -7032,8 +7053,8 @@ describe("readable values (2026-09-28)", () => {
     expect(port.states.get("spueler-1.programs.activeProgram")).toBe("auto2");
   });
 
-  // krobi 2026-12-15 15:57/15:59: "wir haben doch 2!!!!! eine zeigt an was läuft und mit dem anderen kann man die
-  // programme wählen" · "das ist doch unwahr wenn ich programme zur auswahl habe die nicht wählen kann" (decision 31).
+  // krobi 2026-12-15 15:57/15:59: "we have 2 of them! one shows what runs and with the other one you choose the
+  // programs" · "that is untrue when I have programs to choose that cannot be chosen" (decision 31).
   it("adds a program chosen at the appliance to the running program's list only — once, however often it streams", async () => {
     const port = new FakePort();
     appliance(port, "HA-1", "Wt", { type: "WasherDryer", status: [], available: [wd("Cotton")] });

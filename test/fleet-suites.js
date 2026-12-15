@@ -9,7 +9,8 @@
 // Suites (plan specs/2026-10-15-runde-124-plan.html, P5):
 //   "a quiet run and a clean stop"      D7 nothing above debug once the start is done · D10 an unknown message gets an
 //                                       error · D9 a button falls back to false, confirmed — a press the adapter drops
-//                                       itself stays unconfirmed (GV-13), proven by a press alone that reaches nothing ·
+//                                       itself stays unconfirmed (GV-13), proven by a press alone that reaches nothing;
+//                                       a button whose press deletes its own object is carried out (round 174) ·
 //                                       D4 the stop leaves every
 //                                       marker offline, every reason text `Unknown`, the sums at 0/false
 //   (in the same start)                D3 the connection test answers `result` while the counterpart is there and `error` while it
@@ -21,10 +22,20 @@
 //   "a renamed device keeps its name"   D22 the fixture renames a device between two starts; the name follows
 //   "a rejected login shows no connection" D11 (krobi 2026-10-16 07:38: no connection, then offline) after a rejected
 //                                       login info.connection is true only while data still arrives
-//   "a counterpart that answers wrong or refuses" D6 a 500 and an empty 200 · C26b drifted JSON: the adapter runs on,
+//   "wrong settings end the start"      (round 177, the start-failure standard, krobi 2026-11-11 23:32) a start with the
+//                                       settings the adapter refuses (fleet.json suites.invalidSettings) ends with one
+//                                       error line, a notification of the category userActionRequired and exit code 11
+//   "a stop during the start"           (round 177) a stop the moment the adapter emits ready leaves no error line and
+//                                       no exit code 6 — a stop is no start failure
+//   "a data folder it cannot use"       (round 177, adapters with common.dataFolder) the instance's data folder with mode
+//                                       000: the start ends with one error line and exit code 6, or the adapter runs on
+//                                       without an error line — it never ran on after it failed there
+//   "a counterpart that answers wrong or refuses" D6 a 500 and an empty 200 · C26b drifted JSON (an HTTP answer, and
+//                                       since round 177 a message over UDP, a WebSocket or MQTT): the adapter runs on,
 //                                       deletes no object and empties no value the clean start had (round 148) beyond
 //                                       what the same restart with right answers empties (round 163),
-//                                       each met by a restart (network hook,
+//                                       each met by a restart that plays the fixtures of the clean start again, so
+//                                       a request that follows an incoming one is met too (round 174; network hook,
 //                                       section 7 `fault`: the first answer to each request wrong, the repeat right),
 //                                       red as well when the wrong answers reached no request past the first one of a
 //                                       clean start · D21 after a 429 with retry-after 97 no call to that host before
@@ -36,9 +47,11 @@
 //   "every call to a hung counterpart ends" D21 a start with every counterpart hung, held until each call of its first
 //                                       window ended or outlived the deadline: every call that hung — there and in the
 //                                       hang suites of the template — ended within the deadline while its process lived
-//   "every writable datapoint reaches the adapter" D10 (no start) every writable state of the inventory reached the
-//                                       adapter's stateChange in this run (resource probe; the commands of the
-//                                       template's suite "a command nobody answers stays unconfirmed")
+//   "every writable datapoint reaches the adapter" D10 every writable state of the inventory reached the adapter's
+//                                       stateChange (resource probe): with the template's suite "a command nobody
+//                                       answers stays unconfirmed" in the run its commands, read over the whole run (no
+//                                       start); without it (round 173) a start of its own and one write to every
+//                                       writable datapoint, read from that start on
 //   "every limit holds when it is pressed" (round 171) every window of every counterpart in src/lib/api-limits.json
 //                                       once more with a lowered maximum (press-hook.js: half the most calls one lane
 //                                       held in the calibration, round 172 — the same play with the declared table),
@@ -46,15 +59,27 @@
 //                                       command to every writable datapoint, the counterparts gone and back, a restart
 //                                       like the host's: no lane above the lowered maximum, one lane at it, every
 //                                       process loaded the declaration
-//   "the whole run"                     (no start, round 157) D4 nothing is written after the unload callback in any stop
+//   "every device manager dialog runs to its end" D23 (round 187, adapters with
+//                                       common.supportedMessages.deviceManager) every message the admin's device manager
+//                                       sends — the instance, the devices, the details, every control and every action
+//                                       with each dialog answered as the user does, DIALOG_SECRET in every password
+//                                       field — gets its answer, and every dialog ends; what its log lines carry S8 judges
+//   "the whole run"                  (no start, round 157) D4 nothing is written after the unload callback in any stop
 //                                       of the run (resource probe) · D17 no datagram to 255.255.255.255, and every own
 //                                       address it names to others is the chosen one (network hook, section 8) · round
-//                                       171: no lane of any installation above a declared limit, any window, sliding
+//                                       171: no lane of any installation above a declared limit, any window, sliding ·
+//                                       round 174 (the standard for secrets): no field named like a secret in clear
+//                                       text in a file of the instance's data folder and none at all in its ioBroker
+//                                       file storage (read when each suite ends) · no log line of the adapter, at any
+//                                       level, carries the clear text of a secret (resource probe; one line says
+//                                       what the log watch could follow)
 const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert");
 // round 172 (R172-21): which counterpart a call belongs to — one reading, shared with test/network-hook.js
 const { privateHost, fits } = require("./counterparts.js");
+// round 187 (R187-15): what the device manager play types into a password field — the resource probe knows it as a secret
+const { DIALOG_SECRET } = require("./resource-probe.js");
 
 // D7: how long the run stays watched after its start is done — several cycles of every fleet poll.
 const QUIET_WINDOW_MS = 60000;
@@ -85,7 +110,11 @@ const SUM_ALL = /^info\.[a-z][A-Za-z0-9]*AllOnline$/;
 const RENAME_SWITCH = "INVENTORY_RENAME";
 const REJECT_LOGIN_SWITCH = "INVENTORY_REJECT_LOGIN";
 const DROP_DEVICE_SWITCH = "INVENTORY_DROP_DEVICE";
-const KEYS = ["connectionTest", "groupSwitches", "rename", "rejectLogin", "dropDevice"];
+const KEYS = ["connectionTest", "groupSwitches", "rename", "rejectLogin", "dropDevice", "invalidSettings"];
+// Round 177 (the start-failure standard, krobi 2026-11-11 23:32): how long a start that is to fail may take to end —
+// src/lib/start-failure.ts ends it right after the cleanup — and the category a settings error is notified under.
+const START_FAIL_MS = 60000;
+const SETTINGS_CATEGORY = "userActionRequired";
 // D6 (one device gone): how long the suite holds the dropped device — several cycles of every fleet poll (round 157: the
 // wrong answers hold by FAULT_IDLE_MS/FAULT_CAP_MS below, the comment named that suite).
 const FAULT_HOLD_MS = 60000;
@@ -164,6 +193,7 @@ const FS = {
   readFileSync: fs.readFileSync,
   statSync: fs.statSync,
   existsSync: fs.existsSync,
+  appendFileSync: fs.appendFileSync,
 };
 // The state of the run between two suites. `suite`, `start`, `reads`, `cleared`, `read` and `wrote` belong to the suite
 // running: its title, its start, what it read of an earlier suite, whether it removed the instance data before its
@@ -405,6 +435,159 @@ function pathOf(file) {
 const inside = (full, dir) => Boolean(full && dir) && (full === dir || full.startsWith(`${dir}${path.sep}`));
 const resources = () => (run.contract?.RESOURCE_DIR ? path.resolve(run.contract.RESOURCE_DIR) : "");
 const instanceData = () => (run.testDir ? path.join(run.testDir, "iobroker-data", `${run.adapter}.0`) : "");
+// Round 174 (the standard for secrets, rule sentences S6 and S7; krobi 2026-11-11 18:17 on the research of the same day):
+// a secret the adapter learns or generates lies encrypted in a file of the instance's data folder (master
+// src/lib/data-file.ts, the stored form `{ "$encrypted": … }`) and nowhere in the instance's ioBroker file storage, which
+// the web adapter hands out over HTTP. What is a secret by its name is the list of scripts/check-object-inventory.py —
+// the repository checker's, joined and read without regard to case as there; a test holds both lists equal. A secret is
+// a text: a number or a switch under such a name is a setting. The files are read when a suite ends (finishSuite) — the
+// next suite removes the data folder before its adapter starts.
+const SECRET_NAME_PHRASES = [
+  "^.*api.?key$",
+  "^.*credential$",
+  "^pass$",
+  "^.*passwd$",
+  "^.*password$",
+  "^.*passwort$",
+  "^.*pin$",
+  "^private.*",
+  "^private_pw$",
+  "^psk$",
+  "^pwd$",
+  "^.*secret$",
+  "^.*token$",
+];
+const SECRET_NAME = new RegExp(SECRET_NAME_PHRASES.join("|"), "i");
+/**
+ * Whether a name is a secret: it or its singular (the name without its final s) meets the list (round 189, R189-28) — the
+ * list's anchor `$` let every plural through, `oauth2Tokens` of ioBroker's OAuth component among them. The same rule as
+ * `is_secret_name` of scripts/check-object-inventory.py.
+ *
+ * @param {string} name the field's name
+ * @returns {boolean} true for a secret
+ */
+function isSecretName(name) {
+  return SECRET_NAME.test(name) || (/s$/i.test(name) && SECRET_NAME.test(name.slice(0, -1)));
+}
+const SEALED = "$encrypted";
+const fileStorage = () => (run.testDir ? path.join(run.testDir, "iobroker-data", "files", `${run.adapter}.0`) : "");
+/**
+ * The fields named like a secret in a JSON value, at any depth — an entry of a list under the list's path.
+ *
+ * @param {unknown} node the value
+ * @param {string} [at] the path so far
+ * @returns {Array<[string, unknown]>} path and value of each field
+ */
+function secretFields(node, at = "") {
+  if (Array.isArray(node)) {
+    return node.flatMap(item => secretFields(item, at));
+  }
+  if (!node || typeof node !== "object") {
+    return [];
+  }
+  return Object.entries(node).flatMap(([name, value]) => [
+    .../** @type {Array<[string, unknown]>} */ (isSecretName(name) ? [[`${at}${name}`, value]] : []),
+    ...secretFields(value, `${at}${name}.`),
+  ]);
+}
+/**
+ * Each file below `dir` that holds JSON: its path relative to `dir` and its value. A file that is no JSON has no field.
+ *
+ * @param {string} dir the folder (a missing one holds nothing)
+ * @returns {Array<[string, unknown]>} path and value
+ */
+function jsonFilesOf(dir) {
+  /** @type {Array<[string, unknown]>} */
+  const out = [];
+  const walk = (at, rel) => {
+    let entries = [];
+    try {
+      entries = FS.readdirSync(at, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const name = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) {
+        walk(path.join(at, e.name), name);
+        continue;
+      }
+      try {
+        out.push([name, JSON.parse(FS.readFileSync(path.join(at, e.name), "utf8"))]);
+      } catch {
+        // no JSON, or gone since the listing
+      }
+    }
+  };
+  if (dir) {
+    walk(dir, "");
+  }
+  return out;
+}
+/**
+ * What the two places hold against the standard: in the data folder a field named like a secret with a text the master
+ * did not seal (clear, or encrypted by the adapter itself — no reader can tell the two apart),
+ * in the file storage such a field with a text at all — in clear or in the stored form of the master.
+ *
+ * @param {string} dataDir the instance's data folder
+ * @param {string} storageDir the instance's folder of the ioBroker file storage
+ * @returns {{ files: number, lines: string[] }} the JSON files read and one line per field
+ */
+function secretFileFindings(dataDir, storageDir) {
+  const text = v => typeof v === "string" && v !== "";
+  const stored = v => Boolean(v) && typeof v === "object" && text(/** @type {Record<string, unknown>} */ (v)[SEALED]);
+  const data = jsonFilesOf(dataDir);
+  const storage = jsonFilesOf(storageDir);
+  return {
+    files: data.length + storage.length,
+    lines: [
+      ...data.flatMap(([file, value]) =>
+        secretFields(value)
+          .filter(([, v]) => text(v))
+          .map(([field]) => `data folder ${file}: \`${field}\` is a text the master did not seal`),
+      ),
+      ...storage.flatMap(([file, value]) =>
+        secretFields(value)
+          .filter(([, v]) => text(v) || stored(v))
+          .map(([field]) => `file storage ${file}: \`${field}\``),
+      ),
+    ],
+  };
+}
+/**
+ * Round 174 (S8): what the log watch of the resource probe could follow in a run, as one line — the sources it learned a
+ * clear text from, and the sources that carried one too short to follow (test/resource-probe.js, SECRET_MIN). An
+ * adapter without a secret, or with one a protocol keeps short, is no finding: the line says that no log line was held
+ * to anything, so the green verdict below it is not read as a measurement.
+ *
+ * @param {{ kind: string, what?: string }[]} records the records of every `.secrets` file of the run
+ * @returns {string} the line
+ */
+function watchedSecrets(records) {
+  const sources = kind => [...new Set(records.filter(r => r.kind === kind).map(r => r.what))].sort();
+  const learned = sources("learn");
+  const tooShort = sources("short");
+  const tail = tooShort.length > 0 ? `; too short to follow: ${tooShort.join(", ")}` : "";
+  return learned.length > 0
+    ? `the log watch followed ${learned.length} source(s) of secrets: ${learned.join(", ")}${tail}`
+    : `the log watch learned no secret — no log line of this run was held to one${tail}`;
+}
+/** The record of one suite's files (`<time>.secrets`): that they were read, and one line per finding. */
+function recordSecretFiles(suite) {
+  const dir = resources();
+  const data = instanceData();
+  if (!dir || !data) {
+    return;
+  }
+  const { files, lines } = secretFileFindings(data, fileStorage());
+  const t = Date.now();
+  const records = [{ t, kind: "scan", suite, files }, ...lines.map(line => ({ t, kind: "file", suite, line }))];
+  try {
+    FS.appendFileSync(path.join(dir, `${t}.secrets`), records.map(r => `${JSON.stringify(r)}\n`).join(""));
+  } catch {
+    // a record that could not be written leaves the run without its reading — the suite "the whole run" is red on that
+  }
+}
 /** A suite read what an earlier suite left: `why` names the channel ("records", "instance data"). */
 function readEarlier(why) {
   if (run.start > 0 && !run.reads.includes(why)) {
@@ -781,6 +964,7 @@ function finishSuite() {
     return;
   }
   const { reads, read, wrote: written, starts } = run;
+  recordSecretFiles(p.title);
   run.pending = null;
   run.suite = "";
   run.start = 0;
@@ -1019,6 +1203,43 @@ function retryTooEarly(calls) {
   }
   return early;
 }
+// D17 (round 179, R179-10; krobi 2026-11-11 19:34, UPnP Device Architecture 2.0 §1.2.2): the addresses of this machine
+// a run named to others against the rule — a start whose sockets sit on the chosen address alone names only that one; a
+// start without one names each peer, and each announcement of an own network, that network's address: any address of a
+// network of this host, never loopback. Until round 178 every start had to name the host's first address, so an
+// announcement per own network was red on a host with more than one. Round 180 (R180-10, finding 74d84aa54d89; RFC 6762
+// §6.2, UPnP Device Architecture 2.0 §1.2.2): "own" is what the fleet master may announce (`announceableNets` — no
+// blocked address), as the network hook asked it in the process that announced (`announceable`: [address, interface]
+// pairs, null without the master), and a payload that left through an interface names only that interface's
+// addresses; until then any IPv4 of the host passed, a link-local or another interface's address included.
+function namedOff(records, chosen) {
+  const wildcard = at => at === undefined || at === "" || at === "0.0.0.0" || at === "::";
+  const bound = new Map();
+  for (const r of records) {
+    const at = r.kind === "listen" ? r.host : r.kind === "bind" ? r.address : undefined;
+    if (!wildcard(at)) {
+      bound.set(r.pid, (bound.get(r.pid) ?? new Set()).add(at));
+    }
+  }
+  const onlyChosen = pid => {
+    const at = bound.get(pid);
+    return at?.size === 1 && at.has(chosen);
+  };
+  return [
+    ...new Set(
+      records
+        .filter(r => r.kind === "advertise")
+        .filter(r => {
+          if (onlyChosen(r.pid)) {
+            return r.address !== chosen;
+          }
+          const may = new Map(Array.isArray(r.announceable) ? r.announceable : []);
+          return !may.has(r.address) || (r.from !== undefined && may.get(r.address) !== r.from);
+        })
+        .map(r => (r.from === undefined ? `${r.via} ${r.address}` : `${r.via} ${r.address} from ${r.from}`)),
+    ),
+  ];
+}
 // D12 (round 157, fleet-suite audit F3): after a restart waitForAdapterWork ends at once (the values exist from the first
 // start), so the tree was counted before the adapter rebuilt it — "0 changed, no line" was green without a proof. The
 // suite waits for the balance line or a state set that holds still for SWITCH_STILL_POLLS seconds, at most
@@ -1078,6 +1299,44 @@ async function droppedPress(harness, id, opts) {
     }
   }
   return false;
+}
+// D9 (round 174, a responder 2026-11-12: six "remove" buttons, each `undefined ack undefined`): a button whose press
+// deletes its own object — the remove of a device — leaves no state that could fall back. Pressed and gone is carried
+// out. Of `ids`, the buttons that have not fallen back to false with ack: `gone` where the state and the object are
+// both away, `stuck` every other — a button whose object stands is judged as before.
+async function fallenBack(harness, ids) {
+  const states = ids.length > 0 ? await harness.states.getStates(ids) : [];
+  const stuck = [];
+  const gone = [];
+  for (const [i, id] of ids.entries()) {
+    if (states[i]?.val === false && states[i]?.ack === true) {
+      continue;
+    }
+    if (!states[i] && !(await harness.objects.getObjectAsync(id))) {
+      gone.push(id);
+    } else {
+      stuck.push(id);
+    }
+  }
+  return { stuck, gone };
+}
+// D6 (round 174, a responder 2026-11-12: "reached no request of the 1 requests of a clean start"): a request that
+// follows an incoming one — a display asks, the adapter probes its target — is made only once the fixtures play. A
+// restart alone never repeats it, so no wrong answer ever met it. Every restart of the suite plays what the clean start
+// played; under a wrong answer the feed runs alongside, as in the template's hang play, because it may wait for an
+// answer the counterpart does not give, and is awaited once the right answers are back. Its error is a line, no verdict.
+function feedAlongside(feedFixtures, harness) {
+  return feedFixtures(harness).then(
+    () => undefined,
+    err => err ?? new Error("the feed was rejected"),
+  );
+}
+async function feedEnded(fed, what, capMs = START_MS) {
+  const err = await waitWindow(`D6 the feed ends after ${what}`, capMs, fed);
+  if (err) {
+    console.log(`      the fixtures did not play through ${what}: ${err.message ?? err}`);
+  }
+  return err;
 }
 // D21 (round 157, fleet-suite audit): the hang suite slept a fixed since + deadline + slack (135 s) — and since its start
 // alone takes up to 30 s, a call that never ended could hardly ever be judged (that needs it older than the deadline while
@@ -1139,9 +1398,10 @@ async function stampsOf(harness, ids) {
 // workshop lock decides: its holder must be an ancestor of this process (with-werkstatt-lock.py, pre-release.py). No such
 // folder (the CI, a clone elsewhere): nothing to hold. Round 139 (govee 2026-10-21, krobi): the flock decides, not the
 // holder file — a killed holder leaves its text behind, and a PID the system hands out again could name an ancestor.
-// The probe is the system's lockf(1) (the workshop is a Mac; an adapter carries no Python, mcm1957): -k keeps the
-// lock file (without it lockf deletes the file), -t 0 waits for nothing; exit 0 = free, 75 = held.
-const LOCKF_HELD = 75;
+// The probe is the system's flock(1) (round 193: the workshop is the Debian machine, util-linux; an adapter carries no
+// Python, mcm1957) — the same flock(2) the Python holder takes: -n waits for nothing, -E 75 names the conflict, the lock
+// file stays; exit 0 = free, 75 = held.
+const FLOCK_HELD = 75;
 
 function workshopMutexProblem(startDir) {
   const { execFileSync, spawnSync } = require("node:child_process");
@@ -1150,12 +1410,14 @@ function workshopMutexProblem(startDir) {
     const locks = path.join(dir, ".cache", "locks");
     const lockFile = path.join(locks, "werkstatt-pruefung.lock");
     if (fs.existsSync(lockFile)) {
-      const probe = spawnSync("lockf", ["-k", "-s", "-t", "0", lockFile, "/usr/bin/true"], { encoding: "utf8" });
+      const probe = spawnSync("flock", ["-n", "-E", String(FLOCK_HELD), lockFile, "/usr/bin/true"], {
+        encoding: "utf8",
+      });
       if (probe.status === 0) {
         return `the workshop mutex (${locks}) is not held — start the run through werkbank-run.py hand`;
       }
-      if (probe.status !== LOCKF_HELD) {
-        return `the workshop mutex (${locks}) cannot be probed (lockf: ${probe.error?.message ?? `exit ${probe.status}`})`;
+      if (probe.status !== FLOCK_HELD) {
+        return `the workshop mutex (${locks}) cannot be probed (flock: ${probe.error?.message ?? `exit ${probe.status}`})`;
       }
       let holder = null;
       try {
@@ -1414,12 +1676,14 @@ function calibrationGroup(declared) {
  * @param {object[]} declared the counterparts of src/lib/api-limits.json
  * @param {Set<string>} [called] the counterparts the calibration called (R172-20: a counterpart with error windows only
  *   has no peak without an error; without it, those with a peak)
+ * @param {Record<string, string[]>} [shared] sharedCalls() of the calibration — counterparts one call fits together are
+ *   never lowered in one installation (R173-12)
  * @returns {{ groups: { name: string, key: string, max: number, peak: number }[][], idle: string[], unreached: string[] }}
  *   idle: windows a lane never held two calls in, error windows declared below two — nothing to lower, the run's own
  *   demand holds them; unreached (R172-20): the windows of every counterpart the calibration never called — unproven,
  *   the suite is red on each
  */
-function pressPlan(peaks, declared, called = new Set(peaks.map(p => p.name))) {
+function pressPlan(peaks, declared, called = new Set(peaks.map(p => p.name)), shared = {}) {
   const most = new Map();
   for (const p of peaks.filter(q => !q.key.endsWith(" errors"))) {
     const id = `${p.name}\u0000${p.key}`;
@@ -1456,11 +1720,21 @@ function pressPlan(peaks, declared, called = new Set(peaks.map(p => p.name))) {
     }
   }
   const order = key => (key === "concurrent" ? Infinity : Number.parseFloat(key));
+  // R173-12: a window never shares its installation with another window of its counterpart, nor with one of a counterpart
+  // a call of it fits too (sharedCalls names each pair both ways) — without such a pair group k holds the k-th window of
+  // every counterpart
+  const apart = (a, b) => a === b || (shared[a] ?? []).includes(b);
   const groupsOf = byWindows => {
     const groups = [];
     for (const windows of byWindows.values()) {
       windows.sort((a, b) => order(a.key) - order(b.key));
-      windows.forEach((w, k) => (groups[k] = [...(groups[k] ?? []), w]));
+      let k = 0;
+      for (const w of windows) {
+        while ((groups[k] ?? []).some(other => apart(other.name, w.name))) {
+          k++;
+        }
+        groups[k] = [...(groups[k] ?? []), w];
+      }
     }
     return groups;
   };
@@ -1475,6 +1749,26 @@ function pressPlan(peaks, declared, called = new Set(peaks.map(p => p.name))) {
     }
   }
   return { groups: [...groupsOf(byName), ...groupsOf(errorsByName)], idle, unreached };
+}
+
+/**
+ * Round 173 (R173-12, govee 2026-11-10: its host-wide REST counterpart takes every call of its device-control counterpart):
+ * the counterparts one call of the calibration fits together. Lowered in one installation, the wider window turns away
+ * the calls the narrower one needs to reach its lowered maximum — "the press proved nothing", whatever the limiter does;
+ * pressPlan keeps them apart.
+ *
+ * @param {object[]} declared the counterparts of src/lib/api-limits.json
+ * @param {object[]} calls the calls of the calibration
+ * @returns {Record<string, string[]>} per counterpart the others a call of it fits too
+ */
+function sharedCalls(declared, calls) {
+  /** @type {Record<string, string[]>} */
+  const shared = {};
+  for (const d of declared) {
+    const theirs = calls.filter(c => fits(c, d.match));
+    shared[d.name] = declared.filter(e => e.name !== d.name && theirs.some(c => fits(c, e.match))).map(e => e.name);
+  }
+  return shared;
 }
 
 /** Round 171: whether a press group lowers error windows — its installation answers every call with a 500. */
@@ -1674,6 +1968,261 @@ function skippedTests(suite) {
   ];
 }
 
+/**
+ * D10 (round 173): what a writable datapoint without a value is written with where this file plays the writes itself —
+ * the first entry of its list, false, its minimum (0 without one), an empty list or object as text (as the template's
+ * commandValue, R173-48), else an empty text.
+ *
+ * @param {Record<string, any>} common the state's common
+ */
+function plainValue(common) {
+  const states = common.states && typeof common.states === "object" ? common.states : {};
+  const keys = Array.isArray(states) ? states.map(String) : Object.keys(states);
+  if (keys.length > 0) {
+    return common.type === "number" ? Number(keys[0]) : common.type === "boolean" ? keys[0] === "true" : keys[0];
+  }
+  if (common.type === "boolean") {
+    return false;
+  }
+  if (common.type === "number") {
+    return typeof common.min === "number" ? common.min : 0;
+  }
+  if (common.type === "array") {
+    return "[]";
+  }
+  return common.type === "json" || common.type === "object" ? "{}" : "";
+}
+
+// D23 (round 187, R187-15, finding 8204263955b4): the admin's device manager talks to the adapter only through messages
+// (@iobroker/dm-utils, common.supportedMessages.deviceManager), and no other suite sent one — a log line that only a
+// dialog causes stayed outside the log watch (S8). The play sends what the admin's device manager sends
+// (@iobroker/dm-gui-components 10.0.23: protocol/DmProtocolV1.js and DmProtocolV3.js, Communication.js, DeviceCard.js,
+// DeviceControl.js), one message at a time, and gives each dialog the user's answer — a form at most DM_FORM_TRIES times
+// in one action, then it is closed as the user closes it; an action still in its dialogs after DM_DIALOG_STEPS answers
+// never ends.
+const DM_DIALOG_STEPS = 20;
+const DM_FORM_TRIES = 2;
+const DM_BATCHES = 1000;
+// the controls a card only shows (DeviceControl.js renders no input for them)
+const DM_SHOWN_CONTROLS = new Set(["info", "divider", "header", "group"]);
+
+/**
+ * D23: what a form of the device manager is answered with — its own data (Communication.js; a value left undefined does
+ * not survive the message), the first option of a select without a value, and DIALOG_SECRET in every password field, a
+ * panel's or a tab's too.
+ *
+ * @param {any} form the form of a `form` answer of dm-utils (`schema`, `data`)
+ * @returns {{ data: Record<string, unknown>, secrets: number }} the answer and how many password fields it filled
+ */
+function dialogAnswer(form) {
+  /** @type {Record<string, unknown>} */
+  const data = { ...form?.data };
+  let secrets = 0;
+  /** @param {any} items the fields of a schema or of a panel */
+  const fill = items => {
+    for (const [key, item] of Object.entries(items ?? {})) {
+      if (!item || typeof item !== "object") {
+        continue;
+      }
+      fill(item.items);
+      if (item.type === "password") {
+        data[key] = DIALOG_SECRET;
+        secrets++;
+      } else if (
+        item.type === "select" &&
+        data[key] === undefined &&
+        Array.isArray(item.options) &&
+        item.options.length
+      ) {
+        data[key] = item.options[0]?.value;
+      }
+    }
+  };
+  fill(form?.schema?.items);
+  return { data, secrets };
+}
+
+/**
+ * D23: the value one click or one move sends a control of a device card (DeviceControl.js `sendControl`) — a button
+ * true, a switch or an icon the opposite of its state, a slider or a number its minimum, a select its first option, a
+ * text or a color what it holds.
+ *
+ * @param {any} control a control of a device of dm:loadDevices
+ */
+function controlValue(control) {
+  const now = control?.state?.val;
+  switch (control?.type) {
+    case "button":
+      return true;
+    case "switch":
+    case "icon":
+      return !now;
+    case "slider":
+    case "number":
+      return typeof control.min === "number" ? control.min : 0;
+    case "select":
+      return Array.isArray(control.options) && control.options.length ? control.options[0]?.value : null;
+    default:
+      return now ?? "";
+  }
+}
+
+/**
+ * D23: the value an action asks before it runs (`inputBefore`, Communication.js `onShowInputOk`) — its default, else a
+ * checkbox false, a number or slider its minimum, a select its first option, a text that may not stay empty a word.
+ *
+ * @param {any} input the action's `inputBefore`
+ */
+function inputValue(input) {
+  if (input.defaultValue !== undefined && input.defaultValue !== "") {
+    return input.defaultValue;
+  }
+  switch (input.type) {
+    case "checkbox":
+      return false;
+    case "number":
+    case "slider":
+      return typeof input.min === "number" ? input.min : 0;
+    case "select":
+      return Array.isArray(input.options) && input.options.length ? input.options[0]?.value : "";
+    default:
+      return input.allowEmptyValue ? "" : "inventory";
+  }
+}
+
+/**
+ * D23: every message the admin's device manager sends, in its order — the instance's info; its devices (one batch with
+ * API v1 and v2, the batches of dm:deviceLoadProgress with v3); the details of each device that shows a details button; the
+ * state of each control bound to a state and its value; every action of the instance; the devices again (an action may
+ * have added one) and every action of each device, its deletes last. An action whose button is a link or has no handler
+ * (dm-utils sends it `disabled`) is no message.
+ *
+ * @param {(command: string, message: unknown, ms: number) => Promise<any>} send one message — resolves with its answer,
+ *   rejects when none came within `ms`
+ */
+async function playDeviceManager(send) {
+  const out = {
+    played: 0,
+    dialogs: 0,
+    secrets: 0,
+    /** @type {string[]} */ silent: [],
+    /** @type {string[]} */ unended: [],
+    /** @type {string[]} */ unplayed: [],
+  };
+  /**
+   * @param {string} command the message
+   * @param {unknown} message what it carries
+   * @param {string} what what it asks, for a finding
+   * @param {number} [ms] how long the play waits for its answer — ANSWER_MS, an action's own timeout when longer
+   */
+  const ask = async (command, message, what, ms = ANSWER_MS) => {
+    try {
+      const answer = await send(command, message, ms);
+      out.played++;
+      return answer;
+    } catch {
+      out.silent.push(`${command} ${what}`);
+      return undefined;
+    }
+  };
+  /**
+   * @param {string} command dm:instanceAction or dm:deviceAction
+   * @param {Record<string, unknown>} message the action
+   * @param {string} what the action, for a finding
+   * @param {any} action the button the action comes from
+   */
+  const act = async (command, message, what, action) => {
+    const ms = Math.max(ANSWER_MS, typeof action.timeout === "number" ? action.timeout : 0);
+    const sent = action.inputBefore ? { ...message, value: inputValue(action.inputBefore) } : message;
+    let answer = await ask(command, { ...sent, timeout: action.timeout }, what, ms);
+    let forms = 0;
+    for (let step = 0; step < DM_DIALOG_STEPS; step++) {
+      if (!answer || typeof answer !== "object" || answer.type === "result" || answer.origin === undefined) {
+        return;
+      }
+      // a message or a progress is answered with its origin alone (Communication.js), as a closed form is
+      /** @type {Record<string, unknown>} */
+      const reply = { origin: answer.origin };
+      out.dialogs++;
+      if (answer.type === "form") {
+        forms++;
+        if (forms <= DM_FORM_TRIES) {
+          const { data, secrets } = dialogAnswer(answer.form);
+          reply.data = data;
+          out.secrets += secrets;
+        }
+      } else if (answer.type === "confirm") {
+        reply.confirm = true;
+      }
+      answer = await ask("dm:actionProgress", reply, `${what} after its ${answer.type}`, ms);
+    }
+    out.unended.push(what);
+  };
+  /** @param {any} list buttons of the instance or of a device */
+  const buttons = list => (Array.isArray(list) ? list : []).filter(a => a && !a.disabled && !a.url && a.id);
+  const info = await ask("dm:instanceInfo", undefined, "of the instance");
+  if (!info || typeof info !== "object") {
+    return out;
+  }
+  const loadDevices = async () => {
+    // API v1 and v2: one batch (DmProtocolV1.js, V2 extends it); v3: batches while an answer adds devices
+    if (info.apiVersion === "v1" || info.apiVersion === "v2") {
+      const list = await ask("dm:listDevices", undefined, "of the instance");
+      return Array.isArray(list) ? list : [];
+    }
+    const list = [];
+    let answer = await ask("dm:loadDevices", undefined, "of the instance");
+    for (let batch = 2; Array.isArray(answer?.add) && batch < DM_BATCHES; batch++) {
+      list.push(...answer.add);
+      if (!answer.next) {
+        break;
+      }
+      answer = await ask("dm:deviceLoadProgress", answer.next, `batch ${batch} of the devices`);
+    }
+    return list;
+  };
+  /** @param {any} device a device of dm:loadDevices */
+  const named = device => JSON.stringify(device?.id);
+  for (const device of await loadDevices()) {
+    if (device?.hasDetails === true) {
+      await ask("dm:deviceDetails", device.id, `of the device ${named(device)}`);
+    } else if (device?.hasDetails && typeof device.hasDetails === "object") {
+      out.unplayed.push(`dm:deviceDetails of the device ${named(device)} (shown by a state or an object)`);
+    }
+    for (const control of Array.isArray(device?.controls) ? device.controls : []) {
+      if (!control || DM_SHOWN_CONTROLS.has(control.type)) {
+        continue;
+      }
+      const at = { deviceId: device.id, controlId: control.id };
+      const what = `${control.id} of the device ${named(device)}`;
+      if (control.stateId) {
+        await ask("dm:deviceControlState", at, what);
+      }
+      await ask("dm:deviceControl", { ...at, state: controlValue(control) }, what);
+    }
+  }
+  for (const action of buttons(info.actions)) {
+    await act("dm:instanceAction", { actionId: action.id }, `the action ${action.id} of the instance`, action);
+  }
+  const devices = await loadDevices();
+  const deletes = /** @type {[any, any][]} */ ([]);
+  for (const device of devices) {
+    for (const action of buttons(device?.actions)) {
+      if (action.id === "delete" || action.icon === "delete") {
+        deletes.push([device, action]);
+        continue;
+      }
+      const what = `the action ${action.id} of the device ${named(device)}`;
+      await act("dm:deviceAction", { deviceId: device.id, actionId: action.id }, what, action);
+    }
+  }
+  for (const [device, action] of deletes) {
+    const what = `the action ${action.id} of the device ${named(device)}`;
+    await act("dm:deviceAction", { deviceId: device.id, actionId: action.id }, what, action);
+  }
+  return out;
+}
+
 module.exports = function fleetSuites(templateSuite, ctx) {
   const mutexProblem = workshopMutexProblem(ctx.ADAPTER_DIR);
   if (mutexProblem) {
@@ -1742,6 +2291,11 @@ module.exports = function fleetSuites(templateSuite, ctx) {
   // network hook, section 7: every HTTP request of the adapter with the fault it met
   const readRequests = (from, until = Infinity) =>
     recordLines(RESOURCE_DIR, ".requests", from).filter(r => r.t >= from && r.t < until);
+  // round 177: every kind of JSON message (UDP, WebSocket, MQTT) a listener of the adapter got, with the fault it met
+  const readMessages = from =>
+    recordLines(RESOURCE_DIR, ".messages", from)
+      .filter(r => r.t >= from)
+      .map(r => ({ ...r, key: `message ${r.key}` }));
   // round 157 (fleet-suite audit F20): the processes that ran before a restart — what the dying one sends while it stops
   // is no answer of the restarted adapter; `from` the suite's first start — an earlier suite's process is no answer either
   const pidsOf = (suffix, from) =>
@@ -1774,10 +2328,51 @@ module.exports = function fleetSuites(templateSuite, ctx) {
     return restarts;
   }
 
-  function ask(harness, command, message) {
+  // round 187 (D23): `ms` — a device manager action waits as long as its button says (`timeout`), ANSWER_MS at least
+  function ask(harness, command, message, ms = ANSWER_MS) {
     const answer = new Promise(resolve => harness.sendTo(`${ADAPTER}.0`, command, message, resolve));
-    return withinDeadline(answer, ANSWER_MS, `no answer to the message ${command}`);
+    return withinDeadline(answer, ms, `no answer to the message ${command}`);
   }
+
+  // round 177 (the start-failure standard): a start that is to fail — prepared like `start` (`prepare` runs right before
+  // it), started without the wait for a tree, held until the process ended or START_FAIL_MS ran out; what the verdicts of
+  // the three start-failure suites read
+  async function failingStart(harness, native, prepare = () => undefined) {
+    clearInstanceData(harness);
+    await resetInstanceNative(harness, native);
+    await seedInstanceObjects(harness);
+    await setSystemLanguage(harness, FIRST_LANGUAGE);
+    prepare();
+    const mark = startMark();
+    await harness.startAdapter(adapterEnv(...NET));
+    await waitWindow("a start that is to fail", START_FAIL_MS, () => harness.didAdapterStop(), 500);
+    return { mark, ...endOf(harness) };
+  }
+  // round 177: what the process of ONE start wrote into RESOURCE_DIR — a file's time says only that it was written
+  // since the mark, and an earlier start's file written in the same millisecond passes it; its name was there before.
+  // Round 193 (P1): Linux stamps a file with the kernel's coarse clock, up to one tick behind `Date.now()` — a record
+  // written right after the mark looked older than it and was dropped (measured 2026-12-01 in the Debian machine, two
+  // start-failure suites red). The mark reaches back FILE_CLOCK_SLACK_MS; a file that was there before it is excluded
+  // by its name all the same.
+  const FILE_CLOCK_SLACK_MS = 50;
+  const startMark = () => {
+    let earlier = [];
+    try {
+      earlier = FS.readdirSync(RESOURCE_DIR);
+    } catch {
+      // no record of any process yet
+    }
+    return { since: Date.now() - FILE_CLOCK_SLACK_MS, earlier: new Set(earlier) };
+  };
+  const startLines = (suffix, mark) => probeLines(suffix, mark.since).filter(r => !mark.earlier.has(r.pid + suffix));
+  const endOf = harness => ({
+    stopped: harness.didAdapterStop(),
+    exit: harness.adapterExit,
+    errors: harness
+      .getLogs()
+      .filter(l => own(l) && l.level === "error")
+      .map(l => l.message),
+  });
 
   suite("a quiet run and a clean stop", getHarness => {
     let harness;
@@ -1833,14 +2428,20 @@ module.exports = function fleetSuites(templateSuite, ctx) {
         await harness.states.setStateAsync(id, { val: true, ack: false });
       }
       let stuck = buttons;
+      const gone = [];
       const fellBack = async () => {
-        if (stuck.length > 0) {
-          const states = await harness.states.getStates(stuck);
-          stuck = stuck.filter((id, i) => !(states[i]?.val === false && states[i]?.ack === true));
-        }
+        const now = await fallenBack(harness, stuck);
+        stuck = now.stuck;
+        gone.push(...now.gone);
         return stuck.length === 0;
       };
       await waitWindow("D9 every button falls back", PRESS_WINDOW_MS, fellBack, 500);
+      if (gone.length > 0) {
+        console.log(`      ${gone.length} button(s) deleted their own object with the press — carried out`);
+        // round 174: the stop (D4) is judged on the tree that stands after the presses — taken before the stop, so an
+        // object the adapter deletes while it stops still shows
+        objects = await dumpObjects(harness);
+      }
       // round 142: only a button that is red so far is pressed again alone — a press that falls back stays judged as
       // before; once more a full window after the last press, so a call a slow queue sent late still marks it sent
       this.timeout(stuck.length * PRESS_TRIES * (PRESS_ALONE_MS + 1000) + PRESS_WINDOW_MS + 10000);
@@ -2219,6 +2820,169 @@ module.exports = function fleetSuites(templateSuite, ctx) {
     });
   });
 
+  // round 177 (the start-failure standard, krobi 2026-11-11 23:32 "yes, accept it like that"): wrong settings end the
+  // start with one error line, a notification in the admin and exit code 11 — the controller starts the instance again only
+  // when the user saves its settings or starts it. The settings the adapter refuses stand in fleet.json; the resource probe
+  // notes every notification the adapter registers (<pid>.notifications, scope and category).
+  suite("wrong settings end the start", getHarness => {
+    let wrong;
+    let verdict;
+    before(async function () {
+      this.timeout(START_FAIL_MS + 120000);
+      wrong = declared("invalidSettings");
+      if (wrong === null) {
+        return;
+      }
+      assert.ok(
+        wrong && typeof wrong === "object" && !Array.isArray(wrong) && Object.keys(wrong).length > 0,
+        'fleet.json suites.invalidSettings is the native the adapter refuses ({ "<key>": <value>, … }) or { none }',
+      );
+      const harness = getHarness();
+      const end = await failingStart(harness, { ...(await fixtureNative()), ...wrong });
+      verdict = {
+        ...end,
+        notified: startLines(".notifications", end.mark).filter(
+          n => n.scope === ADAPTER && n.category === SETTINGS_CATEGORY,
+        ).length,
+      };
+    });
+
+    it("ends with one error line, a notification and exit code 11 (start-failure standard)", function () {
+      if (wrong === null) {
+        return;
+      }
+      const settings = JSON.stringify(wrong);
+      assert.ok(
+        verdict.stopped,
+        `still runs ${START_FAIL_MS} ms after a start with the settings ${settings} — wrong settings end the start (failStart of src/lib/start-failure.ts), never an empty shell`,
+      );
+      assert.strictEqual(
+        verdict.exit,
+        11,
+        `ended with exit code ${verdict.exit} on the settings ${settings} — a settings error ends with 11, the controller waits for the user`,
+      );
+      assert.strictEqual(
+        verdict.errors.length,
+        1,
+        `wrote ${verdict.errors.length} error lines on the settings ${settings} — exactly one says what is wrong and what to do: ${JSON.stringify(verdict.errors)}`,
+      );
+      assert.ok(
+        verdict.notified > 0,
+        `registered no notification ${ADAPTER}/${SETTINGS_CATEGORY} on the settings ${settings} — the user sees a settings error in the admin`,
+      );
+    });
+  });
+
+  // round 177: a stop during the start is no start failure — no error line, and no exit code 6, which the controller would
+  // count as a crash. The stop goes out within 100 ms of the moment the resource probe notes `ready` (<pid>.ready, written
+  // right before onReady runs): onReady has begun and, in most adapters, still awaits its first answers.
+  suite("a stop during the start", getHarness => {
+    let verdict;
+    before(async function () {
+      this.timeout(START_FAIL_MS + STOP_MS + 120000);
+      const harness = getHarness();
+      clearInstanceData(harness);
+      await resetInstanceNative(harness, await fixtureNative());
+      await seedInstanceObjects(harness);
+      await setSystemLanguage(harness, FIRST_LANGUAGE);
+      const mark = startMark();
+      await harness.startAdapter(adapterEnv(...NET));
+      await waitWindow(
+        "the start emits ready",
+        START_FAIL_MS,
+        () => startLines(".ready", mark).length > 0 || harness.didAdapterStop(),
+        100,
+      );
+      const ready = startLines(".ready", mark).length > 0 && !harness.didAdapterStop();
+      if (ready) {
+        await withinDeadline(harness.stopAdapter(), STOP_MS, "the stop during the start did not end");
+      }
+      verdict = { ready, ...endOf(harness) };
+    });
+
+    it("leaves no error line and no crash code (start-failure standard)", function () {
+      assert.ok(
+        verdict.ready,
+        `never emitted ready within ${START_FAIL_MS} ms of a start with the fixture settings (exit code ${verdict.exit})`,
+      );
+      assert.deepStrictEqual(
+        verdict.errors,
+        [],
+        "a stop during the start wrote error lines — a stop is no start failure (failStart with `stopping`: one debug line)",
+      );
+      assert.notStrictEqual(
+        verdict.exit,
+        6,
+        "a stop during the start ended with exit code 6 — the controller counts that as a crash",
+      );
+    });
+  });
+
+  // round 177: the instance's data folder (common.dataFolder) is one of the adapter's own resources — one it cannot read
+  // or write ends the start with one error line and exit code 6 (the controller tries again three times). Mode 000 on the
+  // folder stops every read, write and listing below it; an adapter that touches it only later runs on, and then without
+  // an error line. Root reads through mode 000: the suite refuses to judge as root.
+  suite("a data folder it cannot use", getHarness => {
+    const dataFolder = Boolean(manifest.common?.dataFolder);
+    let blocked = "";
+    let verdict;
+    before(async function () {
+      this.timeout(START_FAIL_MS + 120000);
+      if (!dataFolder) {
+        return;
+      }
+      assert.notStrictEqual(
+        process.getuid?.(),
+        0,
+        "the run is root — mode 000 does not stop root, the suite judges nothing",
+      );
+      const harness = getHarness();
+      assert.strictEqual(
+        typeof harness.testDir,
+        "string",
+        "@iobroker/testing changed its testDir — the suite needs a new form",
+      );
+      blocked = path.join(harness.testDir, "iobroker-data", `${ADAPTER}.0`);
+      verdict = await failingStart(harness, await fixtureNative(), () => {
+        fs.mkdirSync(blocked, { recursive: true });
+        fs.chmodSync(blocked, 0o000);
+      });
+    });
+    after(() => {
+      if (blocked) {
+        try {
+          fs.chmodSync(blocked, 0o700);
+        } catch {
+          // gone — nothing to give back
+        }
+      }
+    });
+
+    it("ends with one error line and exit code 6, never runs on after it failed there (start-failure standard)", function () {
+      if (!dataFolder) {
+        return;
+      }
+      if (verdict.stopped) {
+        assert.strictEqual(
+          verdict.exit,
+          6,
+          `ended with exit code ${verdict.exit} while its data folder could not be used — a resource of its own ends the start with 6`,
+        );
+        assert.strictEqual(
+          verdict.errors.length,
+          1,
+          `wrote ${verdict.errors.length} error lines while its data folder could not be used — exactly one names what failed: ${JSON.stringify(verdict.errors)}`,
+        );
+      } else {
+        assert.deepStrictEqual(
+          verdict.errors,
+          [],
+          "runs on after error lines while its data folder could not be used — a data folder it cannot read or write ends the start (failStart, exit code 6)",
+        );
+      }
+    });
+  });
+
   suite("a counterpart that answers wrong or refuses", getHarness => {
     let harness;
     const verdicts = {};
@@ -2232,10 +2996,21 @@ module.exports = function fleetSuites(templateSuite, ctx) {
     let errorSince = 0;
     // A cloud adapter asks at its start, then rides an event stream (homeconnect: no HTTP call in two minutes of
     // running, lab 2026-10-16) — so every wrong answer meets a restart as the host plays it, as on a real host whose
-    // cloud answers wrong while the adapter comes up.
+    // cloud answers wrong while the adapter comes up. Round 174: and every restart plays the fixtures the clean start
+    // played, so a request that only follows an incoming one meets the wrong answer too (feedAlongside).
+    let fed = Promise.resolve();
+    const feedEnds = what => {
+      const played = fed;
+      fed = Promise.resolve();
+      return feedEnded(played, what);
+    };
     before(async function () {
       this.timeout(
-        6 * (START_MS + FAULT_CAP_MS + SETTLE_MS) + 2 * BACKOFF_WINDOW_MS + ERROR_WINDOWS * ERROR_WINDOW_MS + 240000,
+        6 * (START_MS + FAULT_CAP_MS + SETTLE_MS) +
+          6 * START_MS +
+          2 * BACKOFF_WINDOW_MS +
+          ERROR_WINDOWS * ERROR_WINDOW_MS +
+          240000,
       );
       if (NET.length === 0) {
         return;
@@ -2244,7 +3019,10 @@ module.exports = function fleetSuites(templateSuite, ctx) {
       const since = Date.now();
       await start(harness, FIRST_LANGUAGE, ...NET);
       counts.start = httpCalls(since);
-      if (counts.start === 0) {
+      // round 177: a stream the adapter reads meets drifted JSON too — an adapter without an HTTP call still gets that play
+      const cleanMessages = new Set(readMessages(since).map(r => r.key));
+      counts.messages = cleanMessages.size;
+      if (counts.start === 0 && counts.messages === 0) {
         return;
       }
       harness.on("objectChange", (id, obj) => {
@@ -2259,13 +3037,14 @@ module.exports = function fleetSuites(templateSuite, ctx) {
           writes.push([id, EMPTY.has(state.val)]);
         }
       });
-      const clean = new Set(readRequests(since).map(r => r.key));
+      const cleanRequests = new Set(readRequests(since).map(r => r.key));
       const cleanStates = await dumpStates(harness);
       try {
         // round 163: the same restart with right answers, held until each value its new process emptied came back
         const cleanFrom = writes.length;
         await restartAsTheHost(harness, null, "with right answers", ...NET);
         const restarted = Date.now();
+        await feedFixtures(harness);
         await waitWindow("D6 a restart with right answers settles", SETTLE_MS);
         await waitWindow(
           "D6 the restart's emptied values come back",
@@ -2273,17 +3052,20 @@ module.exports = function fleetSuites(templateSuite, ctx) {
           () => restartEmpties(cleanStates, writes.slice(cleanFrom)).waiting.length === 0,
         );
         const restart = restartEmpties(cleanStates, writes.slice(cleanFrom)).lead;
-        for (const mode of ["500", "empty", "drift"]) {
+        for (const mode of counts.start > 0 ? ["500", "empty", "drift"] : ["drift"]) {
           const objects = await dumpObjects(harness);
           const states = await dumpStates(harness);
           fs.writeFileSync(FAULT_FLAG, mode);
           const at = Date.now();
           const from = writes.length;
-          const old = pidsOf(".requests", since);
+          const old = new Set([...pidsOf(".requests", since), ...pidsOf(".messages", since)]);
+          // a 500 and an empty 200 are HTTP answers; drift meets the messages of the clean start as well
+          const clean = mode === "drift" ? new Set([...cleanRequests, ...cleanMessages]) : cleanRequests;
           await restartAsTheHost(harness, null, `with ${mode} answers`, ...NET);
+          fed = feedAlongside(feedFixtures, harness);
           const met = () =>
             new Set(
-              readRequests(at)
+              [...readRequests(at), ...(mode === "drift" ? readMessages(at) : [])]
                 .filter(r => r.fault === mode && !old.has(r.pid))
                 .map(r => r.key),
             );
@@ -2306,6 +3088,7 @@ module.exports = function fleetSuites(templateSuite, ctx) {
           await waitWindow(`D6 every request met with ${mode} answers`, at + FAULT_CAP_MS - Date.now(), faultMet, 2000);
           const reached = [...met()].filter(key => clean.has(key));
           fs.rmSync(FAULT_FLAG, { force: true });
+          await feedEnds(`${mode} answers`);
           await waitWindow(`D6 settles after ${mode} answers`, SETTLE_MS);
           const after = await dumpStates(harness);
           const live = await dumpObjects(harness);
@@ -2330,10 +3113,15 @@ module.exports = function fleetSuites(templateSuite, ctx) {
             return;
           }
         }
+        // round 177: a 429 and a series of errors are HTTP answers — an adapter that only reads messages meets none
+        if (counts.start === 0) {
+          return;
+        }
         fs.writeFileSync(FAULT_FLAG, "429");
         const t1 = Date.now();
         const before429 = pidsOf(".calls", since);
         await restartAsTheHost(harness, null, "with 429 answers", ...NET);
+        fed = feedAlongside(feedFixtures, harness);
         const refusedNow = () =>
           readCalls(t1).filter(c => c.kind === "http" && !c.hook && c.t >= t1 && !before429.has(c.pid));
         await waitWindow(
@@ -2342,10 +3130,14 @@ module.exports = function fleetSuites(templateSuite, ctx) {
           () => retryTooEarly(refusedNow()).length > 0,
         );
         refusedCalls = refusedNow();
+        // the feed ends on right answers before the next play starts — left running it fed into the next restart
+        fs.rmSync(FAULT_FLAG, { force: true });
+        await feedEnds("429 answers");
         fs.writeFileSync(FAULT_FLAG, "500all");
         errorSince = Date.now();
         const before500 = pidsOf(".calls", since);
         await restartAsTheHost(harness, null, "with a 500 to every answer", ...NET);
+        fed = feedAlongside(feedFixtures, harness);
         const errorsNow = () =>
           readCalls(errorSince).filter(c => c.kind === "http" && !c.hook && c.t >= errorSince && !before500.has(c.pid));
         await waitWindow(
@@ -2360,6 +3152,8 @@ module.exports = function fleetSuites(templateSuite, ctx) {
         errorCalls = errorsNow();
       } finally {
         fs.rmSync(FAULT_FLAG, { force: true });
+        // whichever play ended the suite: its feed ends before the next suite starts on a fresh database
+        await feedEnds("the wrong answers");
       }
     });
     after(() => fs.rmSync(FAULT_FLAG, { force: true }));
@@ -2369,13 +3163,15 @@ module.exports = function fleetSuites(templateSuite, ctx) {
         noNet("nothing to answer wrong");
         return;
       }
-      if (counts.start === 0) {
-        console.log("      the adapter makes no HTTP call — nothing to answer wrong");
+      if (counts.start === 0 && counts.messages === 0) {
+        console.log("      the adapter makes no HTTP call and reads no JSON message — nothing to answer wrong");
         return;
       }
       const wrong = [];
       for (const [mode, v] of Object.entries(verdicts)) {
-        console.log(`      ${mode}: ${v.reached.length} of ${v.clean} requests of a clean start answered wrong`);
+        console.log(
+          `      ${mode}: ${v.reached.length} of ${v.clean} requests and messages of a clean start answered wrong`,
+        );
         // past its first request: a login, a token or a discovery alone says nothing about the answers it acts on
         if (v.reached.length < Math.min(2, v.clean)) {
           wrong.push(
@@ -2389,7 +3185,7 @@ module.exports = function fleetSuites(templateSuite, ctx) {
         wrong.push(...v.deleted.map(id => `${mode}: deleted ${id}`), ...v.emptied.map(id => `${mode}: emptied ${id}`));
       }
       assert.strictEqual(Object.keys(verdicts).length > 0, true, "no wrong answer was played");
-      assert.deepStrictEqual(wrong, [], `while its HTTP counterpart answered wrong:\n${wrong.join("\n")}`);
+      assert.deepStrictEqual(wrong, [], `while its counterpart answered wrong:\n${wrong.join("\n")}`);
     });
 
     it("waits the retry-after of a 429 before it calls that host again (D21)", function () {
@@ -2597,24 +3393,48 @@ module.exports = function fleetSuites(templateSuite, ctx) {
     });
   });
 
-  // No start of its own: the template's suite "a command nobody answers stays unconfirmed" writes every writable state
-  // once; the resource probe notes each state the adapter's stateChange got.
-  suite("every writable datapoint reaches the adapter", () => {
-    it("hands every writable datapoint of the inventory to the adapter (D10)", function () {
-      const inventory = JSON.parse(fs.readFileSync(path.join(ADAPTER_DIR, "test", "objects.inventory.json"), "utf8"));
-      const writable = Object.entries(inventory)
+  // The template's suite "a command nobody answers stays unconfirmed" writes every writable state once, and the resource
+  // probe notes each state the adapter's stateChange got: with that suite in the run this one has no start of its own and
+  // reads the whole run. Round 173 (a responder without a counterpart, run 20261111-084613-771139-hand): an adapter
+  // without a counterpart carries no such suite — nobody wrote, and a datapoint it subscribes and handles read "not
+  // subscribed". Without that suite in the run this one starts the adapter itself, writes every writable datapoint once
+  // (commandEveryWritable; one without a value gets plainValue) and reads from its own start on, no earlier suite.
+  const COMMAND_SUITE = "a command nobody answers stays unconfirmed";
+  suite("every writable datapoint reaches the adapter", getHarness => {
+    const writable = () =>
+      Object.entries(JSON.parse(fs.readFileSync(path.join(ADAPTER_DIR, "test", "objects.inventory.json"), "utf8")))
         .filter(([, o]) => o?.type === "state" && o.common?.write === true)
         .map(([id]) => id);
-      if (writable.length === 0) {
+    // 0: the command suite wrote, somewhere in the run — else the start of this suite's own installation
+    let since = 0;
+    const handOver = () => {
+      const delivered = new Set(probeLines(".delivered", since).map(r => r.id));
+      return { delivered: delivered.size, missed: writable().filter(id => !delivered.has(id)) };
+    };
+    before(async function () {
+      if (protocolledTitles.has(COMMAND_SUITE) || writable().length === 0) {
+        return;
+      }
+      this.timeout(SETTLE_MS + 240000);
+      const harness = getHarness();
+      since = Date.now();
+      await start(harness, FIRST_LANGUAGE);
+      await commandEveryWritable(harness, plainValue);
+      await waitWindow("D10 every write handed over", SETTLE_MS, () => handOver().missed.length === 0, 250);
+    });
+
+    it("hands every writable datapoint of the inventory to the adapter (D10)", function () {
+      if (writable().length === 0) {
         console.log("      the inventory holds no writable datapoint — nothing to hand over");
         return;
       }
-      const delivered = new Set(probeLines(".delivered").map(r => r.id));
+      const { delivered, missed } = handOver();
       assert.ok(
-        delivered.size > 0,
-        'no write reached the adapter in this run — the suite "a command nobody answers stays unconfirmed" did not play its commands',
+        delivered > 0,
+        since === 0
+          ? 'no write reached the adapter in this run — the suite "a command nobody answers stays unconfirmed" did not play its commands'
+          : "none of this suite's own writes reached the adapter's stateChange",
       );
-      const missed = writable.filter(id => !delivered.has(id));
       assert.deepStrictEqual(
         missed,
         [],
@@ -2648,8 +3468,14 @@ module.exports = function fleetSuites(templateSuite, ctx) {
       quietFrom,
     );
 
-  // R172-3: one command to every writable datapoint — a button pressed, every other one its own value once more
-  async function commandEveryWritable(harness) {
+  /**
+   * R172-3: one command to every writable datapoint — a button pressed, every other one its own value once more; one
+   * without a value gets none, unless `valueless` gives it one (D10 without the template's command suite, round 173).
+   *
+   * @param {any} harness the test harness
+   * @param {(common: Record<string, any>) => string | number | boolean | undefined} [valueless] the value of a datapoint without one
+   */
+  async function commandEveryWritable(harness, valueless = () => undefined) {
     const objects = await dumpObjects(harness);
     for (const [id, o] of Object.entries(objects)) {
       if (o?.type !== "state" || o.common?.write !== true) {
@@ -2659,15 +3485,16 @@ module.exports = function fleetSuites(templateSuite, ctx) {
         await harness.states.setStateAsync(id, { val: true, ack: false });
         continue;
       }
-      const now = (await harness.states.getStateAsync(id))?.val;
+      const now = (await harness.states.getStateAsync(id))?.val ?? valueless(o.common);
       if (now !== null && now !== undefined) {
         await harness.states.setStateAsync(id, { val: now, ack: false });
       }
     }
   }
   // R172-3: the press play, one counted installation — the calibration plays it with the declared table, each press group
-  // with its lowered one; every phase ends as pressPhaseOver says, asked against the table of that installation
-  async function playPress(harness, group, label) {
+  // with its lowered one; every phase ends as pressPhaseOver says, asked against the table of that installation.
+  // `mayHold`: a press group, whose adapter may hold its work back by a lowered window it keeps (R173-12)
+  async function playPress(harness, group, label, mayHold) {
     clearInstanceData(harness);
     countThisInstallation();
     const since = Date.now();
@@ -2697,6 +3524,15 @@ module.exports = function fleetSuites(templateSuite, ctx) {
     );
     await feedFixtures(harness);
     await restarts.done;
+    // R173-12 (govee 2026-11-10: it subscribes at the end of its start, the calibration's commands came before and none
+    // reached it): the commands after the adapter's work, as every other suite's start waits for it — a pressed adapter
+    // may hold that work back by the window it keeps, which is what the play judges: its wait ends, the play goes on
+    await waitForAdapterWork(harness).catch(err => {
+      if (!mayHold) {
+        throw err;
+      }
+      console.log(`      ${label}: the adapter held its work back — ${err.message}`);
+    });
     await commandEveryWritable(harness);
     await waitWindow(
       `${label}: a start and one command to every writable datapoint`,
@@ -2713,7 +3549,8 @@ module.exports = function fleetSuites(templateSuite, ctx) {
     const back = Date.now();
     await waitWindow(`${label}: the counterparts back`, PRESS_DEADLINE_MS, pressedOrQuiet(group, back, back));
     await restartAsTheHost(harness, null, `${label}: a restart like the host's`, PRESS_HOOK, ...NET);
-    await feedFixtures(harness);
+    // R173-12 (homeconnect 2026-11-10: "only 0 of 2 appliances came online" after it held its day window over the restart):
+    // no fixtures fed after the restart — feeding may wait for fresh values, which a window the adapter rightly holds forbids
     const again = Date.now();
     await waitWindow(`${label}: after the restart`, PRESS_DEADLINE_MS, pressedOrQuiet(group, again, again));
     await withinDeadline(harness.stopAdapter(), STOP_MS, "the adapter did not stop");
@@ -2735,7 +3572,7 @@ module.exports = function fleetSuites(templateSuite, ctx) {
       const harness = getHarness();
       try {
         fs.rmSync(PRESS_FILE, { force: true });
-        const calibration = await playPress(harness, calibrationGroup(declaredLimits()), "calibration");
+        const calibration = await playPress(harness, calibrationGroup(declaredLimits()), "calibration", false);
         from = calibration.since;
         // what one lane held in the calibration, a window longer than a phase within one phase (R171-49)
         const measured = limitCalls(RESOURCE_DIR, readCalls(from), false, from).filter(
@@ -2749,6 +3586,7 @@ module.exports = function fleetSuites(templateSuite, ctx) {
               .filter(d => measured.some(c => fits(c, d.match)))
               .map(d => d.name),
           ),
+          sharedCalls(declaredLimits(), measured),
         );
         this.timeout((plan.groups.length + 1) * installation + 60000);
         for (const group of plan.groups) {
@@ -2763,7 +3601,7 @@ module.exports = function fleetSuites(templateSuite, ctx) {
             fs.writeFileSync(PRESS_ERRORS_FILE, JSON.stringify(pressedMatches(declaredLimits(), group)));
             fs.writeFileSync(FAULT_FLAG, "500press");
           }
-          const { install } = await playPress(harness, group, "pressed");
+          const { install } = await playPress(harness, group, "pressed", true);
           fs.rmSync(FAULT_FLAG, { force: true });
           fs.rmSync(PRESS_ERRORS_FILE, { force: true });
           pressed.push({ group, install });
@@ -2813,6 +3651,48 @@ module.exports = function fleetSuites(templateSuite, ctx) {
   // Round 157 (fleet-suite audit): the records of the WHOLE run, read after its last start — in the first suite they saw
   // only the stops and network records up to there; every later stop (language, group switch, rename, the six processes of
   // the wrong answers, the dropped device, the hang) went unjudged. No start of its own.
+  // D23 (round 187, R187-15, finding 8204263955b4 of dl-Manager): every message of the admin's device manager, played as
+  // the admin sends it (playDeviceManager) — no other suite sends one; the lines it causes reach the log watch of the
+  // suite "the whole run" (S8), and what the user types into a password field comes as DIALOG_SECRET, which the probe
+  // knows in every process
+  suite("every device manager dialog runs to its end", getHarness => {
+    const managed = manifest.common?.supportedMessages?.deviceManager === true;
+    let play;
+    before(async function () {
+      this.timeout(FIRST_START_MS + 900000);
+      if (!managed) {
+        return;
+      }
+      const harness = getHarness();
+      await start(harness, FIRST_LANGUAGE, ...NET);
+      play = await playDeviceManager((command, message, ms) => ask(harness, command, message, ms));
+    });
+
+    it("answers every message of its device manager, and every dialog ends (D23)", function () {
+      if (!managed) {
+        console.log("      no device manager (common.supportedMessages.deviceManager) — nothing to play");
+        return;
+      }
+      assert.ok(play, "the device manager was not played");
+      const unplayed = play.unplayed.length > 0 ? `; not played: ${play.unplayed.join(", ")}` : "";
+      console.log(
+        `      played ${play.played} message(s) of the device manager, ${play.dialogs} dialog(s), ` +
+          `${play.secrets} password field(s) answered${unplayed}`,
+      );
+      assert.deepStrictEqual(
+        play.silent,
+        [],
+        `messages of the device manager without an answer (the admin shows "no response from the backend"):\n` +
+          play.silent.join("\n"),
+      );
+      assert.deepStrictEqual(
+        play.unended,
+        [],
+        `actions still in their dialogs after ${DM_DIALOG_STEPS} answers:\n${play.unended.join("\n")}`,
+      );
+    });
+  });
+
   suite("the whole run", () => {
     it("writes nothing after its unload callback, in any stop of the run (D4)", function () {
       // resource probe: a write after the callback never reaches the database
@@ -2851,18 +3731,62 @@ module.exports = function fleetSuites(templateSuite, ctx) {
       assert.deepStrictEqual(wide, [], `datagrams to the limited broadcast address:\n${wide.join("\n")}`);
     });
 
-    it("names only the chosen address of this machine to others (D17)", function () {
-      const other = [
-        ...new Set(
-          netRecords()
-            .filter(r => r.kind === "advertise" && r.address !== CHOSEN_ADDRESS)
-            .map(r => `${r.via} ${r.address}`),
-        ),
-      ];
+    it("names only the chosen address of this machine to others, else one of its own networks (D17)", function () {
+      const records = netRecords();
+      const adverts = records.filter(r => r.kind === "advertise");
+      if (adverts.length === 0) {
+        return;
+      }
+      // round 180: what an announcement may name is the fleet master's answer in the process that announced, which the
+      // network hook writes beside each announcement — never a module of the adapter loaded into this process
+      const bare = [...new Set(adverts.filter(r => !Array.isArray(r.announceable)).map(r => `${r.via} ${r.address}`))];
+      assert.deepStrictEqual(
+        bare,
+        [],
+        "names addresses of this machine from a process without the fleet master (src/lib/network-address.ts: " +
+          `announceableNets, localNets — pull the master and announce through it):\n${bare.join("\n")}`,
+      );
+      const other = namedOff(records, CHOSEN_ADDRESS);
       assert.deepStrictEqual(
         other,
         [],
-        `addresses of this machine named to others that are not the chosen one (${CHOSEN_ADDRESS}):\n${other.join("\n")}`,
+        `addresses of this machine named to others — not the chosen one (${CHOSEN_ADDRESS}) where only it is ` +
+          `bound, else none of the announceable addresses of the interface it left through:\n${other.join("\n")}`,
+      );
+    });
+
+    // Round 174 (the standard for secrets, S6/S7): the files every suite of the run left when it ended (finishSuite)
+    it("keeps a secret encrypted in its data folder and none in its ioBroker file storage (S6, S7)", function () {
+      const records = probeLines(".secrets");
+      assert.ok(
+        records.some(r => r.kind === "scan"),
+        "no suite of this run had its files read — the data folder and the file storage stayed unjudged",
+      );
+      const found = [...new Set(records.filter(r => r.kind === "file").map(r => r.line))];
+      assert.deepStrictEqual(
+        found,
+        [],
+        `a secret the adapter learns or generates lies in a file of the instance's data folder, sealed by the master ` +
+          `(src/lib/data-file.ts, its secret fields — a text the adapter encrypted itself is not that form), and ` +
+          `never in the ioBroker file storage:\n${found.join("\n")}`,
+      );
+    });
+
+    // Round 174 (S8, ioBroker.docs bestpractices.md: no credentials in the log, at no level): the resource probe knows
+    // the clear texts of the process — the encrypted settings, and what went through encrypt and decrypt — and sees
+    // every log call, below the instance's log level too
+    it("names no secret in a log line, at any level (S8)", function () {
+      const records = probeLines(".secrets");
+      assert.ok(
+        records.some(r => r.kind === "watch"),
+        "no start of this run had its log watched — the log lines stayed unjudged",
+      );
+      console.log(`      ${watchedSecrets(records)}`);
+      const found = [...new Set(records.filter(r => r.kind === "log").map(r => `${r.level}: ${r.what}`))];
+      assert.deepStrictEqual(
+        found,
+        [],
+        `log lines that carry the clear text of a secret (a line names that a secret is there, never the secret):\n${found.join("\n")}`,
       );
     });
   });
@@ -2879,12 +3803,16 @@ module.exports.emptiedOf = emptiedOf;
 module.exports.devicesOf = devicesOf;
 module.exports.stampsOf = stampsOf;
 module.exports.droppedPress = droppedPress;
+module.exports.fallenBack = fallenBack;
+module.exports.feedAlongside = feedAlongside;
+module.exports.feedEnded = feedEnded;
 module.exports.hangDecided = hangDecided;
 module.exports.errorCountsByHost = errorCountsByHost;
 module.exports.backoffSettled = backoffSettled;
 module.exports.emptiedDuring = emptiedDuring;
 module.exports.restartEmpties = restartEmpties;
 module.exports.retryTooEarly = retryTooEarly;
+module.exports.namedOff = namedOff;
 module.exports.sameIds = sameIds;
 module.exports.privateHost = privateHost;
 module.exports.fits = fits;
@@ -2897,6 +3825,7 @@ module.exports.reachedAt = reachedAt;
 module.exports.peaksOf = peaksOf;
 module.exports.overLimits = overLimits;
 module.exports.pressPlan = pressPlan;
+module.exports.sharedCalls = sharedCalls;
 module.exports.calibrationGroup = calibrationGroup;
 module.exports.pressVerdict = pressVerdict;
 module.exports.pressPhaseOver = pressPhaseOver;
@@ -2914,10 +3843,21 @@ module.exports.recordLines = recordLines;
 module.exports.stateText = stateText;
 module.exports.leftBehind = leftBehind;
 module.exports.tally = tally;
+module.exports.plainValue = plainValue;
+module.exports.SECRET_NAME_PHRASES = SECRET_NAME_PHRASES;
+module.exports.secretFields = secretFields;
+module.exports.secretFileFindings = secretFileFindings;
+module.exports.watchedSecrets = watchedSecrets;
+module.exports.dialogAnswer = dialogAnswer;
+module.exports.controlValue = controlValue;
+module.exports.inputValue = inputValue;
+module.exports.playDeviceManager = playDeviceManager;
 // Round 165: the suites that judge the records of the whole run — pre-release.py's run of single suites reads it through
 // scripts/inventory-suites.mjs. "every" judges each record of every process (it runs along with every partial run, and a
 // move of its own code runs D06 whole); a list names the suites whose records it needs (it runs with them, and they with
-// it). Every other suite that reads an earlier suite's records needs every suite before it.
+// it). Every other suite that reads an earlier suite's records needs every suite before it. Round 173: a listed suite
+// the template does not carry is no source — the suite that names it plays that part itself and reads its own start
+// only (D10 without the command suite); with no source left it is a suite like every other.
 module.exports.RUN_WIDE = {
   "every call to a hung counterpart ends": "every",
   "every writable datapoint reaches the adapter": ["a command nobody answers stays unconfirmed"],

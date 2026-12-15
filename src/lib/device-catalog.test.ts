@@ -7,18 +7,21 @@ vi.mock("@iobroker/adapter-core", () => ({
 }));
 
 import { EVENT_CATALOG, eventKeysForType, LOCKABLE_DOOR_TYPES, PROGRAMLESS_TYPES } from "./device-catalog";
+import { ICON_BY_TYPE } from "./device-icons";
 import deviceTypes from "./device-types.json";
 import { stateIdForKey } from "./value-transformer";
 
 describe("device catalog integrity", () => {
   it("covers every appliance type of the API", () => {
-    // The 17 types the Home Connect API knows (device-type-catalog-2026-09-01.md).
+    // The 17 types the Home Connect API knows (device-type-catalog-2026-09-01.md), and "Cooktop", the older name of
+    // the hob a type source still lists (aiohomeconnect PR #212).
     expect(Object.keys(EVENT_CATALOG).sort()).toEqual(
       [
         "AirConditioner",
         "CleaningRobot",
         "CoffeeMaker",
         "CookProcessor",
+        "Cooktop",
         "Dishwasher",
         "Dryer",
         "Freezer",
@@ -34,6 +37,11 @@ describe("device catalog integrity", () => {
         "WineCooler",
       ].sort(),
     );
+  });
+
+  it("treats a Cooktop as the hob it is", () => {
+    expect(eventKeysForType("Cooktop")).toEqual(eventKeysForType("Hob"));
+    expect(ICON_BY_TYPE.Cooktop).toBe(ICON_BY_TYPE.Hob);
   });
 
   it("lists the same types in device-types.json, the catalogue the release checks the sources against", () => {

@@ -8,7 +8,7 @@ Jeder Wert kommt in einer Form an, mit der sich direkt arbeiten lässt: Ein/Aus 
 
 - Node.js >= 22
 - js-controller >= 7.2.5
-- Admin >= 8.3.5
+- Admin >= 8.3.15
 - Ein kostenloses Home-Connect-Entwicklerkonto für Client ID und Client Secret — oder, mit dem App-Zugang (Beta), das Konto der Home Connect App
 
 ## Entwicklerzugang oder Home Connect App (Beta)

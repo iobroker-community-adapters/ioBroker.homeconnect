@@ -33,7 +33,6 @@ afterEach(() => {
 const MOUNT = {
   namespace: "demo.0",
   repository: "https://github.com/owner/ioBroker.demo",
-  tabIds: ["_main", "_expert"],
 };
 
 /** The card asks every few milliseconds here, not every two seconds. */
@@ -229,19 +228,24 @@ describe("DiagnosticsPanel", () => {
     expect(screen.queryByTestId("diag-generating")).toBeNull();
   });
 
-  it("forgets the remembered tab when it mounts and when it unmounts", async () => {
+  // Round 189 (R189-10; krobi 2026-11-20 19:11, translated: "point 1 fine by me, ioBroker standard comes first", on point
+  // 1 of the list in front of him, the settings that always open on the first tab): which tab the settings open on is the
+  // admin's — json-config's ConfigTabs remembers the last one, the card never touches it. A caller from before still hands
+  // over its tab ids: the card takes them and ignores them, so that caller keeps building until its next release drops them
+  it("leaves the tab the admin remembers alone when it mounts and when it unmounts", async () => {
     localStorage.setItem("App.demo", "_expert");
     const view = render(
       <DiagnosticsPanel
         socket={socket({ list: { devices: [] } })}
         {...MOUNT}
+        tabIds={["_main", "_expert"]}
       />,
     );
-    expect(localStorage.getItem("App.demo")).toBeNull();
     await screen.findByTestId("diag-no-devices");
-    localStorage.setItem("App.demo", "_expert");
+    expect(localStorage.getItem("App.demo")).toBe("_expert");
     view.unmount();
-    expect(localStorage.getItem("App.demo")).toBeNull();
+    expect(localStorage.getItem("App.demo")).toBe("_expert");
+    localStorage.removeItem("App.demo");
   });
 
   it("registers its own words, the list of what the report contains and the privacy box", async () => {

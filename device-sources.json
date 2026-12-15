@@ -11,8 +11,5 @@
       "name": "aiohomeconnect, the Home Assistant library (ApplianceType)",
       "url": "https://raw.githubusercontent.com/MartinHjelmare/aiohomeconnect/main/src/aiohomeconnect/model/appliance.py"
     }
-  ],
-  "excluded": {
-    "Cooktop": "Home Connect reports hobs with the type Hob, not Cooktop (Home Assistant PR #182039, 2026-09-12) - the adapter knows the type as Hob."
-  }
+  ]
 }

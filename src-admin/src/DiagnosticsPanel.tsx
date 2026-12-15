@@ -33,7 +33,6 @@ import {
   type DiagnosticsTimeouts,
 } from "./diagnosticsApi";
 import { registerDiagnosticsTexts } from "./diagnosticsTexts";
-import { forgetLastTab } from "./tabMemory";
 
 /**
  * The link to the adapter's issue form that asks for the report (`.github/ISSUE_TEMPLATE/device-support.yml`).
@@ -53,8 +52,11 @@ export interface DiagnosticsPanelProps {
   namespace: string;
   /** The adapter's GitHub repository, e.g. `https://github.com/owner/ioBroker.demo`. */
   repository: string;
-  /** The tab ids of the adapter's `admin/jsonConfig.json` — the settings open on the first one again. */
-  tabIds: readonly string[];
+  /**
+   * Ignored since round 189 (R189-10): the admin remembers the open tab itself. It stays, so a caller from before still
+   * type-checks under this master until its next release drops it (`audit_settings_tabs` names that caller).
+   */
+  tabIds?: readonly string[];
   /** How long the card waits — the defaults outside tests. */
   timeouts?: DiagnosticsTimeouts;
 }
@@ -109,14 +111,12 @@ export function offerDownload(fileName: string, content: string): void {
  * @param root0.socket the admin socket
  * @param root0.namespace the instance
  * @param root0.repository the adapter's GitHub repository
- * @param root0.tabIds the tab ids of the adapter's settings
  * @param root0.timeouts how long the card waits (tests only)
  */
 export function DiagnosticsPanel({
   socket,
   namespace,
   repository,
-  tabIds,
   timeouts,
 }: DiagnosticsPanelProps): React.JSX.Element {
   registerDiagnosticsTexts((words, lang) => I18n.extendTranslations(words, lang as ioBroker.Languages));
@@ -141,11 +141,6 @@ export function DiagnosticsPanel({
     const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
     return () => clearInterval(timer);
   }, [busy]);
-
-  React.useEffect(() => {
-    forgetLastTab(namespace, tabIds);
-    return () => forgetLastTab(namespace, tabIds);
-  }, [namespace, tabIds]);
 
   React.useEffect(() => {
     let alive = true;

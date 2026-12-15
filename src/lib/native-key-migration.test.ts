@@ -164,6 +164,12 @@ describe("buildNativeKeyPatch", () => {
       networkInterface: null,
       BIND: null,
     });
+    // "every address" in IPv6 form is the default too (ioBroker's isListenAllAddress, round 189)
+    expect(buildNativeKeyPatch({ networkInterface: " :: ", BIND: "192.0.2.2" }, IFACE_AND_BIND)).toEqual({
+      bind: "192.0.2.2",
+      networkInterface: null,
+      BIND: null,
+    });
   });
 
   it("counts a value that is not text as meaningful — a stored port number beats an empty default", () => {

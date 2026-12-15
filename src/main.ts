@@ -17,6 +17,8 @@ import { moveAllWithEnums } from "./lib/enum-carry";
 import type { WriteRequest } from "./lib/command-dispatch";
 import { EVENTS_PATH, EventStream, type StreamPlace } from "./lib/event-stream";
 import { errText } from "./lib/err-text";
+import { failStart, SettingsError } from "./lib/start-failure";
+import { removeObject } from "./lib/object-removal";
 import { isRecord } from "./lib/pure-helpers";
 import { looksLikeClientId } from "./lib/sign-in-help";
 import { readDataFile, removeDataFile, setAsideDataFile, writeDataFile } from "./lib/data-file";
@@ -438,12 +440,8 @@ class Homeconnect extends utils.Adapter {
         try {
           await step();
         } catch (e) {
-          if (this.terminating) {
-            this.log.debug(`start-up chain stopped at the ${name}: ${errText(e)}`);
-          } else {
-            this.log.error(`Start-up failed at the ${name}: ${errText(e)}`);
-          }
-          return;
+          // A start that failed here ends (failStart below) — it never runs on as an empty shell.
+          throw new Error(`${name}: ${errText(e)}`);
         }
       }
 
@@ -462,10 +460,9 @@ class Homeconnect extends utils.Adapter {
       const clientId = typeof this.config.clientID === "string" ? this.config.clientID.trim() : "";
       const clientSecret = typeof this.config.clientSecret === "string" ? this.config.clientSecret.trim() : "";
       if (!clientId) {
-        this.log.warn(
+        throw new SettingsError(
           "No Home Connect Client ID configured — open the adapter settings and enter the Client ID of your developer application.",
         );
-        return;
       }
       if (!looksLikeClientId(clientId)) {
         // Only a warning: Home Connect decides, and says so if it does not know the id.
@@ -480,7 +477,12 @@ class Homeconnect extends utils.Adapter {
       this.authCtl = this.makeAuthController(auth, this.makeAuthPort(), { mode: "api", baseUrl: DEFAULT_BASE_URL });
       await this.authCtl.start();
     } catch (e) {
-      this.log.error(`onReady failed: ${errText(e)}`);
+      // The fleet's start failure: one error line, the same cleanup as a stop, then the exit code (11 for a setting the
+      // user has to change, with a notification; 6 otherwise). A stop during the start is no failure.
+      await failStart(this, e, {
+        stopping: this.terminating,
+        cleanup: () => new Promise<void>(resolve => this.onUnload(resolve)),
+      });
     }
   }
 
@@ -590,9 +592,7 @@ class Homeconnect extends utils.Adapter {
   private async dropUntypedObjects(): Promise<void> {
     let dropped = 0;
     for (const id of this.untypedAtStart) {
-      await this.delObjectAsync(id);
-      this.objectMirror.forget(id);
-      dropped++;
+      dropped += await this.removeOwn(id, false);
     }
     if (dropped > 0) {
       this.log.info(`Removed ${dropped} leftover object(s) without an object type.`);
@@ -764,6 +764,23 @@ class Homeconnect extends utils.Adapter {
     return result;
   }
 
+  /**
+   * Remove an own object the adapter no longer provides — through the fleet master, which reads the user's two
+   * deletion options — and forget exactly what it deleted: a datapoint with a recording the user keeps stays known.
+   *
+   * @param id a relative or full id
+   * @param recursive whether everything below it goes as well
+   * @returns how many objects were deleted
+   */
+  private async removeOwn(id: string, recursive: boolean): Promise<number> {
+    const { removed } = await removeObject(this, id, { recursive });
+    for (const full of removed) {
+      this.objectMirror.forget(full);
+      this.stateMirror.forget(full, false);
+    }
+    return removed.length;
+  }
+
   /** Build the port ApplianceSync talks to the adapter through. */
   private makePort(): AdapterPort {
     return {
@@ -775,19 +792,15 @@ class Homeconnect extends utils.Adapter {
       setStateChanged: (id, state) => this.setStateIfChanged(id, state),
       getState: id => this.readState(id),
       getObject: id => this.getObjectAsync(id),
-      delObject: async id => {
-        await this.delObjectAsync(id);
-        this.objectMirror.forget(id);
-        this.stateMirror.forget(this.objectMirror.fullId(id), false);
+      removeObject: async id => {
+        await this.removeOwn(id, false);
       },
       delState: async id => {
         await this.delStateAsync(id);
         this.stateMirror.forget(this.objectMirror.fullId(id), false);
       },
       delObjectRecursive: async id => {
-        await this.delObjectAsync(id, { recursive: true });
-        this.objectMirror.forgetTree(id);
-        this.stateMirror.forget(this.objectMirror.fullId(id), true);
+        await this.removeOwn(id, true);
       },
       getForeignObjects: (pattern, type) => this.getForeignObjectsAsync(pattern, type),
       getAdapterObjects: () => this.getAdapterObjectsAsync(),
@@ -931,9 +944,7 @@ class Homeconnect extends utils.Adapter {
       }
     }
     if (this.objectMirror.has(SESSION_STATE)) {
-      await this.delObjectAsync(SESSION_STATE);
-      this.objectMirror.forget(SESSION_STATE);
-      this.stateMirror.forget(this.objectMirror.fullId(SESSION_STATE), false);
+      await this.removeOwn(SESSION_STATE, false);
     }
   }
 

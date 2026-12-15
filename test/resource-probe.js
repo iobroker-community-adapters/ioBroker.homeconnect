@@ -1,5 +1,6 @@
 "use strict";
-// Loaded into the adapter process by test/inventory.js (`adapterEnv()`, first `--require`). It only observes: when the
+// Loaded into the adapter process by test/inventory.js (`adapterEnv()`, first `--require`). It observes (and keeps one
+// thing out: a datagram from the network around the test, round 173 — see `fromThisMachine` below): when the
 // process exits, it records every timer, server and socket the adapter or one of its own dependencies left open after
 // onUnload. js-controller (with everything it loads) and a test hook are not the adapter's and are left out.
 // A start marker is written at load: a process that never reaches its exit (killed, crashed) has no report.
@@ -7,6 +8,8 @@
 // id a write handed to the adapter's stateChange (<pid>.delivered, once per id) and every write of the adapter after it
 // called its unload callback (<pid>.unload) — js-controller closes the databases after the callback, such a write is
 // lost; js-controller's own last writes go through its internal client and are not counted.
+// Round 174 (the standard for secrets): it notes every log line of the adapter that carries the clear text of a secret
+// (<pid>.secrets) — see `watchLog` below. Round 177: the moment of `ready` and every notification — see `watchStart`.
 // Fleet master (.consistency-master/test/resource-probe.js) — never edit the copy in an adapter.
 const fs = require("node:fs");
 const net = require("node:net");
@@ -14,6 +17,13 @@ const dgram = require("node:dgram");
 const path = require("node:path");
 const asyncHooks = require("node:async_hooks");
 const { EventEmitter } = require("node:events");
+
+// Round 187 (R187-15, finding 8204263955b4): what the suite "every device manager dialog runs to its end" of
+// test/fleet-suites.js types into every password field of a dialog — a secret from the first log line on, in every
+// process: the dialog's answer reaches the log (a line of @iobroker/dm-utils) before the adapter encrypts it, and an
+// answer the adapter stores in its settings comes back as `config` only in the process the restart starts
+const DIALOG_SECRET = "inventory-dialog-secret-5b9e";
+module.exports.DIALOG_SECRET = DIALOG_SECRET;
 
 const dir = process.env.RESOURCE_PROBE_DIR;
 if (dir) {
@@ -72,6 +82,110 @@ if (dir) {
       return callback.apply(this, rest);
     };
   };
+  // Round 174 (the standard for secrets, rule sentence S8; ioBroker.docs bestpractices.md: no credentials in the log, at
+  // no level): the clear texts this process knows as secrets — the settings the manifest names in `encryptedNative`
+  // (decrypted in `config` when the adapter emits `ready`) and every text that goes into `encrypt` or comes out of
+  // `decrypt` (the secret fields of the data file, master src/lib/data-file.ts, which encrypts a text as JSON) — and
+  // every log call of the adapter, whatever the instance's log level lets through. A line that carries one is noted
+  // with its level and where the secret is from, never with the text (<pid>.secrets, once per level and source); the
+  // suite "the whole run" of test/fleet-suites.js judges the notes. A text shorter than SECRET_MIN is no evidence: it is
+  // part of too many words. What the watch could follow is noted once per source — that it learned a text from it
+  // ("learn") or that the source carried one too short to follow ("short"), never the text or its length — so a run in
+  // which no log line was held to anything does not read like one in which every line was.
+  const SECRET_MIN = 8;
+  // Round 187 (R187-15): DIALOG_SECRET is a secret from the first watched line on (the head of this file); the watch has
+  // learned it once an ioBroker message carrying it reached the process — a dialog's answer
+  const DIALOG_SOURCE = "a text typed into a password field of a device manager dialog";
+  const LOG_LEVELS = ["silly", "debug", "info", "warn", "error"];
+  const LOG_WATCHED = Symbol("resourceProbeLogWatched");
+  const secretLog = path.join(dir, `${process.pid}.secrets`);
+  const secrets = new Map();
+  const noted = new Set();
+  const noteSource = (kind, what) => {
+    if (!noted.has(`${kind} ${what}`)) {
+      noted.add(`${kind} ${what}`);
+      fs.appendFileSync(secretLog, `${JSON.stringify({ t: Date.now(), kind, what })}\n`);
+    }
+  };
+  const knowSecret = (text, from) => {
+    let inner;
+    try {
+      inner = JSON.parse(text);
+    } catch {
+      inner = undefined;
+    }
+    // the secret itself is the text inside the JSON the data file master encrypts, else the text as it stands
+    const core = typeof inner === "string" ? inner : text;
+    if (typeof core === "string" && core !== "") {
+      noteSource(core.length < SECRET_MIN ? "short" : "learn", from);
+    }
+    for (const clear of [text, inner]) {
+      if (typeof clear === "string" && clear.length >= SECRET_MIN && !secrets.has(clear)) {
+        secrets.set(clear, from);
+      }
+    }
+  };
+  // an ioBroker message whose content carries DIALOG_SECRET; one that cannot be written as JSON carries none
+  const dialogAnswered = msg => {
+    try {
+      return JSON.stringify(msg.message ?? null).includes(DIALOG_SECRET);
+    } catch {
+      return false;
+    }
+  };
+  const watchLog = adapter => {
+    const log = adapter.log;
+    if (!log || typeof log !== "object" || log[LOG_WATCHED] || typeof adapter.encrypt !== "function") {
+      return;
+    }
+    log[LOG_WATCHED] = true;
+    try {
+      const manifest = JSON.parse(fs.readFileSync(path.join(process.cwd(), "io-package.json"), "utf8"));
+      for (const field of manifest.encryptedNative) {
+        knowSecret(adapter.config?.[field], `the setting ${field}`);
+      }
+    } catch {
+      // no manifest, or one that names no encrypted setting: no setting is a secret
+    }
+    secrets.set(DIALOG_SECRET, DIALOG_SOURCE);
+    fs.appendFileSync(secretLog, `${JSON.stringify({ t: Date.now(), kind: "watch" })}\n`);
+    for (const level of LOG_LEVELS) {
+      const original = log[level];
+      if (typeof original !== "function") {
+        continue;
+      }
+      log[level] = function watchedLog(...args) {
+        const line = String(args[0]);
+        for (const [clear, what] of secrets) {
+          if (line.includes(clear) && !noted.has(`${level} ${what}`)) {
+            noted.add(`${level} ${what}`);
+            fs.appendFileSync(secretLog, `${JSON.stringify({ t: Date.now(), kind: "log", level, what })}\n`);
+          }
+        }
+        return original.apply(this, args);
+      };
+    }
+  };
+  // Round 177 (the start-failure standard, krobi 2026-11-11 23:32): the moment the adapter emits `ready` (<pid>.ready, the
+  // suite "a stop during the start" stops it then) and every notification it registers, by scope and category, never its
+  // text (<pid>.notifications, the suite "wrong settings end the start" wants the settings error in the admin). Only the
+  // adapter counts, once: an emitter without `registerNotification` (a library's own `ready`) is none.
+  const NOTIFY_WATCHED = Symbol("resourceProbeNotifyWatched");
+  const watchStart = adapter => {
+    const original = adapter.registerNotification;
+    if (typeof original !== "function" || adapter[NOTIFY_WATCHED]) {
+      return;
+    }
+    adapter[NOTIFY_WATCHED] = true;
+    fs.appendFileSync(path.join(dir, `${process.pid}.ready`), `${JSON.stringify({ t: Date.now() })}\n`);
+    adapter.registerNotification = function watchedNotification(scope, category, ...rest) {
+      fs.appendFileSync(
+        path.join(dir, `${process.pid}.notifications`),
+        `${JSON.stringify({ t: Date.now(), scope: String(scope), category: String(category) })}\n`,
+      );
+      return original.call(this, scope, category, ...rest);
+    };
+  };
   const probeEmit = EventEmitter.prototype.emit;
   EventEmitter.prototype.emit = function handOverEmit(event, ...args) {
     if (event === "stateChange" && typeof args[0] === "string" && args[1] && args[1].ack === false) {
@@ -81,6 +195,11 @@ if (dir) {
       }
     } else if (event === "unload" && typeof args[0] === "function") {
       args[0] = watchUnload(this, args[0]);
+    } else if (event === "message" && typeof args[0]?.command === "string" && dialogAnswered(args[0])) {
+      noteSource("learn", DIALOG_SOURCE);
+    } else if (event === "ready") {
+      watchLog(this);
+      watchStart(this);
     }
     return probeEmit.call(this, event, ...args);
   };
@@ -166,8 +285,11 @@ if (dir) {
       path.join(dir, `${process.pid}.lands`),
       `${JSON.stringify({ t: Date.now(), kind, host, port })}\n`,
     );
-  // a unicast datagram leaves this machine as well (a LAN protocol on UDP alone, govee's); a multicast or broadcast
-  // search does on purpose and is not judged
+  // a unicast datagram leaves this machine as well (a LAN protocol on UDP alone, govee's). A multicast or broadcast
+  // search has no counterpart a fixture could stand in for; its form is the fleet's network standard — krobi 2026-10-03
+  // 00:27/00:28: the chosen card is the only one that listens and sends — and D17 in `fleet-suites.js` holds it: no
+  // datagram to 255.255.255.255 (a broadcast is reckoned from the chosen address and its netmask), only the chosen
+  // address named to others
   const broadcasts = new Set(["255.255.255.255"]);
   for (const list of Object.values(require("node:os").networkInterfaces())) {
     for (const a of list ?? []) {
@@ -200,6 +322,42 @@ if (dir) {
       land("udp", host, args[portAt]);
     }
     return sendDatagram.apply(this, args);
+  };
+  // Round 173 (a responder measured on a Mac in a LAN with searching devices: 47 datagrams of real devices on its port,
+  // two of them answered — connections that left the machine, .lands): a datagram whose source is no address of this
+  // machine comes from the real network around the test and never arrives — the run answers no real device and reads the
+  // same on every machine. The rule stands here because every start loads this file (R173-44: in the network hook alone it
+  // missed every start without that hook). A link-local IPv6 address is this machine's only with its zone, as node names
+  // it by interface name or number (R173-45: `fe80::1%en0` is the router, `fe80::1%lo0` the loopback of a Mac); the
+  // addresses are read when a source is unknown — one that came up after the load —, at most once a second (R173-47).
+  const MACHINE_READ_MS = 1000;
+  let machine = new Set();
+  let machineRead = 0;
+  const fromThisMachine = address => {
+    const plain = address.replace(/^::ffff:/i, "");
+    if (plain.startsWith("127.") || machine.has(plain)) {
+      return true;
+    }
+    if (Date.now() - machineRead < MACHINE_READ_MS) {
+      return false;
+    }
+    machineRead = Date.now();
+    machine = new Set(
+      Object.entries(require("node:os").networkInterfaces()).flatMap(([name, list]) =>
+        (list ?? []).flatMap(i =>
+          i.family === "IPv6" && i.scopeid ? [`${i.address}%${name}`, `${i.address}%${i.scopeid}`] : [i.address],
+        ),
+      ),
+    );
+    return machine.has(plain);
+  };
+  module.exports.fromThisMachine = fromThisMachine;
+  const emitDatagram = /** @type {(this: unknown, ...args: any[]) => any} */ (dgram.Socket.prototype.emit);
+  dgram.Socket.prototype.emit = function (event, ...args) {
+    if (event === "message" && args[1] && typeof args[1].address === "string" && !fromThisMachine(args[1].address)) {
+      return false;
+    }
+    return emitDatagram.call(this, event, ...args);
   };
   // a server or socket gets its handle in an internal nextTick — its owner is whoever calls listen/connect/bind
   const OWNER = Symbol("resourceProbeOwner");
@@ -293,6 +451,22 @@ if (dir) {
             singleReads.set(full, (singleReads.get(full) || 0) + 1);
           }
           return original.call(this, id, ...rest);
+        };
+      }
+      // round 174: encrypt(value) or encrypt(secret, value), decrypt alike — the clear text goes in or comes out
+      for (const method of ["encrypt", "decrypt"]) {
+        const original = cls.prototype[method];
+        if (typeof original !== "function") {
+          continue;
+        }
+        cls.prototype[method] = function (...args) {
+          const out = original.apply(this, args);
+          if (method === "encrypt") {
+            knowSecret(args[1] === undefined ? args[0] : args[1], "a text the adapter encrypted");
+          } else {
+            knowSecret(out, "a text the adapter decrypted");
+          }
+          return out;
         };
       }
     }

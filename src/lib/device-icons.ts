@@ -58,6 +58,7 @@ export const ICON_BY_TYPE: Readonly<Record<string, string>> = {
   CleaningRobot: "cleaningrobot.svg",
   CoffeeMaker: "coffeemaker.svg",
   CookProcessor: "cookprocessor.svg",
+  Cooktop: "hob.svg",
   Dishwasher: "dishwasher.svg",
   Dryer: "dryer.svg",
   Freezer: "freezer.svg",

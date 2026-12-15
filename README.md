@@ -26,7 +26,7 @@ Control and monitor your Bosch, Siemens, NEFF and Gaggenau home appliances throu
 
 - Node.js >= 22
 - js-controller >= 7.2.5
-- Admin >= 8.3.5
+- Admin >= 8.3.15
 - A free Home Connect developer account (for a Client ID and Client Secret) — or, with the app access (beta), the account of your Home Connect app
 
 ## Configuration
@@ -71,6 +71,13 @@ With **Home Connect app (beta)** the adapter signs in the way the Home Connect a
 3. The browser ends on a Home Connect page that may show a QR code — copy the full address from the address bar into **Address of the page the sign-in ended on** and press **Finish sign-in**.
 
 A sign-in page stays valid for an hour, and a restart forgets it. Switching the access needs a new sign-in. The values of the app sign-in (the app's public client, its return address, the permissions and the forms of the address) come from [Home Connect NG](https://github.com/renaudallard/homeassistant_homeconnect) (BSD-2-Clause). This is a beta — please attach the diagnostics report when you report a problem.
+
+### Deleting datapoints
+
+When the adapter no longer provides a datapoint, it deletes it. Two options decide what happens to a datapoint you record (history, sql, influxdb):
+
+- **Delete datapoints with recording** (on by default) — off: a datapoint with recording stays and is counted in the log; check it manually.
+- **Delete the recorded data too** (off by default, shown while the first option is on) — each recording instance deletes the data of the datapoint first.
 
 ## Updating from 1.x
 
@@ -158,7 +165,10 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: the diagnostics report blanks the sign-in link and its code, and names Home Connect's last refusal of the sign-in
 - (krobipd) Changed: the login is kept as an encrypted file in the instance's data folder; the datapoint auth.session is removed, an existing login moves along
 - (krobipd) New: app access (beta) — sign in with the account of your Home Connect app instead of a developer account, chosen in the settings
-- (krobipd) Changed: the adapter requires Admin 8.3.5 or newer now
+- (krobipd) Changed: the adapter requires Admin 8.3.15 or newer now
+- (krobipd) New: two settings decide what happens to a datapoint with a recording that the adapter no longer provides — keep it, delete it, or delete its recorded data too
+- (krobipd) Fixed: an appliance Home Connect reports as Cooktop is handled as the hob it is
+- (krobipd) Changed: a missing Client ID ends the start with a notification in the admin; the instance starts again once the settings are saved
 
 <!--
     Placeholder for the next version (at the beginning of the line): 

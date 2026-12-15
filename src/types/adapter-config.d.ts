@@ -9,6 +9,10 @@ declare global {
       clientSecret: string;
       /** The way the instance signs in: `api` (developer access, default) or `app` (the Home Connect app's client, beta). */
       accessMode?: string;
+      /** A datapoint the adapter no longer provides goes although a user records it (fleet deletion option, default on). */
+      deleteRecordedStates: boolean;
+      /** Every recording instance deletes the recorded data first (fleet deletion option, default off). */
+      deleteRecordedHistory: boolean;
     }
 
     /**

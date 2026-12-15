@@ -44,6 +44,9 @@ vi.mock("@iobroker/adapter-core", async () => {
     public subscribed: string[] = [];
     public on = vi.fn();
     public registerNotification = vi.fn(() => Promise.resolve(undefined));
+    public name = "homeconnect";
+    /** Ends the process in js-controller; here it only records the exit code (src/lib/start-failure.ts). */
+    public terminate = vi.fn();
     public sendTo = vi.fn();
     /** Reversible on purpose: the encrypted and the legacy cleartext form must stay distinguishable. */
     public encrypt = vi.fn((s: string) => `enc:${Buffer.from(s, "utf8").toString("base64")}`);
@@ -307,6 +310,7 @@ function internalOf(adapter: ioBroker.Adapter): {
   log: Record<"debug" | "info" | "warn" | "error", ReturnType<typeof vi.fn>>;
   subscribed: string[];
   registerNotification: ReturnType<typeof vi.fn>;
+  terminate: ReturnType<typeof vi.fn>;
   encrypt(s: string): string;
   makeSync: unknown;
   makeAuthController: unknown;
@@ -440,20 +444,33 @@ describe("Homeconnect onReady", () => {
     expect(ctx.auths[0].start).toHaveBeenCalledTimes(1);
   });
 
-  it("stops with a hint and starts no sign-in without a client id — but greys out the markers", async () => {
+  it("ends the start as a settings error and starts no sign-in without a client id — but greys out the markers", async () => {
     for (const config of [{ clientID: "" }, { clientID: "  \n" }, { clientID: undefined }]) {
       const ctx = setup(config);
       // A crashed signed-in run left both markers green.
       ctx.i.states.set("auth.signedIn", { val: true, ack: true });
       await ctx.i.onReady();
-      expect(ctx.i.log.warn).toHaveBeenCalledWith(expect.stringContaining("No Home Connect Client ID configured"));
+      // The fleet's start failure (src/lib/start-failure.ts): one error line, a notification, exit code 11.
+      expect(ctx.i.log.error).toHaveBeenCalledWith(
+        `Settings: No Home Connect Client ID configured — open the adapter settings and enter the Client ID of your developer application.`,
+      );
+      expect(ctx.i.registerNotification).toHaveBeenCalledWith(
+        "homeconnect",
+        "userActionRequired",
+        "No Home Connect Client ID configured — open the adapter settings and enter the Client ID of your developer application.",
+      );
+      expect(ctx.i.terminate).toHaveBeenCalledWith(
+        "No Home Connect Client ID configured — open the adapter settings and enter the Client ID of your developer application.",
+        11,
+      );
       // Running the device flow against an empty client id produces a stream of
       // rejected requests and a sign-in link that can never work.
       expect(ctx.auths).toHaveLength(0);
       // The local steps still run: nothing else would ever turn a stale green
       // marker grey in an instance that cannot sign in.
       expect(ctx.i.states.get("auth.signedIn")).toEqual({ val: false, ack: true });
-      expect(ctx.syncs[0].markAllUnreachable).toHaveBeenCalledTimes(1);
+      // Once in the start, once more in the cleanup the failed start takes — the same path as a stop.
+      expect(ctx.syncs[0].markAllUnreachable).toHaveBeenCalledTimes(2);
       expect(ctx.syncs[0].syncAppliances).not.toHaveBeenCalled();
     }
   });
@@ -503,7 +520,8 @@ describe("Homeconnect onReady", () => {
     const ctx = setup();
     withSync(ctx, s => s.sortOutLegacyTrees.mockRejectedValue(new Error("objects db down")));
     await ctx.i.onReady();
-    expect(ctx.i.log.error).toHaveBeenCalledWith("Start-up failed at the legacy cleanup: objects db down");
+    expect(ctx.i.log.error).toHaveBeenCalledWith("Start failed: legacy cleanup: objects db down");
+    expect(ctx.i.terminate).toHaveBeenCalledWith("legacy cleanup: objects db down", 6);
     expect(ctx.syncs[0].migrateDeviceIds).not.toHaveBeenCalled();
     expect(ctx.auths).toHaveLength(0);
   });
@@ -549,7 +567,8 @@ describe("Homeconnect onReady", () => {
       new Error("states db down"),
     );
     await expect(ctx.i.onReady()).resolves.toBeUndefined();
-    expect(ctx.i.log.error).toHaveBeenCalledWith(expect.stringContaining("onReady failed: states db down"));
+    expect(ctx.i.log.error).toHaveBeenCalledWith("Start failed: states db down");
+    expect(ctx.i.terminate).toHaveBeenCalledWith("states db down", 6);
   });
 });
 
@@ -629,7 +648,7 @@ describe("Homeconnect stored login", () => {
     sessionObject(ctx, session);
     await ctx.i.onReady();
     expect(await stored()).toBe(session);
-    expect(ctx.i.delObjectAsync).toHaveBeenCalledWith("auth.session");
+    expect(ctx.i.delObjectAsync).toHaveBeenCalledWith("auth.session", { recursive: false });
     expect(ctx.i.objects.has("auth.session")).toBe(false);
     ctx.i.getStateAsync.mockClear();
     await expect(ctx.auths[0].port.loadRefreshToken()).resolves.toBe("HELD");
@@ -2633,6 +2652,50 @@ describe("Homeconnect port wiring", () => {
     expect(ctl.constructor.name).toBe("AuthController");
   });
 
+  it("removes through the user's deletion options: a recorded datapoint stays and stays known", async () => {
+    vi.useFakeTimers();
+    try {
+      const ctx = setup({ deleteRecordedStates: false });
+      await ctx.i.onReady();
+      const port = ctx.syncs[0].port as unknown as {
+        delObjectRecursive(id: string): Promise<unknown>;
+        extendObject(id: string, o: unknown): Promise<unknown>;
+      };
+      const recorded = {
+        type: "state",
+        common: { name: "Recorded", type: "number", custom: { "history.0": { enabled: true } } },
+        native: {},
+      };
+      const plain = { type: "state", common: { name: "Plain", type: "number" }, native: {} };
+      await port.extendObject("fridge", { type: "device", common: { name: "Fridge" }, native: {} });
+      await port.extendObject("fridge.status", { type: "channel", common: { name: "Status" }, native: {} });
+      await port.extendObject("fridge.status.recorded", recorded);
+      await port.extendObject("fridge.status.plain", plain);
+      const a = ctx.i as unknown as Record<string, ReturnType<typeof vi.fn>>;
+      a.delObjectAsync.mockClear();
+
+      await port.delObjectRecursive("fridge");
+
+      expect(a.delObjectAsync.mock.calls).toEqual([["homeconnect.0.fridge.status.plain"]]);
+      expect([...ctx.i.objects.keys()].filter(k => k.startsWith("fridge")).sort()).toEqual([
+        "fridge",
+        "fridge.status",
+        "fridge.status.recorded",
+      ]);
+      // Only what was deleted is forgotten: the kept datapoint is not written again, the deleted one is.
+      a.extendObject.mockClear();
+      await port.extendObject("fridge.status.recorded", recorded);
+      await port.extendObject("fridge.status.plain", plain);
+      expect(a.extendObject.mock.calls.map(c => c[0])).toEqual(["fridge.status.plain"]);
+      vi.advanceTimersByTime(2_000);
+      expect(ctx.i.log.info).toHaveBeenCalledWith(
+        "Object tree updated: removed 1 datapoint(s), kept 1 datapoint(s) with recording (history.0) — please check them manually",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hands the sync the adapter APIs its contract names", async () => {
     const ctx = setup();
     await ctx.i.onReady();
@@ -2643,7 +2706,7 @@ describe("Homeconnect port wiring", () => {
       setStateChanged(id: string, s: unknown): Promise<unknown>;
       getState(id: string): Promise<unknown>;
       getObject(id: string): Promise<unknown>;
-      delObject(id: string): Promise<unknown>;
+      removeObject(id: string): Promise<unknown>;
       getForeignObjects(p: string, t: string): Promise<unknown>;
       getAdapterObjects(): Promise<unknown>;
       getForeignStates(p: string): Promise<unknown>;
@@ -2668,9 +2731,11 @@ describe("Homeconnect port wiring", () => {
     expect(a.setStateChangedAsync).toHaveBeenCalledWith("oven.y", { val: 2, ack: true });
     await expect(port.getState("oven.x")).resolves.toEqual({ val: 1, ack: true });
     await expect(port.getObject("oven")).resolves.toMatchObject({ type: "device" });
-    // delObject must NOT be recursive here — the sync deletes single stale leaves.
-    await port.delObject("oven.x");
-    expect(a.delObjectAsync).toHaveBeenLastCalledWith("oven.x");
+    // removeObject must NOT be recursive here — the sync deletes single stale leaves; it goes through the fleet's
+    // removal, which reads the user's deletion options.
+    ctx.i.objects.set("oven.x", { type: "state", common: {} });
+    await port.removeObject("oven.x");
+    expect(a.delObjectAsync).toHaveBeenLastCalledWith("oven.x", { recursive: false });
     await port.getForeignObjects("homeconnect.0.*", "device");
     expect(a.getForeignObjectsAsync).toHaveBeenCalledWith("homeconnect.0.*", "device");
     // The move calls — every one by FULL id, some of them outside the namespace.
@@ -3140,10 +3205,10 @@ describe("findings of the 2026-09-04 audit", () => {
     const ctx = setup({ clientID: "", clientSecret: "" });
     await ctx.i.onReady();
 
-    // A fresh instance sits here until the user enters the credentials — its
+    // A fresh instance ends its start until the user enters the credentials — its
     // objects must still carry readable names in the object browser.
     expect(ctx.i.objects.get("info.connection")).toBeDefined();
-    expect(ctx.i.log.warn).toHaveBeenCalled();
+    expect(ctx.i.log.error).toHaveBeenCalled();
   });
 
   it("stops the start-up chain when the adapter is shutting down", async () => {
@@ -3546,7 +3611,8 @@ describe("Homeconnect findings of the 2026-09-15 audit", () => {
     const ctx = setup();
     withSync(ctx, s => s.primeFromObjects.mockRejectedValue(new Error("Connection is closed.")));
     await expect(ctx.i.onReady()).resolves.toBeUndefined();
-    expect(ctx.i.log.error).toHaveBeenCalledWith("Start-up failed at the priming: Connection is closed.");
+    expect(ctx.i.log.error).toHaveBeenCalledWith("Start failed: priming: Connection is closed.");
+    expect(ctx.i.log.error).toHaveBeenCalledTimes(1);
     expect(ctx.i.log.warn).not.toHaveBeenCalled();
     // The chain stops at the failed step — no sign-in, no sync, no stream.
     expect(ctx.auths).toHaveLength(0);
@@ -3564,7 +3630,8 @@ describe("Homeconnect findings of the 2026-09-15 audit", () => {
     );
     await expect(ctx.i.onReady()).resolves.toBeUndefined();
     expect(ctx.i.log.error).not.toHaveBeenCalled();
-    expect(ctx.i.log.debug).toHaveBeenCalledWith(expect.stringContaining("start-up chain stopped at the priming"));
+    expect(ctx.i.log.debug).toHaveBeenCalledWith("Start ended by the stop: priming: Connection is closed.");
+    expect(ctx.i.terminate).not.toHaveBeenCalled();
   });
 });
 
@@ -4033,12 +4100,12 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     await ctx.i.onReady();
     const port = ctx.syncs[0].port as unknown as {
       extendObject(id: string, obj: Record<string, unknown>): Promise<unknown>;
-      delObject(id: string): Promise<unknown>;
+      removeObject(id: string): Promise<unknown>;
       delObjectRecursive(id: string): Promise<unknown>;
     };
     const state = { type: "state", common: { name: "Door" }, native: {} };
     await port.extendObject("wm-1.status.door", state);
-    await port.delObject("wm-1.status.door");
+    await port.removeObject("wm-1.status.door");
     await port.extendObject("wm-1.status.door", structuredClone(state));
     await port.delObjectRecursive("wm-1");
     await port.extendObject("wm-1.status.door", structuredClone(state));
@@ -4142,7 +4209,7 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     await ctx.i.onReady();
     const port = ctx.syncs[0].port as unknown as {
       setStateChanged(id: string, state: Record<string, unknown>): Promise<unknown>;
-      delObject(id: string): Promise<unknown>;
+      removeObject(id: string): Promise<unknown>;
       delObjectRecursive(id: string): Promise<unknown>;
       deleteTreeCarryingEnums(root: string, carry: ReadonlyMap<string, readonly string[]>): Promise<number>;
       extendObject(id: string, obj: Record<string, unknown>): Promise<unknown>;
@@ -4150,7 +4217,7 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     for (const id of ["wm-1.status.running", "wm-2.status.running", "wm-3.status.running"]) {
       await port.setStateChanged(id, { val: true, ack: true });
     }
-    await port.delObject("wm-1.status.running");
+    await port.removeObject("wm-1.status.running");
     await port.delObjectRecursive("wm-2");
     await port.deleteTreeCarryingEnums("wm-3", new Map());
     ctx.i.setState.mockClear();

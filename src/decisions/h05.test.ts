@@ -70,7 +70,7 @@ class MemoryPort implements AdapterPort {
     const obj = this.objects.get(id);
     return Promise.resolve(obj ? structuredClone(obj) : null);
   }
-  delObject(id: string): Promise<void> {
+  removeObject(id: string): Promise<void> {
     this.deleted.push(id);
     this.objects.delete(id);
     this.states.delete(id);

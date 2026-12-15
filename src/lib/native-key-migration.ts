@@ -30,7 +30,8 @@
  * that migrates native keys carries this file and its test byte for byte — the release run
  * (consistency level 1) reports any difference. Change the master, then copy; never the copy.
  * The file imports nothing adapter-specific: the caller hands in its own error-text helper, and the merge of
- * `extendForeignObject` comes from the fleet master `known-objects.ts`, which every adapter carries.
+ * `extendForeignObject` comes from the fleet master `known-objects.ts`, which every adapter carries. What
+ * "listen everywhere" is asks ioBroker (`isListenAllAddress` of `@iobroker/adapter-core/tools`, round 189).
  *
  * `common` keys too (since 2026-09-25): js-controller MERGES the manifest's `common` into the instance object on every
  * update and never removes a key (v7.2.2 `setupUpload.ts` `extendCommon`, only `visWidgets`/`localLinks` are deleted
@@ -43,6 +44,7 @@
  * in the same table as `{ from, to }`; a takeover in the adapter's own code must run before this call.
  */
 
+import { isListenAllAddress } from "@iobroker/adapter-core/tools";
 import { coveredBy } from "./known-objects";
 
 /** Rename: the old value wins over the freshly added default; the old key is nulled. */
@@ -128,15 +130,15 @@ const isPresent = (v: unknown): boolean => v !== undefined && v !== null;
 
 /**
  * A value that says something — when several old keys compete for one new key, a source
- * holding nothing but the manifest default ("" or "listen everywhere") must not beat a
- * source holding the concrete address the user once entered.
+ * holding nothing but the manifest default ("" or "listen everywhere" — "0.0.0.0" or "::", ioBroker's
+ * `isListenAllAddress`) must not beat a source holding the concrete address the user once entered.
  *
  * @param v the candidate value
  */
 const isMeaningful = (v: unknown): boolean => {
   if (typeof v === "string") {
     const s = v.trim();
-    return s !== "" && s !== "0.0.0.0";
+    return s !== "" && !isListenAllAddress(s);
   }
   return true;
 };

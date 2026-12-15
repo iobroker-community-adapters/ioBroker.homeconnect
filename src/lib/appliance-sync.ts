@@ -98,8 +98,8 @@ export interface AdapterPort {
   getState(id: string): Promise<ioBroker.State | null | undefined>;
   /** Read an object. */
   getObject(id: string): Promise<ioBroker.Object | null | undefined>;
-  /** Delete an object (leaf state). */
-  delObject(id: string): Promise<void>;
+  /** Remove an object the adapter no longer provides (a leaf), the way the user's deletion options say. */
+  removeObject(id: string): Promise<void>;
   /** Delete the value of a state whose object turned into another kind (namespace-relative id). */
   delState(id: string): Promise<void>;
   /** Delete an object and everything below it (a whole appliance tree). */
@@ -167,6 +167,8 @@ interface KnownState {
   metaSig?: string;
   /** The declared `common.type` — a user write is brought into it before it is sent. */
   type?: ioBroker.CommonType;
+  /** Whether the object says the datapoint may be written (`common.write`) — a setting's write gate reads it. */
+  write?: boolean;
   /** The display name as it stands in the DB — the adapter's, always (it owns its datapoints). */
   name?: ioBroker.StringOrTranslated;
   /** Where the current name came from — an "api" name is never downgraded to a "derived" one. */
@@ -1121,6 +1123,7 @@ export class ApplianceSync {
           bshValues,
           metaSig: metaSignature(common, { bshKey, bshValues }),
           type: common.type,
+          write: common.write === true,
           name: common.name,
           desc: common.desc,
           hasStates: common.states !== undefined,
@@ -2002,7 +2005,7 @@ export class ApplianceSync {
         moved++;
       }
       for (const channel of lastRunChannels) {
-        await this.port.delObject(channel).catch(() => undefined);
+        await this.port.removeObject(channel).catch(() => undefined);
         this.forgetWritten(channel);
       }
       if (moved > 0) {
@@ -2193,7 +2196,7 @@ export class ApplianceSync {
           : 0;
       for (const channelPath of drainedCandidates) {
         if ((remaining.get(channelPath) ?? 0) === 0) {
-          await this.port.delObject(channelPath).catch(() => undefined);
+          await this.port.removeObject(channelPath).catch(() => undefined);
           this.forgetWritten(channelPath);
         }
       }
@@ -2697,6 +2700,7 @@ export class ApplianceSync {
       bshValues: native.bshValues,
       metaSig: metaSignature(common, native),
       type: common.type,
+      write: common.write === true,
       name: common.name,
       nameSource,
       desc: common.desc,
@@ -4236,6 +4240,7 @@ export class ApplianceSync {
           known.bshValues = t.bshValues;
           known.metaSig = sig;
           known.type = t.common.type;
+          known.write = t.common.write === true;
         }
       }
       // The name may come with a value item too (an event's first arrival over the
@@ -4701,6 +4706,7 @@ export class ApplianceSync {
       known.bshValues = merged.bshValues;
       known.metaSig = sig;
       known.type = merged.common.type;
+      known.write = merged.common.write === true;
       known.defGeneration = PROGRAM_DEF_GENERATION;
     }
     await this.refreshLabel(fullId, known, t.common, t.nameSource);
@@ -4893,9 +4899,9 @@ export class ApplianceSync {
         return;
       }
       const meta = this.knownStates.get(rel);
-      // A setting is written only where Home Connect described it as writable (decision 27) — a script write to a
-      // read-only one would only produce a server-side error, so it is not sent at all.
-      if (channel === "settings" && !this.settingGranted(deviceId, meta?.bshKey)) {
+      // A setting is written only where its datapoint is writable — that is, where Home Connect described it so
+      // (decision 27). A script write to a read-only one would only produce a server-side error: it is not sent.
+      if (channel === "settings" && meta?.write !== true) {
         this.port.log.debug(`Write to ${rel} ignored (Home Connect does not offer this setting for writing).`);
         return;
       }

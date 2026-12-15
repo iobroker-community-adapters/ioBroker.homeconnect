@@ -28,7 +28,7 @@ describe("H-06 empty leftovers are removed at start", () => {
     expect(leftover).toBeLessThan(steps.indexOf('["priming", () => sync.primeFromObjects()]'));
     const drop = main.slice(main.indexOf("private async dropUntypedObjects(): Promise<void> {"));
     expect(drop.slice(0, drop.indexOf("\n  }\n"))).toContain(
-      "for (const id of this.untypedAtStart) {\n      await this.delObjectAsync(id);",
+      "for (const id of this.untypedAtStart) {\n      dropped += await this.removeOwn(id, false);",
     );
   });
 });

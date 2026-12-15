@@ -15,6 +15,15 @@ const ALARM_CLOCK_ELAPSED = "BSH.Common.Event.AlarmClockElapsed";
 const FAVORITE_1 = "BSH.Common.Event.Favorite.001.ExternalTrigger";
 const FAVORITE_2 = "BSH.Common.Event.Favorite.002.ExternalTrigger";
 
+/** The events of a hob — one list for both names Home Connect sources use for it. */
+const HOB_EVENTS: readonly string[] = [
+  PROGRAM_FINISHED,
+  ALARM_CLOCK_ELAPSED,
+  "Cooking.Oven.Event.PreheatFinished",
+  FAVORITE_1,
+  FAVORITE_2,
+];
+
 /** The catalog of event keys per appliance type (`homeappliances[].type`). */
 export const EVENT_CATALOG: Readonly<Record<string, readonly string[]>> = {
   Dishwasher: [
@@ -84,7 +93,10 @@ export const EVENT_CATALOG: Readonly<Record<string, readonly string[]>> = {
   ],
   Microwave: [PROGRAM_FINISHED, PROGRAM_ABORTED],
   // No ProgramAborted on a hob — verified against the class registrations.
-  Hob: [PROGRAM_FINISHED, ALARM_CLOCK_ELAPSED, "Cooking.Oven.Event.PreheatFinished", FAVORITE_1, FAVORITE_2],
+  Hob: HOB_EVENTS,
+  // "Cooktop" is another name of the hob: the Home Connect team says the API knows only Hob, the generalisation of
+  // both (aiohomeconnect PR #212, merged 2026-11-06); homebridge-homeconnect still lists the old name.
+  Cooktop: HOB_EVENTS,
   Hood: [
     PROGRAM_FINISHED,
     "Cooking.Common.Event.Hood.GreaseFilterMaxSaturationNearlyReached",
