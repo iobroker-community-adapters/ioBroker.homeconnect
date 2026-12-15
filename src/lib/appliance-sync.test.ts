@@ -694,7 +694,10 @@ describe("ApplianceSync.primeFromObjects + write after a restart-while-offline",
         _id: `${NS}.dishwasher`,
         type: "device",
         common: { name: "Dishwasher" },
-        native: { haId: "HA-1" },
+        native: {
+          haId: "HA-1",
+          settingDefs: { "BSH.Common.Setting.PowerState": { type: "String", constraints: { access: "readWrite" } } },
+        },
       } as unknown as ioBroker.Object,
     };
     port.primeStates = {
@@ -1169,7 +1172,10 @@ describe("ApplianceSync metadata refresh", () => {
         _id: "",
         type: "device",
         common: { name: "Oven" },
-        native: { haId: "HA-1" },
+        native: {
+          haId: "HA-1",
+          settingDefs: { "BSH.Common.Setting.ChildLock": { constraints: { access: "readWrite" } } },
+        },
       } as unknown as ioBroker.Object,
     };
     port.primeStates = {
@@ -1588,7 +1594,15 @@ describe("ApplianceSync write results", () => {
   function washer(): { port: FakePort; sync: ApplianceSync } {
     const port = new FakePort();
     port.primeDevices = {
-      [`${NS}.washer`]: { _id: "", type: "device", common: {}, native: { haId: "HA-1" } } as unknown as ioBroker.Object,
+      [`${NS}.washer`]: {
+        _id: "",
+        type: "device",
+        common: {},
+        native: {
+          haId: "HA-1",
+          settingDefs: { "BSH.Common.Setting.PowerState": { constraints: { access: "readWrite" } } },
+        },
+      } as unknown as ioBroker.Object,
     };
     port.primeStates = {
       [`${NS}.washer.programs.selectedProgram`]: {
@@ -2022,7 +2036,15 @@ describe("ApplianceSync failure paths", () => {
   it("reports a failing write instead of dying on an unhandled rejection", async () => {
     const port = new FakePort();
     port.primeDevices = {
-      [`${NS}.oven`]: { _id: "", type: "device", common: {}, native: { haId: "HA-1" } } as unknown as ioBroker.Object,
+      [`${NS}.oven`]: {
+        _id: "",
+        type: "device",
+        common: {},
+        native: {
+          haId: "HA-1",
+          settingDefs: { "BSH.Common.Setting.PowerState": { constraints: { access: "readWrite" } } },
+        },
+      } as unknown as ioBroker.Object,
     };
     port.primeStates = {
       [`${NS}.oven.settings.powerState`]: {
@@ -2354,7 +2376,7 @@ describe("ApplianceSync definition cache across restarts", () => {
             "LaundryCare.Washer.Program.Cotton": {
               ids: ["spinSpeed"],
               keys: { spinSpeed: "LaundryCare.Washer.Option.SpinSpeed" },
-              v: 5,
+              v: 6,
             },
           },
         },
@@ -2401,7 +2423,7 @@ describe("ApplianceSync definition cache across restarts", () => {
     // A merge on top of the old list would leave a list carrying extra fields —
     // it must be a plain entry, not an array in disguise.
     expect(Array.isArray(stored["P.A"])).toBe(false);
-    expect(stored).toEqual({ "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 5 } });
+    expect(stored).toEqual({ "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 6 } });
     expect(port.objects.get("washer")?.native).toMatchObject({ haId: "HA-1" });
     // The write gate stays armed on the same option id.
     await sync.activateProgramOptions("washer", "HA-1", "P.A");
@@ -2418,10 +2440,59 @@ describe("ApplianceSync definition cache across restarts", () => {
     await sync.activateProgramOptions("washer", "HA-1", "P.A");
     const device = port.objects.get("washer");
     expect((device?.native as { programOptions: Record<string, unknown> }).programOptions).toEqual({
-      "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 5 },
+      "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 6 },
     });
     // haId survived the partial native update (merge, not replace).
     expect((device?.native as { haId: string }).haId).toBe("HA-1");
+  });
+});
+
+describe("ApplianceSync option a program only reports", () => {
+  const base = "/api/homeappliances/HA-1";
+  const READS = { options: [{ key: "X.Option.Speed", type: "Int", constraints: { access: "read" } }] };
+  const SETS = {
+    options: [{ key: "X.Option.Speed", type: "Int", constraints: { min: 0, max: 9, access: "readWrite" } }],
+  };
+
+  for (const order of [
+    ["P.Reads", "P.Sets"],
+    ["P.Sets", "P.Reads"],
+  ]) {
+    it(`stays writable when any program lets it be set (definitions ${order.join(" → ")})`, async () => {
+      const port = new FakePort();
+      const device = { _id: `${NS}.w`, type: "device", common: {}, native: { haId: "HA-1" } };
+      port.primeDevices = { [`${NS}.w`]: device as unknown as ioBroker.Object };
+      port.objects.set("w", structuredClone(device) as ioBroker.PartialObject);
+      port.getResponses.set(`${base}/programs/available/P.Reads`, READS);
+      port.getResponses.set(`${base}/programs/available/P.Sets`, SETS);
+      const sync = new ApplianceSync(port);
+      await sync.primeFromObjects();
+      for (const program of order) {
+        await sync.activateProgramOptions("w", "HA-1", program);
+      }
+      // One program reports the option, another lets it be set: the datapoint offers it as a control.
+      expect(port.objects.get("w.options.speed")?.common).toMatchObject({ write: true, role: "level" });
+
+      // Under the program that only reports it, a write is not sent.
+      await sync.activateProgramOptions("w", "HA-1", "P.Reads");
+      await sync.handleWrite(`${NS}.w.options.speed`, 3);
+      expect(port.writes).toEqual([]);
+      // Under the program that lets it be set, it goes out.
+      await sync.activateProgramOptions("w", "HA-1", "P.Sets");
+      await sync.handleWrite(`${NS}.w.options.speed`, 3);
+      expect(port.writes).toHaveLength(1);
+    });
+  }
+
+  it("never sends an option the selected program only reports with the start", async () => {
+    const port = new FakePort();
+    port.objects.set("w", { type: "device", common: {}, native: { haId: "HA-1" } });
+    port.getResponses.set(`${base}/programs/available/P.Reads`, READS);
+    const sync = new ApplianceSync(port);
+    await sync.activateProgramOptions("w", "HA-1", "P.Reads");
+    const cache = (port.objects.get("w")?.native as { programOptions: Record<string, { ids: string[] }> })
+      .programOptions;
+    expect(cache["P.Reads"].ids).toEqual([]);
   });
 });
 
@@ -3333,7 +3404,18 @@ describe("ApplianceSync typed writes", () => {
   function oven(): { port: FakePort; sync: ApplianceSync } {
     const port = new FakePort();
     port.primeDevices = {
-      [`${NS}.oven`]: { _id: "", type: "device", common: {}, native: { haId: "HA-1" } } as unknown as ioBroker.Object,
+      [`${NS}.oven`]: {
+        _id: "",
+        type: "device",
+        common: {},
+        native: {
+          haId: "HA-1",
+          settingDefs: {
+            "BSH.Common.Setting.ChildLock": { constraints: { access: "readWrite" } },
+            "Cooking.Oven.Setting.SetpointTemperature": { constraints: { access: "readWrite" } },
+          },
+        },
+      } as unknown as ioBroker.Object,
     };
     port.primeStates = {
       [`${NS}.oven.settings.childLock`]: {
@@ -4834,6 +4916,89 @@ describe("ApplianceSync settings definitions (the single-setting endpoint)", () 
       write: false,
     });
   });
+
+  /**
+   * A fridge tree an older version left: two settings stored as writable, of which only the power state has a
+   * definition from Home Connect.
+   *
+   * @param port the recording port to seed
+   */
+  function storedFridge(port: FakePort): void {
+    port.primeDevices = {
+      [`${NS}.kuehlschrank-1`]: {
+        _id: `${NS}.kuehlschrank-1`,
+        type: "device",
+        common: { name: "Kuehlschrank" },
+        native: {
+          haId: "HA-1",
+          settingDefs: {
+            [POWER]: { type: "String", constraints: { access: "readWrite" } },
+          },
+        },
+      } as unknown as ioBroker.Object,
+    };
+    port.primeStates = {
+      [`${NS}.kuehlschrank-1.settings.powerState`]: {
+        _id: `${NS}.kuehlschrank-1.settings.powerState`,
+        type: "state",
+        common: { name: "Power", type: "boolean", role: "switch.power", read: true, write: true },
+        native: { bshKey: POWER },
+      } as unknown as ioBroker.Object,
+      [`${NS}.kuehlschrank-1.settings.setpointTemperatureFreezer`]: {
+        _id: `${NS}.kuehlschrank-1.settings.setpointTemperatureFreezer`,
+        type: "state",
+        common: {
+          name: "Freezer",
+          type: "number",
+          role: "level.temperature",
+          unit: "°C",
+          read: true,
+          write: true,
+        },
+        native: { bshKey: TEMP },
+      } as unknown as ioBroker.Object,
+    };
+  }
+
+  it("turns a stored setting without a definition read-only at start (decision 27)", async () => {
+    const port = new FakePort();
+    storedFridge(port);
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    // Home Connect never described it: the tree an older version wrote as writable says what the API says now.
+    expect(port.objects.get("kuehlschrank-1.settings.setpointTemperatureFreezer")?.common).toMatchObject({
+      write: false,
+      role: "value.temperature",
+    });
+    // A setting Home Connect described as writable stays writable.
+    expect(
+      (port.objects.get("kuehlschrank-1.settings.powerState")?.common as ioBroker.StateCommon | undefined)?.write,
+    ).not.toBe(false);
+  });
+
+  it("sends no write for a setting Home Connect never described as writable", async () => {
+    const port = new FakePort();
+    storedFridge(port);
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    await sync.handleWrite(`${NS}.kuehlschrank-1.settings.setpointTemperatureFreezer`, -20);
+    expect(port.writes).toEqual([]);
+    await sync.handleWrite(`${NS}.kuehlschrank-1.settings.powerState`, true);
+    expect(port.writes).toHaveLength(1);
+  });
+
+  it("sends no write for a setting its definition marks read-only", async () => {
+    const port = new FakePort();
+    storedFridge(port);
+    (port.primeDevices[`${NS}.kuehlschrank-1`].native as { settingDefs: Record<string, unknown> }).settingDefs[TEMP] = {
+      type: "Int",
+      constraints: { access: "read" },
+    };
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    await sync.handleWrite(`${NS}.kuehlschrank-1.settings.setpointTemperatureFreezer`, -20);
+    expect(port.writes).toEqual([]);
+  });
 });
 
 describe("ApplianceSync metadata refresh that fails halfway", () => {
@@ -5952,7 +6117,7 @@ describe("findings of the 2026-09-24 audit — program list (B10)", () => {
           type: "Dishwasher",
           enumber: "Spueler",
           // The cache still knows a program from an earlier firmware.
-          programOptions: Object.fromEntries([a, b, gone].map(k => [k, { ids: [], keys: {}, v: 5 }])),
+          programOptions: Object.fromEntries([a, b, gone].map(k => [k, { ids: [], keys: {}, v: 6 }])),
         },
       } as unknown as ioBroker.Object,
     };
@@ -7133,7 +7298,7 @@ describe("readable values (2026-09-28)", () => {
       native: {
         bshKey: "LaundryCare.Washer.Option.SpinSpeed",
         bshValues: ["LaundryCare.Washer.EnumType.SpinSpeed.RPM1400"],
-        defGeneration: 5,
+        defGeneration: 6,
       },
     } as unknown as ioBroker.Object;
     port.primeStates = { [`${NS}.${id}`]: stored };
@@ -7185,7 +7350,7 @@ describe("readable values (2026-09-28)", () => {
       native: {
         bshKey: "LaundryCare.Washer.Option.Temperature",
         bshValues: [`${t}.Cold`, `${t}.GC20`, `${t}.MysteryValue`, `${t}.OtherValue`],
-        defGeneration: 5,
+        defGeneration: 6,
       },
     } as unknown as ioBroker.Object;
     port.primeStates = { [`${NS}.${id}`]: stored };
@@ -7228,7 +7393,7 @@ describe("readable values (2026-09-28)", () => {
         bshKey: "LaundryCare.Washer.Option.Temperature",
         bshValues: [`${t}.Cold`, `${t}.GC40`],
         nameSource: "api",
-        defGeneration: 5,
+        defGeneration: 6,
       },
     } as unknown as ioBroker.Object;
     const status = {
@@ -7350,7 +7515,13 @@ describe("readable values (2026-09-28)", () => {
         _id: `${NS}.wd-1`,
         type: "device",
         common: { name: "Wd" },
-        native: { haId: "HA-1", type: "WasherDryer", enumber: "Wd", idScheme: 3 },
+        native: {
+          haId: "HA-1",
+          type: "WasherDryer",
+          enumber: "Wd",
+          idScheme: 3,
+          settingDefs: { "BSH.Common.Setting.PowerState": { constraints: { access: "readWrite" } } },
+        },
       } as unknown as ioBroker.Object,
     };
     const P = "BSH.Common.EnumType.PowerState";
@@ -7389,7 +7560,7 @@ describe("readable values (2026-09-28)", () => {
           max: 86400,
           step: 60,
         },
-        native: { bshKey: "BSH.Common.Option.FinishInRelative", nameSource: "i18n", defGeneration: 5 },
+        native: { bshKey: "BSH.Common.Option.FinishInRelative", nameSource: "i18n", defGeneration: 6 },
       } as unknown as ioBroker.Object,
     };
     port.primeStates = Object.fromEntries(Object.values(objects).map(o => [o._id, o]));
@@ -7643,7 +7814,7 @@ describe("readable values (2026-09-28)", () => {
         "Cooking.Oven.EnumType.Level.Level01",
         "Cooking.Oven.EnumType.Level.Level02",
       ]);
-      expect(obj.native.defGeneration).toBe(5);
+      expect(obj.native.defGeneration).toBe(6);
     });
 
     /**
@@ -7673,7 +7844,7 @@ describe("readable values (2026-09-28)", () => {
       const device = port.primeDevices?.[`${NS}.ov-1`];
       const options = (device.native as { programOptions: Record<string, { v: number }> }).programOptions;
       for (const k of cached) {
-        options[k] = { ...options[k], v: 5 };
+        options[k] = { ...options[k], v: 6 };
       }
     }
 
@@ -8264,6 +8435,35 @@ describe("decoded program records (decision 40)", () => {
     const fav = port.objects.get("spueler-1.settings.favorite001Program")?.common as ioBroker.StateCommon;
     expect(fav.states).toMatchObject({ prerinse: "Vorspülen" });
     expect(fav.write).toBe(false);
+  });
+
+  it("names the program of a favourite slot the cloud sends as a program record", async () => {
+    const port = new FakePort();
+    port.language = "de";
+    appliance(port, "HA-1", "Spueler", {
+      type: "Dishwasher",
+      status: [],
+      settings: [
+        {
+          key: "BSH.Common.Setting.Favorite.001.Program",
+          value: [
+            {
+              key: "Dishcare.Dishwasher.Program.PreRinse",
+              options: [{ key: "BSH.Common.Option.StartInRelative", value: 0, unit: "seconds", name: "Startzeit" }],
+              name: "Vorspülen",
+            },
+          ],
+        },
+      ],
+      available: ["Dishcare.Dishwasher.Program.Eco50"],
+    });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    expect(port.states.get("spueler-1.settings.favorite001Program")).toBe("prerinse");
+    const fav = port.objects.get("spueler-1.settings.favorite001Program")?.common as ioBroker.StateCommon;
+    expect(fav.states).toMatchObject({ prerinse: "Vorspülen" });
+    expect(fav.write).toBe(false);
+    expect(port.logs.filter(l => l.includes("cannot read yet"))).toEqual([]);
   });
 
   it("keeps a program's statistics under one id whether the program list is known before or after", async () => {
@@ -9115,7 +9315,7 @@ describe("run values the cloud delivers as options (decision 49)", () => {
                 spinSpeed: "LaundryCare.Washer.Option.SpinSpeed",
                 remainingProgramTime: "BSH.Common.Option.RemainingProgramTime",
               },
-              v: 5,
+              v: 6,
             },
           },
         },

@@ -61,6 +61,7 @@ import {
   decodeHistoryUids,
   decodeProgramDetails,
   decodeFavoriteProgram,
+  decodeFavoriteProgramKey,
   decodeSessionSummary,
   ERROR_CODES_KEY,
   FAVORITE_PROGRAM_RE,
@@ -281,9 +282,12 @@ const FAILED_DEF_RETRY_MS = 6 * 60 * 60_000;
  * following ones add to it — a list only ever grew before, so no update could
  * take a value out that no program offers. 5: options in the shown unit and on/off
  * options as switches (decision 47) — without the raise the union kept bounds in
- * seconds next to bounds in minutes (max(86400, 1440)).
+ * seconds next to bounds in minutes (max(86400, 1440)). 6: a program lists only the
+ * options it lets be set, and an option is writable when any program lets it be
+ * set — before, the last definition read decided, and a program that only reports
+ * an option put it into its write gate and start values.
  */
-const PROGRAM_DEF_GENERATION = 5;
+const PROGRAM_DEF_GENERATION = 6;
 
 /**
  * The candidates of one option that belong to the value family of its key:
@@ -502,6 +506,27 @@ function shownBounds(common: Partial<ioBroker.StateCommon>, p: Presentation): Pa
  */
 function shownRole(common: Partial<ioBroker.StateCommon>, unit: string | undefined): string | undefined {
   return common.role === "value" || common.role === "level" ? numberRole(unit, common.write === true) : common.role;
+}
+
+/**
+ * The role a stored datapoint takes when it turns read-only: the display role of its writable one (a switch shows as
+ * an indicator, a timer as a time span, a colour as text) — the same choice the transformer makes for a read-only item.
+ *
+ * @param common the stored `common` of the writable datapoint
+ * @returns the role of its read-only form
+ */
+function readOnlyRole(common: Partial<ioBroker.StateCommon>): string | undefined {
+  const role = common.role;
+  if (typeof role !== "string") {
+    return role;
+  }
+  if (common.type === "boolean" && role.startsWith("switch")) {
+    return "indicator";
+  }
+  if (common.type === "number" && (role === "level" || role.startsWith("level."))) {
+    return numberRole(common.unit, false);
+  }
+  return role === "level.color.rgb" ? "text" : role;
 }
 
 /** The `common` fields the transformer owns. `name` is handled by the label refresh, not the signature. */
@@ -1057,6 +1082,8 @@ export class ApplianceSync {
     const oldForms = new Map<string, { common: Partial<ioBroker.StateCommon>; known: KnownState }>();
     /** Every number an older version stored with the plain role where its unit has a detailed one (round 123). */
     const plainRoles = new Map<string, Partial<ioBroker.StateCommon>>();
+    /** Every setting an older version stored as writable although Home Connect never described it so (decision 27). */
+    const ungrantedSettings = new Map<string, Partial<ioBroker.StateCommon>>();
     try {
       const objects = await this.port.getForeignObjects(`${this.port.namespace}.*`, "state");
       for (const [fullId, obj] of Object.entries(objects)) {
@@ -1076,7 +1103,19 @@ export class ApplianceSync {
           : undefined;
         const defGeneration = typeof native.defGeneration === "number" ? native.defGeneration : undefined;
         // The pattern is type-filtered to states, so common is a StateCommon.
-        const common = (obj.common ?? {}) as Partial<ioBroker.StateCommon>;
+        let common = (obj.common ?? {}) as Partial<ioBroker.StateCommon>;
+        const [stateDevice, stateChannel] = rel.split(".");
+        if (
+          stateChannel === "settings" &&
+          bshKey !== undefined &&
+          common.write === true &&
+          !this.settingGranted(stateDevice ?? "", bshKey)
+        ) {
+          // Whether a setting may be written says only its definition (decision 27): a datapoint an older version
+          // stored as writable — a stream value that came before any definition — reads as what Home Connect says.
+          common = { ...common, write: false, role: readOnlyRole(common) };
+          ungrantedSettings.set(rel, { write: false, role: common.role });
+        }
         const known: KnownState = {
           bshKey,
           bshValues,
@@ -1113,6 +1152,7 @@ export class ApplianceSync {
       this.port.log.debug(`priming known states from objects failed: ${errText(e)}`);
     }
     await this.refreshLegacyLabels();
+    await this.makeUngrantedSettingsReadOnly(ungrantedSettings);
     await this.bringOldFormsUpToDate(oldForms);
     await this.bringRolesUpToDate(plainRoles, oldForms);
     await this.refreshValueLabels(storedLists);
@@ -1198,6 +1238,25 @@ export class ApplianceSync {
         }
       } catch (e) {
         this.port.log.debug(`reading the stored operation state of ${rel} failed: ${errText(e)}`);
+      }
+    }
+  }
+
+  /**
+   * Turn every setting an older version stored as writable without a definition from Home Connect read-only — at
+   * start, without a cloud request: a value the stream sent first never comes with a definition, so no sync would
+   * ever touch its metadata again (decision 27, krobi 2026-12-15 16:15).
+   *
+   * @param ungranted relative id → the read-only fields of each such setting
+   */
+  private async makeUngrantedSettingsReadOnly(
+    ungranted: ReadonlyMap<string, Partial<ioBroker.StateCommon>>,
+  ): Promise<void> {
+    for (const [rel, patch] of ungranted) {
+      try {
+        await this.port.extendObject(rel, { common: patch });
+      } catch (e) {
+        this.port.log.debug(`making ${rel} read-only failed: ${errText(e)}`);
       }
     }
   }
@@ -3067,6 +3126,19 @@ export class ApplianceSync {
   }
 
   /**
+   * Whether Home Connect described a setting as writable: its definition is there and does not mark it read-only
+   * (decision 27). Without a definition a setting is read-only.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param bshKey the setting's BSH key
+   * @returns whether the setting may be written
+   */
+  private settingGranted(deviceId: string, bshKey: string | undefined): boolean {
+    const def = bshKey === undefined ? undefined : this.settingDefs.get(deviceId)?.[bshKey];
+    return def !== undefined && def.constraints?.access !== "read";
+  }
+
+  /**
    * Complete one settings list entry with the fields only the single-setting
    * endpoint carries (type, allowed values, bounds) — see {@link SettingDef}.
    *
@@ -3430,8 +3502,10 @@ export class ApplianceSync {
         await this.drawLastRun(deviceId);
       }
     } else if (FAVORITE_PROGRAM_RE.test(key)) {
+      // The appliance's own form names the program by its number, the cloud's by its key.
       const uid = decodeFavoriteProgram(value);
-      if (uid === undefined) {
+      const programKey = uid === undefined ? decodeFavoriteProgramKey(value) : undefined;
+      if (uid === undefined && programKey === undefined) {
         return this.reportUnreadable(deviceId, key, value);
       }
       const slot = FAVORITE_PROGRAM_RE.exec(key)?.[1] ?? "";
@@ -3444,9 +3518,9 @@ export class ApplianceSync {
           desc: tName("favProgramDesc"),
           type: "string",
           role: "text",
-          states: this.programStates(deviceId, [uid]),
+          states: this.programStates(deviceId, uid === undefined ? [] : [uid], programKey),
         },
-        this.programValue(deviceId, uid),
+        uid === undefined ? this.programKeyValue(deviceId, programKey ?? "") : this.programValue(deviceId, uid),
       );
     } else if (key === ERROR_CODES_KEY) {
       const codes = decodeErrorCodes(value);
@@ -3551,9 +3625,18 @@ export class ApplianceSync {
    */
   private programValue(deviceId: string, uid: number): string {
     const key = this.programKeyFor(deviceId, uid);
-    if (!key) {
-      return `program${uid}`;
-    }
+    return key ? this.programKeyValue(deviceId, key) : `program${uid}`;
+  }
+
+  /**
+   * The value a full program key stands for in a datapoint: its short value within everything this appliance can be
+   * named with.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param key the full program key
+   * @returns the short value
+   */
+  private programKeyValue(deviceId: string, key: string): string {
     const all = this.knownPrograms(deviceId);
     return shortEnumIn(key, all.includes(key) ? all : [...all, key]);
   }
@@ -3588,9 +3671,10 @@ export class ApplianceSync {
    *
    * @param deviceId the id-safe device path segment
    * @param uids the numbers the datapoints show right now
+   * @param shownKey a full program key the datapoint shows right now, when it names the program by its key
    * @returns short value → label, in the system language
    */
-  private programStates(deviceId: string, uids: readonly number[]): Record<string, string> {
+  private programStates(deviceId: string, uids: readonly number[], shownKey?: string): Record<string, string> {
     const lang = this.port.language ?? DEFAULT_LABEL_LANGUAGE;
     const all = this.knownPrograms(deviceId);
     const states: Record<string, string> = {};
@@ -3603,6 +3687,10 @@ export class ApplianceSync {
       if (states[value] === undefined) {
         states[value] = key ? valueLabel(key, lang) : unknownProgramLabel(uid, lang);
       }
+    }
+    if (shownKey !== undefined) {
+      const value = this.programKeyValue(deviceId, shownKey);
+      states[value] ??= valueLabel(shownKey, lang);
     }
     return states;
   }
@@ -4528,14 +4616,16 @@ export class ApplianceSync {
   /**
    * Create one writable option state from its definition — or, if it already
    * exists (from another program of the same appliance), merge the definitions
-   * into a UNION: allowed values united, numeric bounds widened. The union keeps
-   * the object stable across program switches (no rewrite ping-pong); which
-   * values the currently selected program really accepts is the write gate's
-   * business, not the object's.
+   * into a UNION: allowed values united, numeric bounds widened, writable as soon
+   * as one program lets it be set. The union keeps the object stable across
+   * program switches (no rewrite ping-pong); which values the currently selected
+   * program really accepts is the write gate's business, not the object's.
    *
    * @param deviceId the id-safe device path segment
    * @param raw the raw option definition
-   * @returns the option's state id, or undefined if it had no key
+   * @returns the option's state id when this program lets it be set — the id
+   *   enters the program's write gate and start values; undefined for an option
+   *   the program only reports, or one without a key
    */
   private async applyOptionDefinition(deviceId: string, raw: Record<string, unknown>): Promise<string | undefined> {
     // A run value a definition happens to name is still no option (decision 49): its datapoint comes from the
@@ -4573,7 +4663,7 @@ export class ApplianceSync {
       if (t.value !== undefined) {
         await this.port.setStateChanged(fullId, { val: t.value, ack: true });
       }
-      return t.id;
+      return t.common.write ? t.id : undefined;
     }
     // The first definition of a newer generation rebuilds the list; the stored union of an older
     // one may hold values no program offers any more (1.24.0 fixtures: tea sorts on an oven level).
@@ -4614,7 +4704,8 @@ export class ApplianceSync {
       known.defGeneration = PROGRAM_DEF_GENERATION;
     }
     await this.refreshLabel(fullId, known, t.common, t.nameSource);
-    return t.id;
+    // Only an option this program lets be set enters its write gate and its start values.
+    return t.common.write ? t.id : undefined;
   }
 
   /**
@@ -4645,6 +4736,14 @@ export class ApplianceSync {
     if (rebuild) {
       // Labels a stored value may lend stay usable; its bounds and list do not.
       exCommon = { states: exCommon.states };
+    }
+    if (exCommon.write === true && common.write === false && !rebuild) {
+      // An option is a control as soon as any program lets it be set; a program that only reports it does not take
+      // that away. Under that program the write gate refuses it — its id is not in that program's list.
+      common.write = true;
+      if (typeof exCommon.role === "string") {
+        common.role = exCommon.role;
+      }
     }
     let bshValues = t.bshValues;
     const base = rebuild ? [] : (known.bshValues ?? []);
@@ -4794,6 +4893,12 @@ export class ApplianceSync {
         return;
       }
       const meta = this.knownStates.get(rel);
+      // A setting is written only where Home Connect described it as writable (decision 27) — a script write to a
+      // read-only one would only produce a server-side error, so it is not sent at all.
+      if (channel === "settings" && !this.settingGranted(deviceId, meta?.bshKey)) {
+        this.port.log.debug(`Write to ${rel} ignored (Home Connect does not offer this setting for writing).`);
+        return;
+      }
       // A script may write "true" into a switch or "40" into a number: the
       // appliance gets the typed value, and so does the confirmation below.
       const typed = coerceForType(value, meta?.type);

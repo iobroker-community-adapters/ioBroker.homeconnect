@@ -138,7 +138,9 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: switching off sends the off value Home Connect names for the appliance type — an oven is switched off with Standby
 - (krobipd) Fixed: a program chosen at the appliance no longer rewrites the program list of the appliance
 - (krobipd) Fixed: the program selection lists only the programs Home Connect offers for remote selection; a program chosen at the appliance outside that offer leaves the selection empty and shows under the active program
-- (krobipd) Fixed: a setting is writable only once Home Connect has described it as writable; until then it is read-only
+- (krobipd) Fixed: a setting is writable only once Home Connect has described it as writable; until then it is read-only — also for settings an earlier version created as writable, and a write to such a setting is not sent
+- (krobipd) Fixed: an option is writable as soon as any program lets it be set; a program that only reports the option neither sends it nor takes the control away
+- (krobipd) Fixed: a favourite program Home Connect sends as a program record is shown by its name
 - (krobipd) Changed: progress and remaining time explain that they stay empty while the appliance reports none
 - (krobipd) Fixed: a delayed start (start in / finished in) is sent with the program start
 - (krobipd) Fixed: a refused start with a delayed start set is no longer retried without the options, which would start the program at once

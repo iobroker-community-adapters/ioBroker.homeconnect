@@ -22,7 +22,9 @@
 //   stringList` in the appliances' own descriptions); `[]` = no fault. Locally the same
 //   list comes as `{"length":0,"list":[]}` — both forms are read.
 // - `BSH.Common.Setting.Favorite.NNN.Program`: `{"length":1,"list":[{"program":8200,
-//   "options":[…]}]}` (`contentType: programInstructionList`) — the favourite's program.
+//   "options":[…]}]}` (`contentType: programInstructionList`) — the favourite's program; over the
+//   cloud also a list of program records `[{"key":"Dishcare.Dishwasher.Program.PreRinse","options":[…],
+//   "name":"…"}]` (a dishwasher, 2026-12-15).
 
 import { isRecord } from "./pure-helpers";
 
@@ -226,6 +228,19 @@ export function decodeFavoriteProgram(value: unknown): number | undefined {
   const first = isRecord(parsed) && Array.isArray(parsed.list) ? parsed.list[0] : undefined;
   const program = isRecord(first) ? first.program : undefined;
   return typeof program === "number" && Number.isInteger(program) ? program : undefined;
+}
+
+/**
+ * The program key a favourite slot holds in the cloud's program-record form.
+ *
+ * @param value the `Favorite.NNN.Program` value (JSON text, or the stream's parsed list)
+ * @returns the full program key, or undefined for another shape
+ */
+export function decodeFavoriteProgramKey(value: unknown): string | undefined {
+  const parsed = parseJson(value);
+  const first = Array.isArray(parsed) ? parsed[0] : undefined;
+  const key = isRecord(first) ? first.key : undefined;
+  return typeof key === "string" && key.includes(".Program.") ? key : undefined;
 }
 
 /**

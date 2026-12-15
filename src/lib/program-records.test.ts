@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   decodeErrorCodes,
   decodeFavoriteProgram,
+  decodeFavoriteProgramKey,
   decodeHistoryMinutes,
   decodeHistoryUids,
   decodeProgramDetails,
@@ -92,6 +93,26 @@ describe("program records", () => {
     );
     expect(decodeFavoriteProgram("null")).toBeUndefined();
     expect(decodeFavoriteProgram('{"list":[{"program":"x"}]}')).toBeUndefined();
+  });
+
+  it("reads the program key a favourite slot holds in the cloud's program-record form", () => {
+    // A dishwasher's favourite over the cloud (2026-12-15): a list of program records with key, options and name.
+    const record = [
+      {
+        key: "Dishcare.Dishwasher.Program.PreRinse",
+        options: [
+          { key: "Dishcare.Dishwasher.Option.SilenceOnDemand", value: false, name: "Jetzt Leise" },
+          { key: "BSH.Common.Option.StartInRelative", value: 0, unit: "seconds", name: "Startzeit" },
+        ],
+        name: "Vorspülen",
+      },
+    ];
+    expect(decodeFavoriteProgramKey(record)).toBe("Dishcare.Dishwasher.Program.PreRinse");
+    expect(decodeFavoriteProgramKey(JSON.stringify(record))).toBe("Dishcare.Dishwasher.Program.PreRinse");
+    expect(decodeFavoriteProgramKey([{ key: "Dishcare.Dishwasher.Option.SilenceOnDemand" }])).toBeUndefined();
+    expect(decodeFavoriteProgramKey([{ key: 42 }])).toBeUndefined();
+    expect(decodeFavoriteProgramKey({ length: 1, list: [{ program: 8200 }] })).toBeUndefined();
+    expect(decodeFavoriteProgramKey("null")).toBeUndefined();
   });
 
   it("decodes a value of another shape to nothing — never to a guess, never raw", () => {
