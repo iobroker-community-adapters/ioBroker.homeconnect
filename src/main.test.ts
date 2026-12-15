@@ -614,6 +614,48 @@ describe("Homeconnect stored login", () => {
     }
   };
 
+  it("ends the start when its data folder cannot be used — one error line, exit code 6 (start-failure standard)", async () => {
+    const { writeFileSync } = await import("node:fs");
+    const base = dataFolder.path;
+    // A file where the folder's parent should be: no folder can be made below it, for root as well.
+    writeFileSync(join(base, "blocker"), "");
+    dataFolder.path = join(base, "blocker", "homeconnect.0");
+    try {
+      const ctx = setup();
+      await ctx.i.onReady();
+      expect(ctx.i.log.error).toHaveBeenCalledTimes(1);
+      expect(ctx.i.log.error.mock.calls[0][0]).toMatch(/^Start failed: the instance's data folder cannot be used: /);
+      expect(ctx.i.terminate).toHaveBeenCalledWith(
+        expect.stringMatching(/^the instance's data folder cannot be used: /),
+        6,
+      );
+      expect(ctx.auths).toHaveLength(0);
+    } finally {
+      dataFolder.path = base;
+    }
+  });
+
+  // Mode 000 does not stop root — there the folder stays usable, and the test has nothing to judge.
+  it.skipIf(process.getuid?.() === 0)(
+    "ends the start when its data folder exists but can be neither read nor written",
+    async () => {
+      const { chmodSync } = await import("node:fs");
+      chmodSync(dataFolder.path, 0o000);
+      try {
+        const ctx = setup();
+        await ctx.i.onReady();
+        expect(ctx.i.log.error).toHaveBeenCalledTimes(1);
+        expect(ctx.i.terminate).toHaveBeenCalledWith(
+          expect.stringMatching(/^the instance's data folder cannot be used: EACCES/),
+          6,
+        );
+        expect(ctx.auths).toHaveLength(0);
+      } finally {
+        chmodSync(dataFolder.path, 0o700);
+      }
+    },
+  );
+
   it("stores the token encrypted in its data folder, never in a datapoint and never as readable JSON", async () => {
     const ctx = setup();
     await ctx.i.onReady();

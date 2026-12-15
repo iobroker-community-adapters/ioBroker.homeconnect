@@ -1,3 +1,4 @@
+import { accessSync, constants as fsConstants, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import * as utils from "@iobroker/adapter-core";
 import { I18n } from "@iobroker/adapter-core";
@@ -391,6 +392,8 @@ class Homeconnect extends utils.Adapter {
       await this.readOwnStates();
       this.ownStatesRead = true;
       this.dataDir = this.findDataFolder();
+      // The login and the request budget live there — a folder the adapter cannot use ends the start (exit code 6).
+      this.checkDataFolder();
       // Before the first request: the day a previous process spent still counts — Home Connect counts per account.
       this.takeOverRequestBudget();
       // Before the sign-in: a login still in the datapoint auth.session moves into its file, once.
@@ -655,6 +658,25 @@ class Homeconnect extends utils.Adapter {
     } catch (e) {
       this.log.debug(`Could not find the instance's data folder: ${errText(e)}`);
       return "";
+    }
+  }
+
+  /**
+   * Make sure the instance's data folder can be used: created when missing, then read, written and listed. The
+   * start-failure standard: a data file that cannot be read or written ends the start with one error line and exit
+   * code 6 — the controller tries again — instead of running on without its stored login.
+   *
+   * @throws {Error} when the folder cannot be created or used
+   */
+  private checkDataFolder(): void {
+    if (!this.dataDir) {
+      return;
+    }
+    try {
+      mkdirSync(this.dataDir, { recursive: true });
+      accessSync(this.dataDir, fsConstants.R_OK | fsConstants.W_OK | fsConstants.X_OK);
+    } catch (e) {
+      throw new Error(`the instance's data folder cannot be used: ${errText(e)}`);
     }
   }
 
