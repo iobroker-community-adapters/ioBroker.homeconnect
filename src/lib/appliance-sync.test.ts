@@ -434,6 +434,14 @@ function appliance(
   }
   if (parts.settings !== undefined) {
     port.getResponses.set(`${base}/settings`, { settings: parts.settings });
+    // Home Connect answers the single-setting read with the definition — the
+    // one source of whether a setting may be written (decision 27).
+    for (const setting of parts.settings) {
+      const key = (setting as { key?: unknown }).key;
+      if (typeof key === "string") {
+        port.getResponses.set(`${base}/settings/${encodeURIComponent(key)}`, setting);
+      }
+    }
   }
   port.getResponses.set(`${base}/programs/available`, { programs: (parts.available ?? []).map(key => ({ key })) });
   port.getResponses.set(`${base}/programs/selected`, {});
@@ -3559,17 +3567,20 @@ describe("ApplianceSync metadata refresh without deleting (shelly model)", () =>
     const port = new FakePort();
     const sync = new ApplianceSync(port);
     const power = (v: string): string => `BSH.Common.EnumType.PowerState.${v}`;
-    const setting = (access: string | undefined, values: string[]): unknown[] => [
+    const setting = (access: string, values: string[]): unknown[] => [
       {
         key: "BSH.Common.Setting.PowerState",
         value: power("On"),
-        constraints: { ...(access === undefined ? {} : { access }), allowedvalues: values },
+        constraints: { access, allowedvalues: values },
       },
     ];
     appliance(port, "HA-1", "Dishwasher", {
       status: [],
-      settings: setting(undefined, [power("On"), power("Off"), power("Standby")]),
+      settings: setting("readWrite", [power("On"), power("Off"), power("Standby")]),
     });
+    // The changing shape travels in the list here: no single definition is
+    // cached, so each sync reads the access the list declares.
+    port.getResponses.delete("/api/homeappliances/HA-1/settings/BSH.Common.Setting.PowerState");
     await sync.syncAppliances();
     const id = "dishwasher-1.settings.powerState";
 
@@ -3585,7 +3596,7 @@ describe("ApplianceSync metadata refresh without deleting (shelly model)", () =>
     // shorter list merges over the stale one and a value the appliance no
     // longer offers stays resolvable on write.
     port.getResponses.set("/api/homeappliances/HA-1/settings", {
-      settings: setting(undefined, [power("On"), power("Off")]),
+      settings: setting("readWrite", [power("On"), power("Off")]),
     });
     await sync.syncAppliances();
     expect((port.objects.get(id)?.native as { bshValues: string[] }).bshValues).toEqual([power("On"), power("Off")]);
@@ -3595,17 +3606,20 @@ describe("ApplianceSync metadata refresh without deleting (shelly model)", () =>
     const port = new FakePort();
     const sync = new ApplianceSync(port);
     const power = (v: string): string => `BSH.Common.EnumType.PowerState.${v}`;
-    const setting = (access: string | undefined, values: string[]): unknown[] => [
+    const setting = (access: string, values: string[]): unknown[] => [
       {
         key: "BSH.Common.Setting.PowerState",
         value: power("On"),
-        constraints: { ...(access === undefined ? {} : { access }), allowedvalues: values },
+        constraints: { access, allowedvalues: values },
       },
     ];
     appliance(port, "HA-1", "Dishwasher", {
       status: [],
-      settings: setting(undefined, [power("On"), power("Off"), power("Standby")]),
+      settings: setting("readWrite", [power("On"), power("Off"), power("Standby")]),
     });
+    // The changing shape travels in the list here: no single definition is
+    // cached, so each sync reads the access the list declares.
+    port.getResponses.delete("/api/homeappliances/HA-1/settings/BSH.Common.Setting.PowerState");
     await sync.syncAppliances();
     const id = "dishwasher-1.settings.powerState";
     expect((port.objects.get(id)?.native as { bshValues: string[] }).bshValues).toHaveLength(3);
@@ -3632,7 +3646,7 @@ describe("ApplianceSync metadata refresh without deleting (shelly model)", () =>
     // shorter list merged over the stale one and left a value the appliance no
     // longer offers resolvable on write.
     port.getResponses.set("/api/homeappliances/HA-1/settings", {
-      settings: setting(undefined, [power("On"), power("Off")]),
+      settings: setting("readWrite", [power("On"), power("Off")]),
     });
     await sync.syncAppliances();
     expect((port.objects.get(id)?.native as { bshValues: string[] }).bshValues).toEqual([power("On"), power("Off")]);
@@ -3643,9 +3657,12 @@ describe("ApplianceSync metadata refresh without deleting (shelly model)", () =>
     const sync = new ApplianceSync(port);
     appliance(port, "HA-1", "Oven", {
       status: [],
-      settings: [{ key: "BSH.Common.Setting.ChildLock", value: false }],
+      settings: [{ key: "BSH.Common.Setting.ChildLock", value: false, constraints: { access: "readWrite" } }],
     });
+    // The changing shape travels in the list here: no single definition is cached.
+    port.getResponses.delete("/api/homeappliances/HA-1/settings/BSH.Common.Setting.ChildLock");
     await sync.syncAppliances();
+    expect(port.objects.get("oven-1.settings.childLock")?.common).toMatchObject({ write: true });
     // A later sync brings a changed shape (the API now marks it read-only).
     port.getResponses.set("/api/homeappliances/HA-1/settings", {
       settings: [{ key: "BSH.Common.Setting.ChildLock", value: false, constraints: { access: "read" } }],
@@ -4222,6 +4239,7 @@ describe("ApplianceSync findings of the 2026-09-04 audit", () => {
           name: "Door assistant",
           value: "Refrigeration.Common.EnumType.Door.AssistantTrigger.Push",
           constraints: {
+            access: "readWrite",
             allowedvalues: [
               "Refrigeration.Common.EnumType.Door.AssistantTrigger.Push",
               "Refrigeration.Common.EnumType.Door.AssistantTrigger.Pull",
@@ -4231,6 +4249,10 @@ describe("ApplianceSync findings of the 2026-09-04 audit", () => {
       ],
       status: [],
     });
+    // The changing shape travels in the list here: no single definition is cached.
+    port.getResponses.delete(
+      "/api/homeappliances/HA-1/settings/Refrigeration.Common.Setting.Door.AssistantTriggerFridge",
+    );
     await sync.syncAppliances();
 
     // A wider set of allowed values arrives → the refresh clears the two
@@ -4242,6 +4264,7 @@ describe("ApplianceSync findings of the 2026-09-04 audit", () => {
           name: "Door assistant",
           value: "Refrigeration.Common.EnumType.Door.AssistantTrigger.Push",
           constraints: {
+            access: "readWrite",
             allowedvalues: [
               "Refrigeration.Common.EnumType.Door.AssistantTrigger.Push",
               "Refrigeration.Common.EnumType.Door.AssistantTrigger.Pull",
@@ -4767,6 +4790,49 @@ describe("ApplianceSync settings definitions (the single-setting endpoint)", () 
     expect(
       (port.objects.get("kuehlschrank-1.settings.powerState")?.native as { bshValues?: string[] }).bshValues,
     ).toHaveLength(2);
+  });
+
+  it("keeps a setting read-only until Home Connect delivered its definition (decision 27)", async () => {
+    const port = new FakePort();
+    fridge(port);
+    port.getResponses.delete(`/api/homeappliances/HA-1/settings/${encodeURIComponent(TEMP)}`);
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    // Only the definition says whether a setting may be written — without it the
+    // adapter does not assume "writable".
+    expect(port.objects.get("kuehlschrank-1.settings.setpointTemperatureFreezer")?.common).toMatchObject({
+      write: false,
+    });
+
+    fridge(port); // the endpoint answers again
+    await sync.syncAppliances();
+    expect(port.objects.get("kuehlschrank-1.settings.setpointTemperatureFreezer")?.common).toMatchObject({
+      write: true,
+    });
+  });
+
+  it("keeps a setting read-only while its definition waits after a refusal", async () => {
+    const port = new FakePort();
+    fridge(port);
+    const sync = new ApplianceSync(port);
+    port.sync = sync;
+    port.refusedPaths.add(`/api/homeappliances/HA-1/settings/${encodeURIComponent(TEMP)}`);
+    await sync.syncAppliances();
+    expect(port.objects.get("kuehlschrank-1.settings.setpointTemperatureFreezer")?.common).toMatchObject({
+      write: false,
+    });
+  });
+
+  it("creates a setting the stream reports before any definition as read-only", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Kuehlschrank", { type: "FridgeFreezer", settings: [], status: [] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    await notify(sync, [{ key: TEMP, value: -20 }]);
+    expect(port.states.get("kuehlschrank-1.settings.setpointTemperatureFreezer")).toBe(-20);
+    expect(port.objects.get("kuehlschrank-1.settings.setpointTemperatureFreezer")?.common).toMatchObject({
+      write: false,
+    });
   });
 });
 
@@ -5810,6 +5876,8 @@ describe("findings of the 2026-09-24 audit — sync edges", () => {
       commands: [],
     });
     port.refusedPaths.add(`${base}/settings/${encodeURIComponent(refused)}`);
+    // No answer at all for the flaky one — a transient miss.
+    port.getResponses.delete(`${base}/settings/${encodeURIComponent(flaky)}`);
     await sync.syncAppliances();
     port.getCalls.length = 0;
     connected(sync);
@@ -6799,7 +6867,9 @@ describe("readable values (2026-09-28)", () => {
     expect(port.states.get("spueler-1.programs.activeProgram")).toBe("auto2");
   });
 
-  it("adds a program chosen at the appliance to both lists — once, however often it streams", async () => {
+  // krobi 2026-12-15 15:57/15:59: "wir haben doch 2!!!!! eine zeigt an was läuft und mit dem anderen kann man die
+  // programme wählen" · "das ist doch unwahr wenn ich programme zur auswahl habe die nicht wählen kann" (decision 31).
+  it("adds a program chosen at the appliance to the running program's list only — once, however often it streams", async () => {
     const port = new FakePort();
     appliance(port, "HA-1", "Wt", { type: "WasherDryer", status: [], available: [wd("Cotton")] });
     const sync = new ApplianceSync(port);
@@ -6818,24 +6888,89 @@ describe("readable values (2026-09-28)", () => {
       });
       await flush();
     }
-    expect(port.extendCalls.filter(id => id === "wt-1.programs.selectedProgram")).toHaveLength(1);
+    expect(port.extendCalls.filter(id => id === "wt-1.programs.selectedProgram")).toEqual([]);
     expect(port.extendCalls.filter(id => id === "wt-1.programs.activeProgram")).toHaveLength(1);
     const sel = port.objects.get("wt-1.programs.selectedProgram") as ioBroker.StateObject;
-    expect(sel.common.states).toMatchObject({ cotton: "Cotton", spin: "Spin" });
-    expect(sel.native.seenValues).toEqual([wd("Spin")]);
-    expect(port.states.get("wt-1.programs.selectedProgram")).toBe("spin");
-    // Not a write candidate: the cloud does not offer it for selection.
+    expect(sel.common.states).toEqual({ "": "No program", cotton: "Cotton" });
+    expect(sel.native.seenValues).toBeUndefined();
     expect(sel.native.bshValues).toEqual([wd("Cotton")]);
+    // The selection cannot name it: no value, not "no program".
+    expect(port.states.get("wt-1.programs.selectedProgram")).toBeNull();
+    const act = port.objects.get("wt-1.programs.activeProgram") as ioBroker.StateObject;
+    expect(act.common.states).toMatchObject({ cotton: "Cotton", spin: "Spin" });
+    expect(act.native.seenValues).toEqual([wd("Spin")]);
+    expect(port.states.get("wt-1.programs.activeProgram")).toBe("spin");
+  });
+
+  it("shows no selection for a program the cloud answers as selected but does not offer", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Wt", { type: "WasherDryer", status: [], available: [wd("Cotton")] });
+    port.getResponses.set(`${base}/programs/selected`, { key: wd("Spin") });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    const sel = port.objects.get("wt-1.programs.selectedProgram") as ioBroker.StateObject;
+    expect(sel.common.states).toEqual({ "": "No program", cotton: "Cotton" });
+    expect(port.states.get("wt-1.programs.selectedProgram")).toBeNull();
+    // An offered program chosen at the appliance reads as itself.
+    sync.handleStreamEvent({
+      event: "NOTIFY",
+      id: "HA-1",
+      data: JSON.stringify({ items: [{ key: "BSH.Common.Root.SelectedProgram", value: wd("Cotton") }] }),
+    });
+    await flush();
+    expect(port.states.get("wt-1.programs.selectedProgram")).toBe("cotton");
+  });
+
+  it("shrinks a selection list an older version widened to the offered programs, the running program keeps them", async () => {
+    const port = new FakePort();
+    port.primeDevices = {
+      [`${NS}.wt-1`]: {
+        _id: `${NS}.wt-1`,
+        type: "device",
+        common: { name: "Wt" },
+        native: { haId: "HA-1", type: "WasherDryer", enumber: "Wt", idScheme: 3 },
+      } as unknown as ioBroker.Object,
+    };
+    const stored = {
+      _id: `${NS}.wt-1.programs.selectedProgram`,
+      type: "state",
+      common: {
+        name: "Selected program",
+        type: "string",
+        role: "text",
+        read: true,
+        write: true,
+        states: { "": "No program", cotton: "Cotton", spin: "Spin" },
+      },
+      native: {
+        nameSource: "i18n",
+        bshKey: "BSH.Common.Root.SelectedProgram",
+        bshValues: [wd("Cotton")],
+        seenValues: [wd("Spin")],
+      },
+    } as unknown as ioBroker.Object;
+    port.primeStates = { [stored._id]: stored };
+    port.objects.set("wt-1.programs.selectedProgram", structuredClone(stored));
+    appliance(port, "HA-1", "Wt", { type: "WasherDryer", status: [], available: [wd("Cotton")] });
+    port.getResponses.set(`${base}/programs/active`, { key: wd("Cotton") });
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    await sync.syncAppliances();
+    const sel = port.objects.get("wt-1.programs.selectedProgram")?.common as ioBroker.StateCommon;
+    expect(sel.states).toEqual({ "": "No program", cotton: "Cotton" });
+    const act = port.objects.get("wt-1.programs.activeProgram")?.common as ioBroker.StateCommon;
+    expect(act.states).toMatchObject({ cotton: "Cotton", spin: "Spin" });
   });
 
   it("keeps a seen program across a restart without rewriting the object", async () => {
     const port = new FakePort();
     appliance(port, "HA-1", "Wt", { type: "WasherDryer", status: [], available: [wd("Cotton")] });
     port.getResponses.set(`${base}/programs/selected`, { key: wd("Spin") });
+    port.getResponses.set(`${base}/programs/active`, { key: wd("Spin") });
     const first = new ApplianceSync(port);
     await first.syncAppliances();
-    const sel = port.objects.get("wt-1.programs.selectedProgram") as ioBroker.StateObject;
-    expect(sel.common.states).toMatchObject({ spin: "Spin" });
+    const act = port.objects.get("wt-1.programs.activeProgram") as ioBroker.StateObject;
+    expect(act.common.states).toMatchObject({ spin: "Spin" });
 
     // Restart: the objects are what the database holds; a sync must not rewrite them.
     for (const [id, obj] of port.objects) {
@@ -6856,7 +6991,7 @@ describe("readable values (2026-09-28)", () => {
   it("answers a write of a program the appliance only ran on info, and sends nothing", async () => {
     const port = new FakePort();
     appliance(port, "HA-1", "Wt", { type: "WasherDryer", status: [], available: [wd("Cotton")] });
-    port.getResponses.set(`${base}/programs/selected`, { key: wd("Spin") });
+    port.getResponses.set(`${base}/programs/active`, { key: wd("Spin") });
     const sync = new ApplianceSync(port);
     await sync.syncAppliances();
     port.writes.length = 0;

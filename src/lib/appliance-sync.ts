@@ -3207,27 +3207,41 @@ export class ApplianceSync {
         constraints = { ...constraints, allowedvalues: kept };
       }
     }
+    if (itemChannel === "settings" && constraints?.access === undefined && !this.settingDefs.get(deviceId)?.[raw.key]) {
+      // Whether a setting may be written says only its definition (decision 27): until Home Connect
+      // delivered it — the single-setting read failed, waits after a refusal, or a stream value came
+      // first — the setting reads as read-only, never as writable on the adapter's own assumption.
+      constraints = { ...constraints, access: "read" };
+    }
     if (programRoot && !constraints?.allowedvalues) {
-      // Both program roots read from the list the selection offers — one list for
-      // both, or the running program would show as a bare short value. The stream
-      // sends either without a list: an offered program would count as never seen
-      // and be written into the list again (decision 42 adds only a NEW value).
+      // Both program roots read from the list the selection offers, or the running
+      // program would show as a bare short value. The stream sends either without a
+      // list: an offered program would count as never seen and be written into the
+      // running program's list again (decision 42 adds only a NEW value).
       const offered = this.knownStates.get(`${deviceId}.programs.selectedProgram`)?.bshValues;
       if (offered && offered.length > 0) {
         constraints = { ...constraints, allowedvalues: offered };
       }
     }
+    // The selection lists only what Home Connect offers for remote selection (decision 31,
+    // krobi 2026-12-15): a program chosen at the appliance outside that offer is no value of
+    // its list — the selection shows no value, the running program shows the program.
+    const selection = raw.key === SELECTED_PROGRAM_KEY;
+    const notOffered =
+      selection && typeof value === "string" && value.length > 0 && !(constraints?.allowedvalues ?? []).includes(value);
     const states = expandBshItem(
       {
         key: raw.key,
         name: typeof raw.name === "string" ? raw.name : undefined,
-        value,
+        value: notOffered ? undefined : value,
         unit: typeof raw.unit === "string" ? raw.unit : undefined,
         constraints,
         lang: this.port.language,
-        seen: programRoot
-          ? this.seenPrograms(deviceId)
-          : this.knownStates.get(`${deviceId}.${itemChannel}.${itemId}`)?.seenValues,
+        seen: selection
+          ? undefined
+          : programRoot
+            ? this.seenPrograms(deviceId)
+            : this.knownStates.get(`${deviceId}.${itemChannel}.${itemId}`)?.seenValues,
       },
       lockableDoor,
     );
@@ -3236,6 +3250,9 @@ export class ApplianceSync {
       // segment; within the datapoint's own list that segment may name two
       // programs. The list-unique form keeps the value in the dropdown and the
       // write path unambiguous (see shortEnumIn). Options keep the bare segment.
+      if (notOffered) {
+        t.value = null;
+      }
       if (staleRead) {
         t.value = undefined;
       }
@@ -3255,7 +3272,11 @@ export class ApplianceSync {
               ? this.knownStates.get(`${deviceId}.programs.selectedProgram`)?.bshValues
               : undefined) ??
             []),
-          ...(programRoot ? this.seenPrograms(deviceId) : (known?.seenValues ?? [])),
+          ...(raw.key === ACTIVE_PROGRAM_KEY
+            ? this.seenPrograms(deviceId)
+            : selection
+              ? []
+              : (known?.seenValues ?? [])),
         ];
         if (candidates.length > 0) {
           t.value = shortEnumIn(value, [...new Set([...candidates, value])]);
@@ -4021,9 +4042,9 @@ export class ApplianceSync {
   }
 
   /**
-   * The programs an appliance ran that its selection list did not name — kept by
-   * the selected AND the running program, and handed to both, so the two
-   * datapoints show one list.
+   * The programs an appliance ran that its selection list did not name — the
+   * running program's list carries them (decision 31). The selection no longer
+   * records any; a record an older version kept on it still counts here.
    *
    * @param deviceId the id-safe device path segment
    * @returns the full program keys, in the order they were first seen
