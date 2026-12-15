@@ -15,6 +15,12 @@ const DEVICE_INTERNAL_KEYS: ReadonlySet<string> = new Set([
   "BSH.Common.Setting.AllowBackendConnection",
   // One press switches the appliance's Wi-Fi off — the adapter is gone.
   "BSH.Common.Command.DeactivateWiFi",
+  // One press resets the appliance's network settings, or the whole appliance with its Wi-Fi and its Home Connect
+  // pairing — the adapter is gone the same way (decision H-04, krobi 2026-12-15 22:58: "so 'ne gefährlichen wie WLAN
+  // ausschalten oder zurücksetzen"). Offered by the app client's commands list (FridgeFreezer KG49NSBBF, Dishwasher
+  // SX87TX02CE, measured 2026-12-15).
+  "BSH.Common.Command.ApplyNetworkReset",
+  "BSH.Common.Command.ApplyFactoryReset",
   // The appliance's internal number of an update transaction.
   "BSH.Common.Status.SoftwareUpdateTransactionID",
 ]);

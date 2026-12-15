@@ -8633,13 +8633,18 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
         { key: "BSH.Common.Setting.AllowBackendConnection", value: true },
         { key: "BSH.Common.Setting.ChildLock", value: false },
       ],
-      commands: [{ key: "BSH.Common.Command.DeactivateWiFi" }, { key: "BSH.Common.Command.AllowSoftwareUpdate" }],
+      commands: [
+        { key: "BSH.Common.Command.DeactivateWiFi" },
+        { key: "BSH.Common.Command.ApplyNetworkReset" },
+        { key: "BSH.Common.Command.ApplyFactoryReset" },
+        { key: "BSH.Common.Command.AllowSoftwareUpdate" },
+      ],
     });
     const sync = new ApplianceSync(port);
     await sync.syncAppliances();
     const ids = [...port.objects.keys()];
     expect(
-      ids.filter(id => /backendConnected|allowBackendConnection|version|deactivateWiFi|transaction/i.test(id)),
+      ids.filter(id => /backendConnected|allowBackendConnection|version|deactivateWiFi|Reset|transaction/i.test(id)),
     ).toEqual([]);
     expect(port.getCalls.filter(p => p.includes("AllowBackendConnection"))).toEqual([]);
     // What a user reads or uses stays.
@@ -8681,6 +8686,8 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
         "switch",
       ),
       [`${NS}.wt-1.commands.deactivateWiFi`]: state("BSH.Common.Command.DeactivateWiFi", "boolean", "button"),
+      [`${NS}.wt-1.commands.applyNetworkReset`]: state("BSH.Common.Command.ApplyNetworkReset", "boolean", "button"),
+      [`${NS}.wt-1.commands.applyFactoryReset`]: state("BSH.Common.Command.ApplyFactoryReset", "boolean", "button"),
       [`${NS}.wt-1.commands.acknowledgeEvent`]: state("BSH.Common.Command.AcknowledgeEvent", "boolean", "button"),
       [`${NS}.wt-1.status.operationState`]: state("BSH.Common.Status.OperationState", "string", "text"),
     };
@@ -8701,6 +8708,8 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
       "wt-1.status.versionSmmDomainFw",
       "wt-1.settings.allowBackendConnection",
       "wt-1.commands.deactivateWiFi",
+      "wt-1.commands.applyNetworkReset",
+      "wt-1.commands.applyFactoryReset",
     ]) {
       expect(port.objects.has(id), id).toBe(false);
     }

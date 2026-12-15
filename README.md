@@ -169,6 +169,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) New: two settings decide what happens to a datapoint with a recording that the adapter no longer provides — keep it, delete it, or delete its recorded data too
 - (krobipd) Fixed: an appliance Home Connect reports as Cooktop is handled as the hob it is
 - (krobipd) Changed: a missing Client ID ends the start with a notification in the admin; the instance starts again once the settings are saved
+- (krobipd) Fixed: the commands that reset the appliance or its network settings get no button, like switching its Wi-Fi off — one press would cut the appliance off
 
 <!--
     Placeholder for the next version (at the beginning of the line): 
