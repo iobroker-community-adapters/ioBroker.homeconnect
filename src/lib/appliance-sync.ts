@@ -46,7 +46,7 @@ import {
 import { LEGACY_LEAF, planLegacyCleanup } from "./legacy-cleanup";
 import { tName, type I18nKey } from "./i18n";
 import { stateText } from "./state-texts";
-import { PROGRAM_UIDS } from "./program-uids";
+import { FORMER_PROGRAM_UIDS, PROGRAM_UIDS } from "./program-uids";
 import { isSwitchKey, POWER_STATE_KEY, switchRole, switchState } from "./switch-values";
 import { boundShown, presentationFor, RUN_ENERGY, toShown, type Presentation } from "./value-units";
 import {
@@ -1191,17 +1191,25 @@ export class ApplianceSync {
    */
   private async nameNumberedStatistics(): Promise<void> {
     for (const id of [...this.knownStates.keys()]) {
-      const match = /^([^.]+)\.statistics\.program(\d+)\.completed$/.exec(id);
+      const match = /^([^.]+)\.statistics\.([a-z0-9]+)\.completed$/.exec(id);
       if (!match) {
         continue;
       }
-      const [, deviceId, digits] = match;
-      const uid = Number(digits);
-      const key = this.programKeyFor(deviceId, uid);
-      if (!key || this.statisticsSegment(deviceId, uid) === `program${uid}`) {
+      const [, deviceId, segment] = match;
+      const numbered = /^program(\d+)$/.exec(segment);
+      // A segment an older table named (FORMER_PROGRAM_UIDS) stands for its number, too.
+      const former = Object.entries(FORMER_PROGRAM_UIDS[this.typeByDeviceId.get(deviceId) ?? ""] ?? {}).find(
+        ([, key]) => shortEnum(key) === segment,
+      );
+      const uid = numbered ? Number(numbered[1]) : former ? Number(former[0]) : undefined;
+      if (uid === undefined) {
         continue;
       }
-      await this.moveStatistics(deviceId, uid, `program${uid}`);
+      const key = this.programKeyFor(deviceId, uid);
+      if (!key || this.statisticsSegment(deviceId, uid) === segment) {
+        continue;
+      }
+      await this.moveStatistics(deviceId, uid, segment);
       const channel = `${deviceId}.statistics.${this.statisticsSegment(deviceId, uid)}`;
       const label = programLabels(key);
       try {

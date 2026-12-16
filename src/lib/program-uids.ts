@@ -480,7 +480,9 @@ export const PROGRAM_UIDS: Readonly<Record<string, Readonly<Record<number, strin
     31617: "LaundryCare.WasherDryer.Program.HygieneDryLaundry.FastHygiene.FastHygiene",
     31621: "LaundryCare.WasherDryer.Program.LabelEU19.LabelEU19.Eco4060",
     31628: "LaundryCare.WasherDryer.Program.LaundryWarming.LaundryWarming.LaundryWarming",
-    31637: "LaundryCare.WasherDryer.Program.Mix.HHMix.HHMix",
+    // Measured 2026-12-15 on a live washer-dryer: the cloud runs 31637 as "…Program.Mix" — the descriptions name it
+    // "…Program.Mix.HHMix.HHMix", whose last segment matches no cloud key (FORMER_PROGRAM_UIDS).
+    31637: "LaundryCare.WasherDryer.Program.Mix",
     31650: "LaundryCare.WasherDryer.Program.MoistRemove.DrumDry.DrumDry",
     31658: "LaundryCare.WasherDryer.Program.RefreshWD.Refresh.Refresh",
     31661: "LaundryCare.WasherDryer.Program.Rinse.Rinse.Rinse",
@@ -491,5 +493,15 @@ export const PROGRAM_UIDS: Readonly<Record<string, Readonly<Record<number, strin
     31673: "LaundryCare.WasherDryer.Program.SportShoes.SportShoes.SportShoes",
     31694: "LaundryCare.WasherDryer.Program.Wool.Wool.Wool",
     32828: "BSH.Common.Program.Favorite.001",
+  },
+};
+
+/**
+ * Appliance type → program number → the key an older table gave it. Its statistics stood under that key's last
+ * segment and move at start to the name the table gives now.
+ */
+export const FORMER_PROGRAM_UIDS: Readonly<Record<string, Readonly<Record<number, string>>>> = {
+  WasherDryer: {
+    31637: "LaundryCare.WasherDryer.Program.Mix.HHMix.HHMix",
   },
 };

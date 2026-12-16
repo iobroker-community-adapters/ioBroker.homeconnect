@@ -8655,6 +8655,62 @@ describe("decoded program records (decision 40)", () => {
     );
   });
 
+  it("names 31637 of a washer-dryer mix, the program its cloud runs, whatever the program list", async () => {
+    // krobi's washer-dryer (2026-12-15): the API access learned 31637 as "…Program.Mix", the
+    // descriptions name it "…Program.Mix.HHMix.HHMix" — the app access drew `statistics.hhmix`.
+    for (const available of [[wd("Mix")], []]) {
+      const port = new FakePort();
+      appliance(port, "HA-1", "Wt", {
+        type: "WasherDryer",
+        status: [{ key: "LaundryCare.Common.Status.Program.Details.Program05", value: "D3uVAAMAAwAADhA" }],
+        available,
+      });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      expect(port.states.get("wt-1.statistics.mix.completed")).toBe(3);
+      expect([...port.objects.keys()].filter(id => id.includes("statistics.hhmix"))).toEqual([]);
+    }
+  });
+
+  it("moves the statistics an older table drew as hhmix to mix at start, with the recording", async () => {
+    const port = new FakePort();
+    port.primeDevices = {
+      [`${NS}.wt-1`]: {
+        _id: `${NS}.wt-1`,
+        type: "device",
+        common: { name: "Wt" },
+        native: { haId: "HA-1", type: "WasherDryer", enumber: "Wt", idScheme: 3 },
+      } as unknown as ioBroker.Object,
+    };
+    const stored = {
+      _id: `${NS}.wt-1.statistics.hhmix.completed`,
+      type: "state",
+      common: {
+        name: "Mix · Runs completed",
+        type: "number",
+        role: "value",
+        read: true,
+        write: false,
+        custom: { "influxdb.0": { enabled: true } },
+      },
+      native: {},
+    } as unknown as ioBroker.Object;
+    port.primeStates = { [`${NS}.wt-1.statistics.hhmix.completed`]: stored };
+    await port.extendObject("wt-1.statistics.hhmix", { type: "channel", common: { name: "Mix" } });
+    await port.extendObject("wt-1.statistics.hhmix.completed", {
+      type: "state",
+      common: stored.common as ioBroker.StateCommon,
+      native: {},
+    });
+    port.states.set("wt-1.statistics.hhmix.completed", 3);
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    expect(port.objects.has("wt-1.statistics.hhmix.completed")).toBe(false);
+    const moved = port.objects.get("wt-1.statistics.mix.completed")?.common as ioBroker.StateCommon;
+    expect(moved.custom).toMatchObject({ "influxdb.0": { enabled: true } });
+    expect(port.states.get("wt-1.statistics.mix.completed")).toBe(3);
+  });
+
   it("draws the last run from a summary the stream hands over as an object", async () => {
     // krobi's washer-dryer (2026-10-10): the run summary came through the stream
     // already parsed, and no last-run datapoint was ever drawn.

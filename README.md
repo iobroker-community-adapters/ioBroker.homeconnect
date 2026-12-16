@@ -148,6 +148,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: a setting is writable only once Home Connect has described it as writable; until then it is read-only — also for settings an earlier version created as writable, and a write to such a setting is not sent
 - (krobipd) Fixed: an option is writable as soon as any program lets it be set; a program that only reports the option neither sends it nor takes the control away
 - (krobipd) Fixed: a favourite program Home Connect sends as a program record is shown by its name
+- (krobipd) Fixed: the washer-dryer's program counters of the program Mix stand under `statistics.mix` from the start; counters an earlier version kept under `statistics.hhmix` move there with everything attached
 - (krobipd) Changed: progress and remaining time explain that they stay empty while the appliance reports none
 - (krobipd) Fixed: a delayed start (start in / finished in) is sent with the program start
 - (krobipd) Fixed: a refused start with a delayed start set is no longer retried without the options, which would start the program at once
