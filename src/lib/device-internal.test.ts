@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { isDeviceInternalKey } from "./device-internal";
 
 describe("appliance-internal keys (decision 48)", () => {
-  it("names the connection and firmware keys of every appliance type", () => {
+  it("names the connection and firmware keys of every appliance type, the time zone and the water hardness command", () => {
     expect(isDeviceInternalKey("BSH.Common.Status.BackendConnected")).toBe(true);
     expect(isDeviceInternalKey("BSH.Common.Setting.AllowBackendConnection")).toBe(true);
     expect(isDeviceInternalKey("BSH.Common.Command.DeactivateWiFi")).toBe(true);

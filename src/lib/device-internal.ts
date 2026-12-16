@@ -4,6 +4,8 @@
 // them cut the adapter off. Sources, across appliance types (not one household): the appliance descriptions
 // of openHAB homeconnectdirect and chris-mc1/homeconnect_local_hass (SMH4ECX14E, WQ46B2C40), hcpy, and
 // Home Assistant `home_connect`, which creates entities from a fixed key list that names none of them.
+// The same list leaves out two keys krobi chose to drop on 2026-12-16 that are no connection internals (decision 48,
+// not H-04): the time zone of the appliance's clock and a command a button cannot serve — see their entries.
 
 /** The single keys of the class. */
 const DEVICE_INTERNAL_KEYS: ReadonlySet<string> = new Set([
@@ -28,11 +30,12 @@ const DEVICE_INTERNAL_KEYS: ReadonlySet<string> = new Set([
   // a user of ioBroker has no use for it (krobi 2026-12-16 12:44: "also weg damit", on the question whether the time
   // zone should go entirely).
   "BSH.Common.Setting.Timezone",
-  // A command that needs a number (the appliance description of openHAB homeconnectdirect: content type waterHardness,
-  // UInt16) and would become a button that can only send "pressed"; only the app client offers it (Dishwasher
-  // SX87TX02CE, measured 2026-12-15). The setting `Dishcare.Dishwasher.Setting.WaterHardness` (steps 0–7) sets the
-  // same, over both accesses (krobi 2026-12-16 12:48: "laut deiner analyse hat der knopf keine darseinsberechtigung
-  // also weg").
+  // A command that takes the level as a number (content type waterHardness, UInt16, in the local appliance descriptions
+  // of openHAB homeconnectdirect, SN658X06TE) and would become a button that can only send "pressed"; only the app
+  // client offers it (Dishwasher SX87TX02CE, measured 2026-12-15). Every description that carries the command also
+  // carries a setting for the same level — `Dishcare.Dishwasher.Setting.WaterHardness` (steps 0–7, both accesses) on
+  // the dishwasher, `ConsumerProducts.CoffeeMaker.Setting.WaterHardness` on the coffee machine TI9555X1DE (krobi
+  // 2026-12-16 12:48: "laut deiner analyse hat der knopf keine darseinsberechtigung also weg").
   "BSH.Common.Command.SetWaterHardness",
 ]);
 
