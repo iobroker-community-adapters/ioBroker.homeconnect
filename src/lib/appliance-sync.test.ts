@@ -2471,7 +2471,7 @@ describe("ApplianceSync definition cache across restarts", () => {
     // A merge on top of the old list would leave a list carrying extra fields —
     // it must be a plain entry, not an array in disguise.
     expect(Array.isArray(stored["P.A"])).toBe(false);
-    expect(stored).toEqual({ "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 7, off: false } });
+    expect(stored).toEqual({ "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 7, off: false, sel: true } });
     expect(port.objects.get("washer")?.native).toMatchObject({ haId: "HA-1" });
     // The write gate stays armed on the same option id.
     await sync.activateProgramOptions("washer", "HA-1", "P.A");
@@ -2488,7 +2488,7 @@ describe("ApplianceSync definition cache across restarts", () => {
     await sync.activateProgramOptions("washer", "HA-1", "P.A");
     const device = port.objects.get("washer");
     expect((device?.native as { programOptions: Record<string, unknown> }).programOptions).toEqual({
-      "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 7, off: false },
+      "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 7, off: false, sel: true },
     });
     // haId survived the partial native update (merge, not replace).
     expect((device?.native as { haId: string }).haId).toBe("HA-1");
@@ -2574,6 +2574,117 @@ describe("ApplianceSync definition read while the appliance was off (2026-12-15)
     await notify(sync, [opState("Ready")]);
     expect(defReads(port)).toBe(2);
     expect(port.objects.has("wt-1.options.spinSpeed")).toBe(true);
+  });
+});
+
+describe("ApplianceSync definitions that follow the selected program (2026-12-16)", () => {
+  // krobi's washer-dryer answers the definition of ANY program with the options of the selected one (both
+  // accesses, measured 2026-12-16): with Eco 40-60 selected no program had the temperature, with Cotton every one.
+  const base = "/api/homeappliances/HA-1";
+  const defA = `${base}/programs/available/P.A`;
+  const defB = `${base}/programs/available/P.B`;
+  const opState = (v: string): { key: string; value: string } => ({
+    key: "BSH.Common.Status.OperationState",
+    value: `BSH.Common.EnumType.OperationState.${v}`,
+  });
+  const spin = { key: "LaundryCare.Washer.Option.SpinSpeed", type: "Int" };
+  const temperature = { key: "LaundryCare.Washer.Option.Temperature", type: "Int" };
+
+  /**
+   * Every program's definition answers with the given options — the selected program's.
+   *
+   * @param port the fake port
+   * @param options the selected program's options
+   */
+  function answerAs(port: FakePort, options: unknown[]): void {
+    port.getResponses.set(defA, { key: "P.A", options });
+    port.getResponses.set(defB, { key: "P.B", options });
+  }
+
+  /**
+   * A washer-dryer that is on, with P.A (no temperature) selected at the first pass; from then on the appliance
+   * answers as if P.B (with temperature) were selected.
+   *
+   * @returns the port and the sync after the first pass
+   */
+  async function washerWithA(): Promise<{ port: FakePort; sync: ApplianceSync }> {
+    const port = new FakePort();
+    appliance(port, "HA-1", "WT", { type: "WasherDryer", status: [opState("Ready")], available: ["P.A", "P.B"] });
+    port.getResponses.set(`${base}/programs/selected`, { key: "P.A", options: [] });
+    answerAs(port, [spin]);
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    await sync.syncAppliances();
+    answerAs(port, [spin, temperature]);
+    return { port, sync };
+  }
+
+  const reads = (port: FakePort, path: string): number => port.getCalls.filter(p => p === path).length;
+  const select = (sync: ApplianceSync, key: string): Promise<void> =>
+    notify(sync, [{ key: "BSH.Common.Root.SelectedProgram", value: key }]);
+
+  it("reads the newly selected program's definition while it is selected, and lets its own options be written", async () => {
+    const { port, sync } = await washerWithA();
+    expect(reads(port, defB)).toBe(1);
+    await select(sync, "P.B");
+    expect(reads(port, defB)).toBe(2);
+    await sync.handleWrite(`${NS}.wt-1.options.temperature`, 40);
+    expect(port.writes).toHaveLength(1);
+  });
+
+  it("reads a program's definition only once while it is selected — selecting it again asks nothing", async () => {
+    const { port, sync } = await washerWithA();
+    // The first pass read every definition, then the selected P.A once more as the selected one.
+    expect(reads(port, defA)).toBe(2);
+    await select(sync, "P.B");
+    await select(sync, "P.A");
+    await select(sync, "P.B");
+    await sync.syncAppliances();
+    expect(reads(port, defA)).toBe(2);
+    expect(reads(port, defB)).toBe(2);
+  });
+
+  it("keeps the mark across a restart", async () => {
+    const { port, sync } = await washerWithA();
+    await select(sync, "P.B");
+    const next = await restart(port);
+    await notify(next, [opState("Ready")]);
+    await select(next, "P.B");
+    expect(reads(port, defB)).toBe(2);
+    await next.handleWrite(`${NS}.wt-1.options.temperature`, 40);
+    expect(port.writes).toHaveLength(1);
+  });
+
+  it("waits while the appliance is off, and reads once it is on", async () => {
+    const { port, sync } = await washerWithA();
+    await notify(sync, [opState("Inactive")]);
+    await select(sync, "P.B");
+    expect(reads(port, defB)).toBe(1);
+    await notify(sync, [opState("Ready")]);
+    expect(reads(port, defB)).toBe(2);
+  });
+
+  it("reads the selected program's definition of an older version once more", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "WT", { type: "WasherDryer", status: [opState("Ready")], available: ["P.A"] });
+    port.getResponses.set(`${base}/programs/selected`, { key: "P.A", options: [] });
+    answerAs(port, [spin, temperature]);
+    const cache = { "P.A": { ids: ["spinSpeed"], keys: { spinSpeed: spin.key }, v: 7, off: false } };
+    port.primeDevices = {
+      [`${NS}.wt-1`]: {
+        _id: "",
+        type: "device",
+        common: {},
+        native: { haId: "HA-1", type: "WasherDryer", programOptions: cache },
+      } as unknown as ioBroker.Object,
+    };
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    await sync.syncAppliances();
+    await sync.syncAppliances();
+    expect(reads(port, defA)).toBe(1);
+    await sync.handleWrite(`${NS}.wt-1.options.temperature`, 40);
+    expect(port.writes).toHaveLength(1);
   });
 });
 

@@ -273,6 +273,15 @@ interface ProgramDef {
    * as true or false: the device object is merged, a left-out field would keep an old `true` for good.
    */
   off?: boolean;
+  /**
+   * Read while this program was the selected one. A washer-dryer answers the definition of ANY program with the
+   * options of the selected one (measured 2026-12-16 on both accesses: with Eco 40-60 selected every program lacked
+   * the temperature, with Cotton selected every program had it), so only a definition read while its program is
+   * selected tells what that program lets be set — the selected program's is read once more when it is not. An
+   * entry of an older version carries no field and counts as not read while selected; no generation raise, which
+   * would rebuild the option lists from the selected program alone. Always written as true or false (see `off`).
+   */
+  sel?: boolean;
 }
 
 /**
@@ -1066,6 +1075,7 @@ export class ApplianceSync {
                   v,
                   ...(keys ? { keys } : {}),
                   ...(isRecord(entry) && entry.off === true ? { off: true } : {}),
+                  ...(isRecord(entry) && entry.sel === true ? { sel: true } : {}),
                 };
               }
             }
@@ -4566,32 +4576,53 @@ export class ApplianceSync {
   }
 
   /**
-   * Whether a cached definition needs no read now: of the current generation, and — when it was read while the
-   * appliance was off — the appliance is still off (the same answer again) or busy with a program (the appliance
-   * answers "busy"; a series of those runs into Home Connect's error limit).
+   * Whether the selected program's definition still has to be read while it is the selected one: its cached
+   * definition was read while another program was selected (or before the cache recorded it), and the appliance
+   * can answer now. A washer-dryer describes EVERY program with the options of the selected one (measured
+   * 2026-12-16 on both accesses), so only that read tells what the program lets be set.
    *
    * @param deviceId the id-safe device path segment
+   * @param programKey the full program key of the cached definition
    * @param entry the cached definition
-   * @returns whether it needs no new read
+   * @returns whether to read it again
    */
-  private defFinal(deviceId: string, entry: ProgramDef | undefined): boolean {
+  private selectedDefDue(deviceId: string, programKey: string, entry: ProgramDef): boolean {
     return (
-      entry !== undefined &&
-      entry.v >= PROGRAM_DEF_GENERATION &&
-      !(entry.off === true && this.offDefRereadable(deviceId))
+      entry.sel !== true && this.armedProgramByDeviceId.get(deviceId) === programKey && this.offDefRereadable(deviceId)
     );
   }
 
   /**
-   * The appliance was switched on: read again the program definitions it gave while it was off. A pass that runs
-   * meanwhile reads them itself (its status comes before its programs), the second asker skips what is on its way.
+   * Whether a cached definition needs no read now: of the current generation; when it was read while the
+   * appliance was off, the appliance is still off (the same answer again) or busy with a program (the appliance
+   * answers "busy"; a series of those runs into Home Connect's error limit); and for the selected program, it was
+   * read while that program was selected (or the appliance cannot answer now).
+   *
+   * @param deviceId the id-safe device path segment
+   * @param programKey the full program key of the cached definition
+   * @param entry the cached definition
+   * @returns whether it needs no new read
+   */
+  private defFinal(deviceId: string, programKey: string, entry: ProgramDef | undefined): boolean {
+    return (
+      entry !== undefined &&
+      entry.v >= PROGRAM_DEF_GENERATION &&
+      !(entry.off === true && this.offDefRereadable(deviceId)) &&
+      !this.selectedDefDue(deviceId, programKey, entry)
+    );
+  }
+
+  /**
+   * The appliance was switched on: read again the program definitions it gave while it was off, and the selected
+   * program's when it was not read while selected. A pass that runs meanwhile reads them itself (its status comes
+   * before its programs), the second asker skips what is on its way.
    *
    * @param deviceId the id-safe device path segment
    */
   private async rereadDefsReadWhileOff(deviceId: string): Promise<void> {
     const haId = this.haIdByDeviceId.get(deviceId);
     const offKeys = Object.entries(this.programDefs.get(deviceId) ?? {})
-      .filter(([, entry]) => entry.off === true)
+      .filter(([key, entry]) => entry.off === true || this.selectedDefDue(deviceId, key, entry))
       .map(([key]) => key);
     if (!haId || offKeys.length === 0 || this.stopped || !this.offDefRereadable(deviceId)) {
       return;
@@ -4622,7 +4653,7 @@ export class ApplianceSync {
         break;
       }
       const entry = cached[programKey];
-      if (this.defFinal(deviceId, entry) || refused?.has(programKey)) {
+      if (this.defFinal(deviceId, programKey, entry) || refused?.has(programKey)) {
         continue;
       }
       const fetchKey = `${deviceId}|${programKey}`;
@@ -4631,6 +4662,7 @@ export class ApplianceSync {
       }
       const defPath = appliancePath(haId, `/programs/available/${encodeURIComponent(programKey)}`);
       const off = this.applianceOff(deviceId);
+      const sel = this.armedProgramByDeviceId.get(deviceId) === programKey;
       this.defsFetching.add(fetchKey);
       let def: unknown;
       try {
@@ -4663,7 +4695,7 @@ export class ApplianceSync {
           }
         }
       }
-      cached[programKey] = { ids, keys, v: PROGRAM_DEF_GENERATION, off };
+      cached[programKey] = { ids, keys, v: PROGRAM_DEF_GENERATION, off, sel };
       changed = true;
       if (this.armedProgramByDeviceId.get(deviceId) === programKey) {
         // The selected program's gate takes the new definition at once, not only at the next selection.
@@ -4704,7 +4736,7 @@ export class ApplianceSync {
     // that failed leaves the gate empty, and that attempt must stay repeatable.
     if (
       this.armedProgramByDeviceId.get(deviceId) === programKey &&
-      this.defFinal(deviceId, this.programDefs.get(deviceId)?.[programKey])
+      this.defFinal(deviceId, programKey, this.programDefs.get(deviceId)?.[programKey])
     ) {
       return;
     }
@@ -4712,13 +4744,16 @@ export class ApplianceSync {
       // Another program: the start values set for the previous one do not carry over.
       this.startWishes.delete(deviceId);
     }
+    // Armed BEFORE the read: the definition read now is the selected program's own (`sel`), and the gate holds the
+    // cached ids of this program, not the previous one's, while the read is on its way.
     let cached = this.programDefs.get(deviceId);
-    if (!this.defFinal(deviceId, cached?.[programKey])) {
+    this.armedProgramByDeviceId.set(deviceId, programKey);
+    this.optionKeys.set(deviceId, new Set(cached?.[programKey]?.ids ?? []));
+    if (!this.defFinal(deviceId, programKey, cached?.[programKey])) {
       await this.syncProgramDefs(deviceId, haId, [programKey]);
       cached = this.programDefs.get(deviceId);
     }
     this.optionKeys.set(deviceId, new Set(cached?.[programKey]?.ids ?? []));
-    this.armedProgramByDeviceId.set(deviceId, programKey);
   }
 
   /**
