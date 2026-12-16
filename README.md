@@ -170,6 +170,8 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: an appliance Home Connect reports as Cooktop is handled as the hob it is
 - (krobipd) Changed: a missing Client ID ends the start with a notification in the admin; the instance starts again once the settings are saved
 - (krobipd) Fixed: the commands that reset the appliance or its network settings get no button, like switching its Wi-Fi off — one press would cut the appliance off
+- (krobipd) Fixed: program options an appliance described while it was switched off are read again once it is on — a washer-dryer read while off had only its finish time
+- (krobipd) New: info shows whether a software update waits and offers a button that installs it, where the appliance offers the install command — not yet tested with a real update
 
 <!--
     Placeholder for the next version (at the beginning of the line): 

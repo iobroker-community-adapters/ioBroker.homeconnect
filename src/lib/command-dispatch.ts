@@ -76,7 +76,8 @@ export function resolveWrite(ctx: WriteContext): WriteRequest | null {
     return { method: "PUT", path: `${base}/settings/${key}`, body: { key: ctx.bshKey, value } };
   }
 
-  if (ctx.channel === "commands" && ctx.bshKey) {
+  // The firmware update button under info sends its install command like any command button.
+  if ((ctx.channel === "commands" || (ctx.channel === "info" && ctx.id === "firmwareUpdate")) && ctx.bshKey) {
     // Commands are momentary: only a true write fires one, a false is a no-op.
     return ctx.value === true
       ? { method: "PUT", path: `${base}/commands/${key}`, body: { key: ctx.bshKey, value: true } }

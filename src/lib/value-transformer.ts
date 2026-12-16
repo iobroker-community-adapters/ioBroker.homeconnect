@@ -352,6 +352,33 @@ export function isDoorStatusKey(key: string): boolean {
   return key === DOOR_STATE_KEY || key.includes(".Status.Door.");
 }
 
+/** The event an appliance sends while a firmware update waits for its installation. */
+export const SOFTWARE_UPDATE_EVENT_KEY = "BSH.Common.Event.SoftwareUpdateAvailable";
+
+/**
+ * `info.firmwareUpdateAvailable` — whether a firmware update waits for its installation, next to the firmware version
+ * (krobi 2026-12-15 23:32: "wir bauen das einfach so ein, wie ich gesagt habe"; form and role as shelly's `firmware`).
+ *
+ * @param value whether an update waits; undefined while the appliance has not said
+ * @returns the datapoint
+ */
+export function firmwareUpdateAvailableState(value: boolean | undefined): TransformedState {
+  return {
+    channel: "info",
+    id: "firmwareUpdateAvailable",
+    common: {
+      name: tName("firmwareUpdateAvailable"),
+      desc: tName("firmwareUpdateAvailableDesc"),
+      type: "boolean",
+      role: "state",
+      read: true,
+      write: false,
+    },
+    nameSource: "i18n",
+    value,
+  };
+}
+
 /**
  * Expand one BSH item into its idiomatic states. Almost always 1:1
  * ({@link transformItem}), with these exceptions:
@@ -443,6 +470,9 @@ export function expandBshItem(item: BshItem, lockableDoor: boolean): Transformed
     ];
   }
   const t = transformItem(item);
+  if (item.key === SOFTWARE_UPDATE_EVENT_KEY) {
+    return [t, firmwareUpdateAvailableState(typeof t.value === "boolean" ? t.value : undefined)];
+  }
   if (item.key === OPERATION_STATE_KEY) {
     return [
       t,

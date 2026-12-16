@@ -594,6 +594,9 @@
       "key": "BSH.Common.Command.AcknowledgeEvent"
     },
     {
+      "key": "BSH.Common.Command.AllowSoftwareUpdateLocalWiFi"
+    },
+    {
       "key": "BSH.Common.Command.DeactivateWiFi"
     }
   ],

@@ -596,6 +596,9 @@
       "key": "BSH.Common.Command.ResumeProgram"
     },
     {
+      "key": "BSH.Common.Command.AllowSoftwareUpdate"
+    },
+    {
       "key": "BSH.Common.Command.DeactivateWiFi"
     }
   ],

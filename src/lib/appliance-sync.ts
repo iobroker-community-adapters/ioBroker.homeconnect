@@ -7,6 +7,8 @@
 import {
   transformItem,
   expandBshItem,
+  firmwareUpdateAvailableState,
+  SOFTWARE_UPDATE_EVENT_KEY,
   isDoorStatusKey,
   transformOptionDefinition,
   shortEnum,
@@ -264,6 +266,13 @@ interface ProgramDef {
    */
   keys?: Record<string, string>;
   v: number;
+  /**
+   * Read while the appliance was switched off (operation state Inactive). A washer-dryer that is off
+   * describes every program with a single option (FinishInRelative, measured 2026-12-15) — such a
+   * definition is read once more as soon as the appliance is on, then it counts like any other. Always written
+   * as true or false: the device object is merged, a left-out field would keep an old `true` for good.
+   */
+  off?: boolean;
 }
 
 /**
@@ -287,9 +296,11 @@ const FAILED_DEF_RETRY_MS = 6 * 60 * 60_000;
  * seconds next to bounds in minutes (max(86400, 1440)). 6: a program lists only the
  * options it lets be set, and an option is writable when any program lets it be
  * set — before, the last definition read decided, and a program that only reports
- * an option put it into its write gate and start values.
+ * an option put it into its write gate and start values. 7: a definition read while the appliance
+ * was off is marked and read again once it is on — the generation-6 entries do not say how they were read,
+ * and one read while off kept a washer-dryer's options at one for good (measured 2026-12-15).
  */
-const PROGRAM_DEF_GENERATION = 6;
+const PROGRAM_DEF_GENERATION = 7;
 
 /**
  * The candidates of one option that belong to the value family of its key:
@@ -349,6 +360,12 @@ const OPERATION_STATE_KEY = "BSH.Common.Status.OperationState";
  * progress are left over from the last run (a washer-dryer at rest: 1 min, 100 %) — Home Assistant empties
  * both there too ("Otherwise, some sensors report erroneous values", `sensor.py`), decision 48.
  */
+/** The commands that install a waiting firmware update, the one over the cloud first (see ensureFirmwareUpdate). */
+const FIRMWARE_UPDATE_COMMANDS = [
+  "BSH.Common.Command.AllowSoftwareUpdate",
+  "BSH.Common.Command.AllowSoftwareUpdateLocalWiFi",
+] as const;
+
 const PROGRAM_UNDER_WAY = new Set(["delayedstart", "run", "pause", "finished"]);
 /**
  * The start values (krobi 2026-11-05 18:50, "Als Startwerte"): Home Connect takes them only with the program start
@@ -775,6 +792,8 @@ export class ApplianceSync {
    * program costs nothing) and lets a genuine change re-arm it.
    */
   private readonly armedProgramByDeviceId = new Map<string, string>();
+  /** `deviceId|program key` of every definition read on its way — two paths (a pass, a switch-on) never ask twice. */
+  private readonly defsFetching = new Set<string>();
   /**
    * device ids decided under the current rule ({@link ID_SCHEME}) — their device object carries the
    * mark. A tree without it still has an older id; the sync must not stamp one on it.
@@ -1046,6 +1065,7 @@ export class ApplianceSync {
                   ),
                   v,
                   ...(keys ? { keys } : {}),
+                  ...(isRecord(entry) && entry.off === true ? { off: true } : {}),
                 };
               }
             }
@@ -3260,11 +3280,17 @@ export class ApplianceSync {
     }
     // The operation state decides at once whether a program is under way — before any await, so a run value
     // the stream sends right after it is judged by the new state (decision 48).
+    const couldNotReread = !this.offDefRereadable(deviceId);
     const restingNow =
       raw.key === OPERATION_STATE_KEY &&
       typeof value === "string" &&
       !staleRead &&
       this.noteOperationState(deviceId, value);
+    if (raw.key === OPERATION_STATE_KEY && couldNotReread && this.offDefRereadable(deviceId)) {
+      // Switched on (or a run ended): the definitions read while it was off described the programs without their
+      // options.
+      void this.guarded(() => this.rereadDefsReadWhileOff(deviceId));
+    }
     if (raw.key === ACTIVE_PROGRAM_KEY && typeof value === "string" && !staleRead) {
       this.noteRunningProgram(deviceId, value);
     }
@@ -4509,6 +4535,62 @@ export class ApplianceSync {
   }
 
   /**
+   * Whether the appliance is switched off as far as its last operation state says (Inactive).
+   *
+   * @param deviceId the id-safe device path segment
+   * @returns whether it is off
+   */
+  private applianceOff(deviceId: string): boolean {
+    return this.operationStateByDeviceId.get(deviceId) === "inactive";
+  }
+
+  /**
+   * Whether a definition read while the appliance was off may be read again now: the appliance is on and no
+   * program is under way.
+   *
+   * @param deviceId the id-safe device path segment
+   * @returns whether to read it again
+   */
+  private offDefRereadable(deviceId: string): boolean {
+    const state = this.operationStateByDeviceId.get(deviceId);
+    return state !== undefined && state !== "inactive" && !PROGRAM_UNDER_WAY.has(state);
+  }
+
+  /**
+   * Whether a cached definition needs no read now: of the current generation, and — when it was read while the
+   * appliance was off — the appliance is still off (the same answer again) or busy with a program (the appliance
+   * answers "busy"; a series of those runs into Home Connect's error limit).
+   *
+   * @param deviceId the id-safe device path segment
+   * @param entry the cached definition
+   * @returns whether it needs no new read
+   */
+  private defFinal(deviceId: string, entry: ProgramDef | undefined): boolean {
+    return (
+      entry !== undefined &&
+      entry.v >= PROGRAM_DEF_GENERATION &&
+      !(entry.off === true && this.offDefRereadable(deviceId))
+    );
+  }
+
+  /**
+   * The appliance was switched on: read again the program definitions it gave while it was off. A pass that runs
+   * meanwhile reads them itself (its status comes before its programs), the second asker skips what is on its way.
+   *
+   * @param deviceId the id-safe device path segment
+   */
+  private async rereadDefsReadWhileOff(deviceId: string): Promise<void> {
+    const haId = this.haIdByDeviceId.get(deviceId);
+    const offKeys = Object.entries(this.programDefs.get(deviceId) ?? {})
+      .filter(([, entry]) => entry.off === true)
+      .map(([key]) => key);
+    if (!haId || offKeys.length === 0 || this.stopped || !this.offDefRereadable(deviceId)) {
+      return;
+    }
+    await this.syncProgramDefs(deviceId, haId, offKeys);
+  }
+
+  /**
    * Fetch the option definitions of programs the cache does not know yet —
    * each program is fetched once per cache generation (the cache persists in the
    * device object's native and is restored at start). A transient failure is
@@ -4531,14 +4613,22 @@ export class ApplianceSync {
         break;
       }
       const entry = cached[programKey];
-      if ((entry && entry.v >= PROGRAM_DEF_GENERATION) || refused?.has(programKey)) {
+      if (this.defFinal(deviceId, entry) || refused?.has(programKey)) {
         continue;
       }
-      if (!this.mayFetchDef(deviceId, programKey)) {
+      const fetchKey = `${deviceId}|${programKey}`;
+      if (!this.mayFetchDef(deviceId, programKey) || this.defsFetching.has(fetchKey)) {
         continue;
       }
       const defPath = appliancePath(haId, `/programs/available/${encodeURIComponent(programKey)}`);
-      const def = await this.port.apiGet(defPath);
+      const off = this.applianceOff(deviceId);
+      this.defsFetching.add(fetchKey);
+      let def: unknown;
+      try {
+        def = await this.port.apiGet(defPath);
+      } finally {
+        this.defsFetching.delete(fetchKey);
+      }
       // A record without an options list AND without the program key is a shape
       // we don't understand — do not cache it as "no options" (that would stick
       // forever); skipping means it is retried on a later sync. A well-formed
@@ -4564,8 +4654,12 @@ export class ApplianceSync {
           }
         }
       }
-      cached[programKey] = { ids, keys, v: PROGRAM_DEF_GENERATION };
+      cached[programKey] = { ids, keys, v: PROGRAM_DEF_GENERATION, off };
       changed = true;
+      if (this.armedProgramByDeviceId.get(deviceId) === programKey) {
+        // The selected program's gate takes the new definition at once, not only at the next selection.
+        this.optionKeys.set(deviceId, new Set(ids));
+      }
     }
     if (changed && !this.stopped) {
       try {
@@ -4601,7 +4695,7 @@ export class ApplianceSync {
     // that failed leaves the gate empty, and that attempt must stay repeatable.
     if (
       this.armedProgramByDeviceId.get(deviceId) === programKey &&
-      (this.programDefs.get(deviceId)?.[programKey]?.v ?? 0) >= PROGRAM_DEF_GENERATION
+      this.defFinal(deviceId, this.programDefs.get(deviceId)?.[programKey])
     ) {
       return;
     }
@@ -4610,7 +4704,7 @@ export class ApplianceSync {
       this.startWishes.delete(deviceId);
     }
     let cached = this.programDefs.get(deviceId);
-    if ((cached?.[programKey]?.v ?? 0) < PROGRAM_DEF_GENERATION) {
+    if (!this.defFinal(deviceId, cached?.[programKey])) {
       await this.syncProgramDefs(deviceId, haId, [programKey]);
       cached = this.programDefs.get(deviceId);
     }
@@ -4808,6 +4902,10 @@ export class ApplianceSync {
   private async ensureCommands(deviceId: string, haId: string): Promise<void> {
     const data = await this.port.apiGet(appliancePath(haId, "/commands"));
     const commands = isRecord(data) && Array.isArray(data.commands) ? data.commands : [];
+    await this.ensureFirmwareUpdate(
+      deviceId,
+      commands.filter(isRecord).map(raw => raw.key),
+    );
     for (const raw of commands) {
       // A command of the appliance's own connection (switching its Wi-Fi off) is never offered (decision 48).
       if (isRecord(raw) && typeof raw.key === "string" && !isDeviceInternalKey(raw.key)) {
@@ -4830,6 +4928,43 @@ export class ApplianceSync {
         // Neither ours nor the cloud's: the English label derived from the key.
         await this.ensureButton(deviceId, "commands", id, humanizeId(id), "derived", raw.key, desc);
       }
+    }
+  }
+
+  /**
+   * The firmware update under `info`, next to the firmware version (krobi 2026-12-15 23:32): where the appliance
+   * offers the command that installs a waiting update, the button `info.firmwareUpdate` sends it, and
+   * `info.firmwareUpdateAvailable` exists beside it — its value comes from the appliance's event. The install
+   * command over the cloud (`AllowSoftwareUpdate`) is preferred; the Home Connect app sends the one for the home
+   * network (`AllowSoftwareUpdateLocalWiFi`) only on a local connection, whether Home Connect takes it from the cloud
+   * is not measured.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param offered the command keys the appliance offers right now
+   */
+  private async ensureFirmwareUpdate(deviceId: string, offered: readonly unknown[]): Promise<void> {
+    const key = FIRMWARE_UPDATE_COMMANDS.find(k => offered.includes(k));
+    if (!key || this.stopped) {
+      return;
+    }
+    await this.ensureButton(
+      deviceId,
+      "info",
+      "firmwareUpdate",
+      tName("firmwareUpdate"),
+      "i18n",
+      key,
+      tName("firmwareUpdateDesc"),
+    );
+    const button = this.knownStates.get(`${deviceId}.info.firmwareUpdate`);
+    if (button && button.bshKey !== key) {
+      // The appliance now offers the preferred command (or only the other one): the button sends that.
+      await this.port.extendObject(`${deviceId}.info.firmwareUpdate`, { native: { bshKey: key } });
+      button.bshKey = key;
+    }
+    if (!this.knownStates.has(`${deviceId}.info.firmwareUpdateAvailable`)) {
+      const s = firmwareUpdateAvailableState(undefined);
+      await this.createState(deviceId, s.channel, s.id, s.common, { bshKey: SOFTWARE_UPDATE_EVENT_KEY }, s.nameSource);
     }
   }
 
@@ -5022,7 +5157,11 @@ export class ApplianceSync {
    * @returns whether it is a command / program-start / program-stop button
    */
   private isMomentaryButton(channel: string, stateId: string): boolean {
-    return channel === "commands" || (channel === "programs" && (stateId === "start" || stateId === "stop"));
+    return (
+      channel === "commands" ||
+      (channel === "programs" && (stateId === "start" || stateId === "stop")) ||
+      (channel === "info" && stateId === "firmwareUpdate")
+    );
   }
 
   /**

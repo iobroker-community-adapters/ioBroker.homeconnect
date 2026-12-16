@@ -667,6 +667,21 @@ describe("expandBshItem — doors and the derived programRunning", () => {
     expect(expandBshItem({ key: "LaundryCare.Common.Status.Version.Smm.HcFw", value: "2.2.0" }, false)).toEqual([]);
   });
 
+  it("shows a waiting firmware update as info.firmwareUpdateAvailable next to the event (krobi 2026-12-15)", () => {
+    const key = "BSH.Common.Event.SoftwareUpdateAvailable";
+    const [event, info, ...rest] = expandBshItem(
+      { key, value: "BSH.Common.EnumType.EventPresentState.Present" },
+      false,
+    );
+    expect(rest).toHaveLength(0);
+    expect(event).toMatchObject({ channel: "events", id: "softwareUpdateAvailable", value: true });
+    expect(info).toMatchObject({ channel: "info", id: "firmwareUpdateAvailable", value: true });
+    expect(info?.common).toMatchObject({ type: "boolean", role: "state", read: true, write: false });
+    expect(expandBshItem({ key, value: "BSH.Common.EnumType.EventPresentState.Off" }, false)[1]?.value).toBe(false);
+    // No value in, no value out.
+    expect(expandBshItem({ key, value: undefined }, false)[1]?.value).toBeUndefined();
+  });
+
   it("maps a per-compartment door to the open boolean of its own channel", () => {
     const states = expandBshItem(
       { key: "Refrigeration.Common.Status.Door.Freezer", value: "BSH.Common.EnumType.DoorState.Closed" },

@@ -1512,6 +1512,54 @@ describe("ApplianceSync stream events for unknown and new appliances", () => {
   });
 });
 
+describe("ApplianceSync firmware update under info (krobi 2026-12-15)", () => {
+  const LOCAL = "BSH.Common.Command.AllowSoftwareUpdateLocalWiFi";
+  const CLOUD = "BSH.Common.Command.AllowSoftwareUpdate";
+
+  it("offers the install button and the waiting flag where the appliance offers the install command", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Kuehl", { type: "FridgeFreezer", status: [], commands: [{ key: LOCAL }] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    const button = port.objects.get("kuehl-1.info.firmwareUpdate") as ioBroker.StateObject;
+    expect(button.common).toMatchObject({ type: "boolean", role: "button", read: false, write: true });
+    expect(button.native.bshKey).toBe(LOCAL);
+    const flag = port.objects.get("kuehl-1.info.firmwareUpdateAvailable") as ioBroker.StateObject;
+    expect(flag.common).toMatchObject({ type: "boolean", role: "state", read: true, write: false });
+    // The flag waits for the appliance's event: no invented value.
+    expect(port.states.has("kuehl-1.info.firmwareUpdateAvailable")).toBe(false);
+    await notify(sync, [
+      { key: "BSH.Common.Event.SoftwareUpdateAvailable", value: "BSH.Common.EnumType.EventPresentState.Present" },
+    ]);
+    expect(port.states.get("kuehl-1.info.firmwareUpdateAvailable")).toBe(true);
+  });
+
+  it("sends the install command over the cloud once the appliance offers it, and releases the button", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Spueler", { status: [], commands: [{ key: LOCAL }] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    port.getResponses.set("/api/homeappliances/HA-1/commands", { commands: [{ key: LOCAL }, { key: CLOUD }] });
+    await sync.syncAppliances();
+    expect((port.objects.get("spueler-1.info.firmwareUpdate") as ioBroker.StateObject).native.bshKey).toBe(CLOUD);
+    await sync.handleWrite(`${NS}.spueler-1.info.firmwareUpdate`, true);
+    expect(port.writes).toEqual([
+      { method: "PUT", path: `/api/homeappliances/HA-1/commands/${CLOUD}`, body: { key: CLOUD, value: true } },
+    ]);
+    expect(port.states.get("spueler-1.info.firmwareUpdate")).toBe(false);
+    expect(port.acks.get("spueler-1.info.firmwareUpdate")).toBe(true);
+  });
+
+  it("creates neither where the appliance offers no install command", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Oven", { status: [], commands: [{ key: "BSH.Common.Command.PauseProgram" }] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    expect(port.objects.has("oven-1.info.firmwareUpdate")).toBe(false);
+    expect(port.objects.has("oven-1.info.firmwareUpdateAvailable")).toBe(false);
+  });
+});
+
 describe("ApplianceSync object churn", () => {
   it("creates a command button once, not on every sync", async () => {
     const port = new FakePort();
@@ -2376,7 +2424,7 @@ describe("ApplianceSync definition cache across restarts", () => {
             "LaundryCare.Washer.Program.Cotton": {
               ids: ["spinSpeed"],
               keys: { spinSpeed: "LaundryCare.Washer.Option.SpinSpeed" },
-              v: 6,
+              v: 7,
             },
           },
         },
@@ -2423,7 +2471,7 @@ describe("ApplianceSync definition cache across restarts", () => {
     // A merge on top of the old list would leave a list carrying extra fields —
     // it must be a plain entry, not an array in disguise.
     expect(Array.isArray(stored["P.A"])).toBe(false);
-    expect(stored).toEqual({ "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 6 } });
+    expect(stored).toEqual({ "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 7, off: false } });
     expect(port.objects.get("washer")?.native).toMatchObject({ haId: "HA-1" });
     // The write gate stays armed on the same option id.
     await sync.activateProgramOptions("washer", "HA-1", "P.A");
@@ -2440,10 +2488,92 @@ describe("ApplianceSync definition cache across restarts", () => {
     await sync.activateProgramOptions("washer", "HA-1", "P.A");
     const device = port.objects.get("washer");
     expect((device?.native as { programOptions: Record<string, unknown> }).programOptions).toEqual({
-      "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 6 },
+      "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 7, off: false },
     });
     // haId survived the partial native update (merge, not replace).
     expect((device?.native as { haId: string }).haId).toBe("HA-1");
+  });
+});
+
+describe("ApplianceSync definition read while the appliance was off (2026-12-15)", () => {
+  // A washer-dryer that is off describes every program with FinishInRelative alone (measured on the app path
+  // 2026-12-15); switched on, the same program has its spin speed, temperature, drying options and more.
+  const base = "/api/homeappliances/HA-1";
+  const defPath = `${base}/programs/available/P.A`;
+  const opState = (v: string): { key: string; value: string } => ({
+    key: "BSH.Common.Status.OperationState",
+    value: `BSH.Common.EnumType.OperationState.${v}`,
+  });
+  const finish = { key: "BSH.Common.Option.FinishInRelative", type: "Int", unit: "seconds" };
+  const spin = { key: "LaundryCare.Washer.Option.SpinSpeed", type: "Int" };
+
+  /**
+   * A washer-dryer, switched off, with program P.A selected; its definition answers with FinishInRelative alone.
+   *
+   * @returns the port and the sync after the first pass
+   */
+  async function offWasher(): Promise<{ port: FakePort; sync: ApplianceSync }> {
+    const port = new FakePort();
+    appliance(port, "HA-1", "WT", { type: "WasherDryer", status: [opState("Inactive")], available: ["P.A"] });
+    port.getResponses.set(`${base}/programs/selected`, { key: "P.A", options: [] });
+    port.getResponses.set(defPath, { key: "P.A", options: [finish] });
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    await sync.syncAppliances();
+    // From now on the appliance describes the program in full.
+    port.getResponses.set(defPath, { key: "P.A", options: [finish, spin] });
+    return { port, sync };
+  }
+
+  const defReads = (port: FakePort): number => port.getCalls.filter(p => p === defPath).length;
+  const cacheOf = (port: FakePort): Record<string, { off?: boolean }> =>
+    (port.objects.get("wt-1")?.native as { programOptions: Record<string, { off?: boolean }> }).programOptions;
+
+  it("marks the definition and reads it again once the appliance is switched on — once", async () => {
+    const { port, sync } = await offWasher();
+    expect(defReads(port)).toBe(1);
+    expect(cacheOf(port)["P.A"].off).toBe(true);
+    expect(port.objects.has("wt-1.options.spinSpeed")).toBe(false);
+    await notify(sync, [opState("Ready")]);
+    expect(defReads(port)).toBe(2);
+    expect(cacheOf(port)["P.A"].off).toBe(false);
+    expect(port.objects.has("wt-1.options.spinSpeed")).toBe(true);
+    // Read while on, it counts for good: neither the next switch-on nor a pass asks again.
+    await notify(sync, [opState("Inactive")]);
+    await notify(sync, [opState("Ready")]);
+    await sync.syncAppliances();
+    expect(defReads(port)).toBe(2);
+  });
+
+  it("lets the selected program's new options be written at once, without selecting it again", async () => {
+    const { port, sync } = await offWasher();
+    await notify(sync, [opState("Ready")]);
+    await sync.handleWrite(`${NS}.wt-1.options.spinSpeed`, 800);
+    expect(port.writes).toHaveLength(1);
+  });
+
+  it("asks nothing again while the appliance stays off", async () => {
+    const { port, sync } = await offWasher();
+    await sync.syncAppliances();
+    await sync.activateProgramOptions("wt-1", "HA-1", "P.A");
+    expect(defReads(port)).toBe(1);
+  });
+
+  it("waits while a program is under way, and reads when it is over", async () => {
+    const { port, sync } = await offWasher();
+    await notify(sync, [opState("Run")]);
+    await notify(sync, [opState("Finished")]);
+    expect(defReads(port)).toBe(1);
+    await notify(sync, [opState("Ready")]);
+    expect(defReads(port)).toBe(2);
+  });
+
+  it("keeps the mark across a restart", async () => {
+    const { port } = await offWasher();
+    const sync = await restart(port);
+    await notify(sync, [opState("Ready")]);
+    expect(defReads(port)).toBe(2);
+    expect(port.objects.has("wt-1.options.spinSpeed")).toBe(true);
   });
 });
 
@@ -6138,7 +6268,7 @@ describe("findings of the 2026-09-24 audit — program list (B10)", () => {
           type: "Dishwasher",
           enumber: "Spueler",
           // The cache still knows a program from an earlier firmware.
-          programOptions: Object.fromEntries([a, b, gone].map(k => [k, { ids: [], keys: {}, v: 6 }])),
+          programOptions: Object.fromEntries([a, b, gone].map(k => [k, { ids: [], keys: {}, v: 7 }])),
         },
       } as unknown as ioBroker.Object,
     };
@@ -7319,7 +7449,7 @@ describe("readable values (2026-09-28)", () => {
       native: {
         bshKey: "LaundryCare.Washer.Option.SpinSpeed",
         bshValues: ["LaundryCare.Washer.EnumType.SpinSpeed.RPM1400"],
-        defGeneration: 6,
+        defGeneration: 7,
       },
     } as unknown as ioBroker.Object;
     port.primeStates = { [`${NS}.${id}`]: stored };
@@ -7371,7 +7501,7 @@ describe("readable values (2026-09-28)", () => {
       native: {
         bshKey: "LaundryCare.Washer.Option.Temperature",
         bshValues: [`${t}.Cold`, `${t}.GC20`, `${t}.MysteryValue`, `${t}.OtherValue`],
-        defGeneration: 6,
+        defGeneration: 7,
       },
     } as unknown as ioBroker.Object;
     port.primeStates = { [`${NS}.${id}`]: stored };
@@ -7414,7 +7544,7 @@ describe("readable values (2026-09-28)", () => {
         bshKey: "LaundryCare.Washer.Option.Temperature",
         bshValues: [`${t}.Cold`, `${t}.GC40`],
         nameSource: "api",
-        defGeneration: 6,
+        defGeneration: 7,
       },
     } as unknown as ioBroker.Object;
     const status = {
@@ -7581,7 +7711,7 @@ describe("readable values (2026-09-28)", () => {
           max: 86400,
           step: 60,
         },
-        native: { bshKey: "BSH.Common.Option.FinishInRelative", nameSource: "i18n", defGeneration: 6 },
+        native: { bshKey: "BSH.Common.Option.FinishInRelative", nameSource: "i18n", defGeneration: 7 },
       } as unknown as ioBroker.Object,
     };
     port.primeStates = Object.fromEntries(Object.values(objects).map(o => [o._id, o]));
@@ -7835,7 +7965,7 @@ describe("readable values (2026-09-28)", () => {
         "Cooking.Oven.EnumType.Level.Level01",
         "Cooking.Oven.EnumType.Level.Level02",
       ]);
-      expect(obj.native.defGeneration).toBe(6);
+      expect(obj.native.defGeneration).toBe(7);
     });
 
     /**
@@ -7857,7 +7987,7 @@ describe("readable values (2026-09-28)", () => {
      *
      * @param port the port of {@link oven}
      * @param obj the option object
-     * @param cached the programs whose cache entry is already at the current generation (5)
+     * @param cached the programs whose cache entry is already at the current generation
      */
     function withOption(port: FakePort, obj: ioBroker.Object, cached: string[]): void {
       port.primeStates = { [`${NS}.${id}`]: obj };
@@ -7865,7 +7995,7 @@ describe("readable values (2026-09-28)", () => {
       const device = port.primeDevices?.[`${NS}.ov-1`];
       const options = (device.native as { programOptions: Record<string, { v: number }> }).programOptions;
       for (const k of cached) {
-        options[k] = { ...options[k], v: 6 };
+        options[k] = { ...options[k], v: 7 };
       }
     }
 
@@ -9345,7 +9475,7 @@ describe("run values the cloud delivers as options (decision 49)", () => {
                 spinSpeed: "LaundryCare.Washer.Option.SpinSpeed",
                 remainingProgramTime: "BSH.Common.Option.RemainingProgramTime",
               },
-              v: 6,
+              v: 7,
             },
           },
         },

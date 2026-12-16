@@ -63,6 +63,18 @@ describe("resolveWrite", () => {
     expect(resolveWrite({ haId: HA, channel: "commands", id: "pauseProgram", bshKey: key, value: false })).toBeNull();
   });
 
+  it("sends the firmware update button's install command only on a true write", () => {
+    const key = "BSH.Common.Command.AllowSoftwareUpdate";
+    expect(resolveWrite({ haId: HA, channel: "info", id: "firmwareUpdate", bshKey: key, value: true })).toEqual({
+      method: "PUT",
+      path: `${base}/commands/${key}`,
+      body: { key, value: true },
+    });
+    expect(resolveWrite({ haId: HA, channel: "info", id: "firmwareUpdate", bshKey: key, value: false })).toBeNull();
+    // Nothing else under info is a command.
+    expect(resolveWrite({ haId: HA, channel: "info", id: "firmware", bshKey: key, value: true })).toBeNull();
+  });
+
   it("selects a program by resolving the short value to its full program key", () => {
     const req = resolveWrite({
       haId: HA,
