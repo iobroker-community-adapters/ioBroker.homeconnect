@@ -1185,9 +1185,10 @@ export class ApplianceSync {
   }
 
   /**
-   * Statistics an older version kept under `program<number>` move to the program's name as soon as the program
-   * table names the number (decision 49) — at start, from the stored tree: the appliance sends a program's counters
-   * again only when that program has run, and until then the datapoints would stay under the number.
+   * Statistics an older version kept under `program<number>`, or under the name a corrected table entry gave
+   * (FORMER_PROGRAM_UIDS), move to the program's name as soon as the program table names the number (decision 43)
+   * — at start, from the stored tree: the appliance sends a program's counters again only when that program has
+   * run, and until then the datapoints would stay where they were.
    */
   private async nameNumberedStatistics(): Promise<void> {
     for (const id of [...this.knownStates.keys()]) {
