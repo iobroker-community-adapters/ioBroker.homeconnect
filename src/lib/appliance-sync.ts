@@ -2128,6 +2128,12 @@ export class ApplianceSync {
         ) {
           continue; // already in its current place
         }
+        // The firmware update button carries the install command's key, but its place is `info` (decision 48,
+        // ensureFirmwareUpdate), not the key's own `commands` — moving it there on every start, while the next pass
+        // created it again, was measured 2026-12-16 on the app path.
+        if (current === "info.firmwareUpdate" && FIRMWARE_UPDATE_COMMANDS.some(k => k === native.bshKey)) {
+          continue;
+        }
         const oldValue = (await this.port.getState(rel))?.val;
         // For a door the old short text ("open"/"locked") is folded back into a
         // synthetic enum value, so the expansion derives the right booleans. The

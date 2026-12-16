@@ -1558,6 +1558,23 @@ describe("ApplianceSync firmware update under info (krobi 2026-12-15)", () => {
     expect(port.objects.has("oven-1.info.firmwareUpdate")).toBe(false);
     expect(port.objects.has("oven-1.info.firmwareUpdateAvailable")).toBe(false);
   });
+
+  it("stays under info at the next start — the start's tree repair does not move it to commands", async () => {
+    // Measured 2026-12-16 on the app path: every start moved `info.firmwareUpdate` to `commands.<install command>`
+    // (its key's own place), and the next pass created the button again.
+    for (const key of [LOCAL, CLOUD]) {
+      const port = new FakePort();
+      appliance(port, "HA-1", "Kuehl", { type: "FridgeFreezer", status: [], commands: [{ key }] });
+      await new ApplianceSync(port).syncAppliances();
+      const next = await restart(port);
+      port.deleted.length = 0;
+      await next.migrateRenamedStates();
+      expect(port.objects.has("kuehl-1.info.firmwareUpdate")).toBe(true);
+      expect(port.objects.has("kuehl-1.info.firmwareUpdateAvailable")).toBe(true);
+      expect(port.deleted).toEqual([]);
+      expect(port.logs.filter(l => l.startsWith("info: Migrated"))).toEqual([]);
+    }
+  });
 });
 
 describe("ApplianceSync object churn", () => {
