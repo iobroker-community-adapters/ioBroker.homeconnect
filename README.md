@@ -171,6 +171,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Changed: a missing Client ID ends the start with a notification in the admin; the instance starts again once the settings are saved
 - (krobipd) Fixed: the commands that reset the appliance or its network settings get no button, like switching its Wi-Fi off — one press would cut the appliance off
 - (krobipd) Changed: the appliance's time zone is no datapoint any more — the Home Connect app sets it, and its raw text was of no use; an existing one is removed
+- (krobipd) Fixed: the dishwasher's water hardness gets no button any more — the button could not send the level; set it in the setting water hardness
 - (krobipd) Fixed: program options an appliance described while it was switched off are read again once it is on — a washer-dryer read while off had only its finish time
 - (krobipd) New: info shows whether a software update waits and offers a button that installs it, where the appliance offers the install command — not yet tested with a real update
 

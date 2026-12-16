@@ -8771,6 +8771,7 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
         { key: "BSH.Common.Command.DeactivateWiFi" },
         { key: "BSH.Common.Command.ApplyNetworkReset" },
         { key: "BSH.Common.Command.ApplyFactoryReset" },
+        { key: "BSH.Common.Command.SetWaterHardness" },
         { key: "BSH.Common.Command.AllowSoftwareUpdate" },
       ],
     });
@@ -8779,7 +8780,9 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
     const ids = [...port.objects.keys()];
     expect(
       ids.filter(id =>
-        /backendConnected|allowBackendConnection|version|deactivateWiFi|Reset|transaction|timezone/i.test(id),
+        /backendConnected|allowBackendConnection|version|deactivateWiFi|Reset|transaction|timezone|waterHardness/i.test(
+          id,
+        ),
       ),
     ).toEqual([]);
     expect(port.getCalls.filter(p => /AllowBackendConnection|Timezone/.test(p))).toEqual([]);
@@ -8825,6 +8828,7 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
       [`${NS}.wt-1.commands.deactivateWiFi`]: state("BSH.Common.Command.DeactivateWiFi", "boolean", "button"),
       [`${NS}.wt-1.commands.applyNetworkReset`]: state("BSH.Common.Command.ApplyNetworkReset", "boolean", "button"),
       [`${NS}.wt-1.commands.applyFactoryReset`]: state("BSH.Common.Command.ApplyFactoryReset", "boolean", "button"),
+      [`${NS}.wt-1.commands.setWaterHardness`]: state("BSH.Common.Command.SetWaterHardness", "boolean", "button"),
       [`${NS}.wt-1.commands.acknowledgeEvent`]: state("BSH.Common.Command.AcknowledgeEvent", "boolean", "button"),
       [`${NS}.wt-1.status.operationState`]: state("BSH.Common.Status.OperationState", "string", "text"),
     };
@@ -8848,6 +8852,7 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
       "wt-1.commands.deactivateWiFi",
       "wt-1.commands.applyNetworkReset",
       "wt-1.commands.applyFactoryReset",
+      "wt-1.commands.setWaterHardness",
     ]) {
       expect(port.objects.has(id), id).toBe(false);
     }

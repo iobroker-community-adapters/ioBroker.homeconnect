@@ -28,6 +28,12 @@ const DEVICE_INTERNAL_KEYS: ReadonlySet<string> = new Set([
   // a user of ioBroker has no use for it (krobi 2026-12-16 12:44: "also weg damit", on the question whether the time
   // zone should go entirely).
   "BSH.Common.Setting.Timezone",
+  // A command that needs a number (the appliance description of openHAB homeconnectdirect: content type waterHardness,
+  // UInt16) and would become a button that can only send "pressed"; only the app client offers it (Dishwasher
+  // SX87TX02CE, measured 2026-12-15). The setting `Dishcare.Dishwasher.Setting.WaterHardness` (steps 0–7) sets the
+  // same, over both accesses (krobi 2026-12-16 12:48: "laut deiner analyse hat der knopf keine darseinsberechtigung
+  // also weg").
+  "BSH.Common.Command.SetWaterHardness",
 ]);
 
 /** Firmware identifiers: `LaundryCare.Common.Status.Version.Smm.HcFw`, `…Version.E2e.Scope` … */
