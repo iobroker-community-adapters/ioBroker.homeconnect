@@ -23,6 +23,11 @@ const DEVICE_INTERNAL_KEYS: ReadonlySet<string> = new Set([
   "BSH.Common.Command.ApplyFactoryReset",
   // The appliance's internal number of an update transaction.
   "BSH.Common.Status.SoftwareUpdateTransactionID",
+  // The time zone of the appliance's own clock, a raw JSON text (`{"tz":"CET-1CEST,…","tzName":"Europe/Vienna"}`)
+  // that only the app client delivers (Dishwasher SX87TX02CE, measured 2026-12-15); the Home Connect app sets it, and
+  // a user of ioBroker has no use for it (krobi 2026-12-16 12:44: "also weg damit", on the question whether the time
+  // zone should go entirely).
+  "BSH.Common.Setting.Timezone",
 ]);
 
 /** Firmware identifiers: `LaundryCare.Common.Status.Version.Smm.HcFw`, `…Version.E2e.Scope` … */

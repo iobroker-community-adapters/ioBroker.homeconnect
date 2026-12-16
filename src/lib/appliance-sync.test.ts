@@ -8761,6 +8761,10 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
       ],
       settings: [
         { key: "BSH.Common.Setting.AllowBackendConnection", value: true },
+        {
+          key: "BSH.Common.Setting.Timezone",
+          value: '{"tz":"CET-1CEST,M3.5.0/2,M10.5.0/3","tzName":"Europe/Vienna"}',
+        },
         { key: "BSH.Common.Setting.ChildLock", value: false },
       ],
       commands: [
@@ -8774,9 +8778,11 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
     await sync.syncAppliances();
     const ids = [...port.objects.keys()];
     expect(
-      ids.filter(id => /backendConnected|allowBackendConnection|version|deactivateWiFi|Reset|transaction/i.test(id)),
+      ids.filter(id =>
+        /backendConnected|allowBackendConnection|version|deactivateWiFi|Reset|transaction|timezone/i.test(id),
+      ),
     ).toEqual([]);
-    expect(port.getCalls.filter(p => p.includes("AllowBackendConnection"))).toEqual([]);
+    expect(port.getCalls.filter(p => /AllowBackendConnection|Timezone/.test(p))).toEqual([]);
     // What a user reads or uses stays.
     expect(port.objects.has("wt-1.status.wiFiSignalStrength")).toBe(true);
     expect(port.objects.has("wt-1.settings.childLock")).toBe(true);
@@ -8815,6 +8821,7 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
         "boolean",
         "switch",
       ),
+      [`${NS}.wt-1.settings.timezone`]: state("BSH.Common.Setting.Timezone", "string", "text"),
       [`${NS}.wt-1.commands.deactivateWiFi`]: state("BSH.Common.Command.DeactivateWiFi", "boolean", "button"),
       [`${NS}.wt-1.commands.applyNetworkReset`]: state("BSH.Common.Command.ApplyNetworkReset", "boolean", "button"),
       [`${NS}.wt-1.commands.applyFactoryReset`]: state("BSH.Common.Command.ApplyFactoryReset", "boolean", "button"),
@@ -8837,6 +8844,7 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
       "wt-1.status.backendConnected",
       "wt-1.status.versionSmmDomainFw",
       "wt-1.settings.allowBackendConnection",
+      "wt-1.settings.timezone",
       "wt-1.commands.deactivateWiFi",
       "wt-1.commands.applyNetworkReset",
       "wt-1.commands.applyFactoryReset",

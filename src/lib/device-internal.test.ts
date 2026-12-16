@@ -9,6 +9,7 @@ describe("appliance-internal keys (decision 48)", () => {
     expect(isDeviceInternalKey("BSH.Common.Command.ApplyNetworkReset")).toBe(true);
     expect(isDeviceInternalKey("BSH.Common.Command.ApplyFactoryReset")).toBe(true);
     expect(isDeviceInternalKey("BSH.Common.Status.SoftwareUpdateTransactionID")).toBe(true);
+    expect(isDeviceInternalKey("BSH.Common.Setting.Timezone")).toBe(true);
     expect(isDeviceInternalKey("LaundryCare.Common.Status.Version.Smm.HcFw")).toBe(true);
     expect(isDeviceInternalKey("LaundryCare.Common.Status.Version.Smm.UiLogicFw")).toBe(true);
     expect(isDeviceInternalKey("LaundryCare.Common.Status.Version.E2e.Scope")).toBe(true);
