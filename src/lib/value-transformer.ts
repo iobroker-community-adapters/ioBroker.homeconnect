@@ -357,8 +357,8 @@ export const SOFTWARE_UPDATE_EVENT_KEY = "BSH.Common.Event.SoftwareUpdateAvailab
 
 /**
  * `info.firmwareUpdateAvailable` — whether a firmware update waits for its installation, next to the firmware version
- * (krobi 2026-12-15 23:32, on the update function: "wir bauen den Chars einfach so ein, wie ich gesagt habe" —
- * "Chars" is his speech input; form and role as shelly's `firmware`).
+ * (krobi 2026-12-15 23:32, on the update function, in English: "we simply build it in the way I said";
+ * form and role as shelly's `firmware`).
  *
  * @param value whether an update waits; undefined while the appliance has not said
  * @returns the datapoint

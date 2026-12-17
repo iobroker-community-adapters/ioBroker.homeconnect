@@ -18,8 +18,8 @@ const DEVICE_INTERNAL_KEYS: ReadonlySet<string> = new Set([
   // One press switches the appliance's Wi-Fi off — the adapter is gone.
   "BSH.Common.Command.DeactivateWiFi",
   // One press resets the appliance's network settings, or the whole appliance with its Wi-Fi and its Home Connect
-  // pairing — the adapter is gone the same way (decision H-04, krobi 2026-12-15 22:58: "so 'ne gefährlichen wie WLAN
-  // ausschalten oder zurücksetzen"). Offered by the app client's commands list (FridgeFreezer KG49NSBBF, Dishwasher
+  // pairing — the adapter is gone the same way (decision H-04, krobi 2026-12-15 22:58, in English: "dangerous ones
+  // like switching Wi-Fi off or resetting"). Offered by the app client's commands list (FridgeFreezer KG49NSBBF, Dishwasher
   // SX87TX02CE, measured 2026-12-15).
   "BSH.Common.Command.ApplyNetworkReset",
   "BSH.Common.Command.ApplyFactoryReset",
@@ -27,7 +27,7 @@ const DEVICE_INTERNAL_KEYS: ReadonlySet<string> = new Set([
   "BSH.Common.Status.SoftwareUpdateTransactionID",
   // The time zone of the appliance's own clock, a raw JSON text (`{"tz":"CET-1CEST,…","tzName":"Europe/Vienna"}`)
   // that only the app client delivers (Dishwasher SX87TX02CE, measured 2026-12-15); the Home Connect app sets it, and
-  // a user of ioBroker has no use for it (krobi 2026-12-16 12:44: "also weg damit", on the question whether the time
+  // a user of ioBroker has no use for it (krobi 2026-12-16 12:44, in English: "so away with it", on the question whether the time
   // zone should go entirely).
   "BSH.Common.Setting.Timezone",
   // A command that takes the level as a number (content type waterHardness, UInt16, in the local appliance descriptions
@@ -35,7 +35,7 @@ const DEVICE_INTERNAL_KEYS: ReadonlySet<string> = new Set([
   // client offers it (Dishwasher SX87TX02CE, measured 2026-12-15). Every description that carries the command also
   // carries a setting for the same level — `Dishcare.Dishwasher.Setting.WaterHardness` (steps 0–7, both accesses) on
   // the dishwasher, `ConsumerProducts.CoffeeMaker.Setting.WaterHardness` on the coffee machine TI9555X1DE (krobi
-  // 2026-12-16 12:48: "laut deiner analyse hat der knopf keine darseinsberechtigung also weg").
+  // 2026-12-16 12:48, in English: "according to your analysis the button has no reason to exist, so away").
   "BSH.Common.Command.SetWaterHardness",
 ]);
 
