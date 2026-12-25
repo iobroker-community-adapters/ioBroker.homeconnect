@@ -36,14 +36,7 @@ import {
 import { errText } from "./err-text";
 import { isRecord, cleanLabel, humanizeId, coerceForType, slugOf } from "./pure-helpers";
 import { ID_SCHEME, deviceIdFor, legacyRootOf } from "./device-id";
-import {
-  copyDeviceTree,
-  keepHistoryUnder,
-  movedId,
-  retargetAliases,
-  rewriteMovedObject,
-  type DeviceMoveDeps,
-} from "./device-move";
+import type { MoveOptions, MoveResult } from "./datapoint-move";
 import { LEGACY_LEAF, planLegacyCleanup } from "./legacy-cleanup";
 import { tName, type I18nKey } from "./i18n";
 import { stateText } from "./state-texts";
@@ -141,26 +134,40 @@ export interface AdapterPort {
   ): Promise<Record<string, ioBroker.Object>>;
   /** Every object of this instance, of every type, keyed by full id — a tree move copies them all. */
   getAdapterObjects(): Promise<Record<string, ioBroker.Object | null | undefined>>;
-  /** Every state matching a full-id pattern — a tree move carries them with `ack`, `ts`, `lc` and `q`. */
-  getForeignStates(pattern: string): Promise<Record<string, ioBroker.State | null | undefined>>;
-  /** Write an object whole, by full id — also outside the namespace (an alias). */
+  /** Write an own object whole, by full id. */
   setForeignObject(id: string, obj: ioBroker.SettableObject): Promise<unknown>;
-  /** Merge into an object, by full id. */
-  extendForeignObject(id: string, patch: ioBroker.PartialObject): Promise<unknown>;
-  /** Write a state, by full id. */
-  setForeignState(id: string, state: ioBroker.SettableState): Promise<unknown>;
   /** Every alias state object (`alias.*`). */
   getAliases(): Promise<Record<string, ioBroker.Object | null | undefined>>;
   /** Every room and function (`enum.*`) — to see which objects of a tree are assigned. */
   getEnums(): Promise<Record<string, unknown>>;
   /**
-   * Delete a whole tree (namespace-relative root) and carry the room and function assignments of
-   * its objects to the ids that take their place — through the fleet helper `moveAllWithEnums`, which
-   * reads the enums once before the delete and writes every affected enum once after it.
+   * Move one datapoint, or a root with everything below it, to a new id through the fleet's building block
+   * (`datapoint-move.ts`): objects, values, recordings, rooms, functions and aliases. Both ids are relative to the
+   * namespace.
    *
-   * @returns how many room/function entries now list one of the new ids
+   * @param from the old id
+   * @param to the new id
+   * @param options `fill` for a target the adapter made itself: what lives there stays, what it lacks is added
+   * @returns what was carried over, or that nothing moved because the target is not free — the old id lives on then
    */
-  deleteTreeCarryingEnums(root: string, carry: ReadonlyMap<string, readonly string[]>): Promise<number>;
+  moveDatapoints(from: string, to: string, options?: Pick<MoveOptions, "fill">): Promise<MoveResult>;
+  /**
+   * Remove a datapoint or a tree (relative root) that new ones took the place of — or none: its rooms, functions and
+   * aliases go to the successors, nothing else does (`replaceDatapoints` of the same building block). A datapoint the
+   * user's deletion options keep stays.
+   *
+   * @param from the old id
+   * @param successors old full id → the full ids that take its place
+   * @returns how many room and function entries now list one of the new ids
+   */
+  replaceDatapoints(from: string, successors: ReadonlyMap<string, readonly string[]>): Promise<number>;
+  /**
+   * Whether an id belongs to a move that did not finish and goes on at the next start.
+   *
+   * @returns `"source"` for the old id while the datapoints still live there, `"closed"` for an id nothing is made,
+   *   moved or deleted under in this run, undefined for every other id
+   */
+  openMove(id: string): "source" | "closed" | undefined;
   /**
    * GET a Home Connect resource (token + 401-refresh handled by main).
    * `null` = the appliance answered that there is none (no program selected /
@@ -948,6 +955,8 @@ export class ApplianceSync {
    * mark. A tree without it still has an older id; the sync must not stamp one on it.
    */
   private readonly idDecided = new Set<string>();
+  /** The haIds whose move did not finish and has no old tree to go on in: nothing is written for them in this run. */
+  private readonly onTheWay = new Set<string>();
   /**
    * Roots of the previous adapter generation (community 1.6.x) that wait for their appliance: they
    * are adopted — rooms, functions and aliases carried to the new datapoints, a recording only where
@@ -1147,8 +1156,6 @@ export class ApplianceSync {
       // Device objects carry the haId in native — without the deviceId↔haId maps
       // the write path can't resolve a target, so this must run before the state pass.
       const devices = await this.port.getForeignObjects(`${this.port.namespace}.*`, "device");
-      const haIdOf = (obj: ioBroker.Object | undefined): unknown =>
-        (obj?.native as { haId?: unknown } | undefined)?.haId;
       for (const [fullId, obj] of Object.entries(devices)) {
         const deviceId = this.relId(fullId);
         const native = (obj.native ?? {}) as {
@@ -1158,15 +1165,14 @@ export class ApplianceSync {
           programUids?: unknown;
           settingDefs?: unknown;
           idScheme?: unknown;
-          movingTo?: unknown;
         };
-        // A move that did not finish leaves the old tree with its journal next to the new one. The
-        // appliance lives in the new tree once that exists — the old one is only waiting for the
-        // next start to finish the move. Without a new tree the run goes on under the old id.
-        const moving =
-          typeof native.movingTo === "string" &&
-          haIdOf(devices[`${this.port.namespace}.${native.movingTo}`]) === native.haId;
-        if (deviceId.length > 0 && !deviceId.includes(".") && typeof native.haId === "string" && !moving) {
+        // A move that did not finish leaves two trees of one appliance. It lives in the one the move started from; the
+        // other one is only its beginning, and the next start completes it.
+        const closed = this.port.openMove(deviceId) === "closed";
+        if (closed && typeof native.haId === "string") {
+          this.onTheWay.add(native.haId);
+        }
+        if (deviceId.length > 0 && !deviceId.includes(".") && typeof native.haId === "string" && !closed) {
           this.deviceIdByHaId.set(native.haId, deviceId);
           this.haIdByDeviceId.set(deviceId, native.haId);
           const idScheme = native.idScheme === ID_SCHEME ? ID_SCHEME : undefined;
@@ -1261,6 +1267,9 @@ export class ApplianceSync {
             this.settingDefs.set(deviceId, defs);
           }
         }
+      }
+      for (const haId of this.deviceIdByHaId.keys()) {
+        this.onTheWay.delete(haId);
       }
     } catch (e) {
       this.port.log.debug(`priming devices from objects failed: ${errText(e)}`);
@@ -1879,7 +1888,10 @@ export class ApplianceSync {
         try {
           await this.port.delObjectRecursive(root);
           this.forgetWritten(root);
-          removed++;
+          // a datapoint the user's deletion options keep holds its tree
+          if (!(await this.port.getObject(root))) {
+            removed++;
+          }
         } catch (e) {
           this.port.log.debug(`legacy cleanup: could not delete ${root}: ${errText(e)}`);
         }
@@ -1961,10 +1973,9 @@ export class ApplianceSync {
   /**
    * Hand a legacy tree over to its appliance's new tree and delete it: the room and function
    * assignments and the aliases follow to the datapoints that take the old ones' place. A recording
-   * goes on only where the SAME datapoint lives on — one successor of the same value type, its series
-   * continued under the old id (`aliasId`); a datapoint replaced by several, or by one of another
-   * type (a door text became yes/no), is a new datapoint and starts without the user's settings. A
-   * legacy datapoint without a counterpart goes with the tree.
+   * goes on only where the SAME datapoint lives on — one successor of the same value type; a datapoint
+   * replaced by several, or by one of another type (a door text became yes/no), is a new datapoint and
+   * starts without the user's settings. A legacy datapoint without a counterpart goes with the tree.
    *
    * @param deviceId the appliance's new device id
    * @param haId its haId
@@ -1994,35 +2005,22 @@ export class ApplianceSync {
           }
           continue;
         }
-        carry.set(id, targets);
         const own = obj.common as { custom?: unknown; type?: unknown };
-        const successor = all[targets[0]]?.common as { custom?: unknown; type?: unknown } | undefined;
-        // The same datapoint moved: one successor of the same value type, which carries no settings of its own.
-        if (
-          targets.length === 1 &&
-          isRecord(own.custom) &&
-          successor?.type === own.type &&
-          !(isRecord(successor?.custom) && Object.keys(successor.custom).length > 0)
-        ) {
-          const custom = JSON.parse(JSON.stringify(own.custom)) as Record<string, unknown>;
-          keepHistoryUnder(custom, id);
-          await this.port.extendForeignObject(targets[0], { common: { custom } });
+        const successor = all[targets[0]]?.common as { type?: unknown } | undefined;
+        if (targets.length === 1 && isRecord(own.custom) && successor?.type === own.type) {
+          // The same datapoint: its recording goes on. Its raw value does not — the new one shows another unit.
+          const rel = this.relId(id);
+          await this.port.delState(rel);
+          await this.port.moveDatapoints(rel, this.relId(targets[0]), { fill: true });
+          continue;
         }
+        carry.set(id, targets);
       }
-      const aliases = await retargetAliases(
-        await this.port.getAliases(),
-        id => carry.get(id)?.[0],
-        (id, obj) => this.port.setForeignObject(id, obj),
-      );
-      const enums = await this.port.deleteTreeCarryingEnums(root, carry);
+      const enums = await this.port.replaceDatapoints(root, carry);
       this.forgetWritten(root);
-      const carried = [
-        ...(enums > 0 ? [`${enums} room/function entr${enums === 1 ? "y" : "ies"}`] : []),
-        ...(aliases > 0 ? [`${aliases} alias(es)`] : []),
-      ];
       this.port.log.info(
         `${this.label(deviceId)}: took over the object tree ${root} of the previous adapter generation` +
-          `${carried.length > 0 ? ` — ${carried.join(", ")} carried to the new datapoints` : ""}` +
+          `${enums > 0 ? ` — ${enums} room/function entr${enums === 1 ? "y" : "ies"} carried to the new datapoints` : ""}` +
           `${lost > 0 ? `; ${lost} datapoint(s) with a room or alias have no counterpart and are gone` : ""}.`,
       );
     } catch (e) {
@@ -2065,12 +2063,9 @@ export class ApplianceSync {
    * priming, so the maps only ever see current ids; a tree whose id is final carries
    * `native.idScheme` and costs one comparison.
    *
-   * The order keeps every step repeatable: the journal (`native.movingTo` at the OLD device object)
-   * first, then the copy ({@link copyDeviceTree}: objects with their recording settings, values,
-   * alias targets, the mark last), then the delete of the old tree, which carries the room and
-   * function assignments. A start that finds the journal again finds the copy complete and only
-   * finishes what is left — as long as the delete has not begun: the recursive delete removes the
-   * old device object, and with it the journal, first.
+   * The move itself is the fleet's building block (`datapoint-move.ts`): it notes where a tree goes before it writes
+   * anything, and the start completes an interrupted one before this runs. The mark comes after the move; a stop
+   * between the two costs nothing, the rule gives the moved tree the id it already has.
    *
    * A tree whose stored native carries neither a model code nor an E-number yet keeps its id this
    * run; the next sync persists those fields and the next start moves it. The trees are handled in
@@ -2095,33 +2090,29 @@ export class ApplianceSync {
         trees.push({ id, name, native: native as Tree["native"] });
         byHaId.set(native.haId, trees);
       }
-      const moves: Array<{ from: string; to: string; name: string; fillOnly: boolean }> = [];
+      const moves: Array<{ kept: Tree; to: string; leftovers: string[] }> = [];
       // haId order: two appliances of one model whose numbers end alike get the same ids on every
       // start and every installation — the listing order of the object database is no order.
       for (const haId of [...byHaId.keys()].sort()) {
         const trees = byHaId.get(haId)!;
-        // One appliance, one tree. Two trees of one appliance are what an interrupted move leaves
-        // behind: the one that is kept is the finished one, else the target of a journal, else the
-        // one the 1.13.0 rule named after the E-number (where the older rule's move went), else the
-        // first. The others are leftovers — what they still hold that the kept tree lacks moves in.
-        const journalTargets = new Set(trees.map(t => t.native.movingTo).filter(v => typeof v === "string"));
+        // Its move did not finish: the next start goes on with it.
+        if (trees.some(t => this.port.openMove(t.id) !== undefined)) {
+          continue;
+        }
+        // One appliance, one tree. Of two the finished one is kept, else the one the 1.13.0 rule named after the
+        // E-number (where the older rule's move went), else the first. The others are leftovers — what they still
+        // hold that the kept tree lacks moves in.
         const eNumberId = (t: Tree): boolean => {
           const plate = typeof t.native.enumber === "string" ? slugOf(t.native.enumber) : "";
           return plate.length > 0 && (t.id === plate || t.id.startsWith(`${plate}-`));
         };
         const kept =
           trees.find(t => t.native.idScheme === ID_SCHEME) ??
-          trees.find(t => journalTargets.has(t.id)) ??
           (trees.length > 1 ? trees.find(eNumberId) : undefined) ??
           [...trees].sort((a, b) => a.id.localeCompare(b.id))[0];
         let target: string | undefined;
-        const journal = kept.native.movingTo;
         if (kept.native.idScheme === ID_SCHEME) {
           target = kept.id;
-        } else if (typeof journal === "string" && journal.length > 0 && !journal.includes(".") && journal !== kept.id) {
-          // A move that did not finish: it goes on to the id it was decided for.
-          target = journal;
-          taken.add(journal);
         } else if ([kept.native.vib, kept.native.enumber].some(v => typeof v === "string" && v.trim().length > 0)) {
           const own = new Set(trees.map(t => t.id));
           target = deviceIdFor(
@@ -2135,24 +2126,22 @@ export class ApplianceSync {
           // moves the tree. Guessing now would move it twice.
           continue;
         }
-        if (target === kept.id) {
-          if (kept.native.idScheme !== ID_SCHEME) {
-            await this.port.extendObject(kept.id, { native: { idScheme: ID_SCHEME } });
-          }
-        } else {
-          moves.push({ from: kept.id, to: target, name: kept.name, fillOnly: false });
-        }
-        for (const leftover of trees) {
-          if (leftover !== kept) {
-            moves.push({ from: leftover.id, to: target, name: kept.name, fillOnly: true });
-          }
-        }
+        moves.push({ kept, to: target, leftovers: trees.filter(t => t !== kept).map(t => t.id) });
       }
-      for (const move of moves) {
+      for (const { kept, to, leftovers } of moves) {
         if (this.stopped) {
           return;
         }
-        await this.moveDeviceTree(move.from, move.to, move.name, move.fillOnly);
+        // a tree that could not move lives on under its id
+        if (kept.id !== to && !(await this.moveTree(kept.id, to))) {
+          continue;
+        }
+        if (kept.native.idScheme !== ID_SCHEME) {
+          await this.port.extendObject(to, { native: { idScheme: ID_SCHEME } });
+        }
+        for (const leftover of leftovers) {
+          await this.moveTree(leftover, to, true);
+        }
       }
     } catch (e) {
       this.port.log.warn(`migrating device ids failed: ${errText(e)} — the appliances run under their current ids`);
@@ -2160,64 +2149,26 @@ export class ApplianceSync {
   }
 
   /**
-   * Move one appliance tree: journal, copy, delete with the room and function assignments carried.
-   * A failure before the delete leaves the journal in place — the next start tries again, and this
-   * run keeps the appliance where it was. The recursive delete removes the old device object (and
-   * its journal) first.
+   * Move one datapoint, or a root with everything below it, through the fleet's building block, which logs the move or
+   * why nothing moved. A move that fails is said here; the next start goes on with it.
    *
-   * @param from the current device id
-   * @param to the new device id
-   * @param name the appliance's display name, for the log line
-   * @param fillOnly `from` is a leftover next to the kept tree — only what that one lacks moves in
+   * @param from the current namespace-relative id
+   * @param to the new namespace-relative id
+   * @param fill for a target the adapter made itself: what lives there stays, what it lacks is added
+   * @returns whether it lives under the new id now
    */
-  private async moveDeviceTree(from: string, to: string, name: string, fillOnly: boolean): Promise<void> {
-    const ns = this.port.namespace;
+  private async moveTree(from: string, to: string, fill = false): Promise<boolean> {
     try {
-      await this.port.extendObject(from, { native: { movingTo: to } });
-      const report = await copyDeviceTree(this.moveDeps(), from, to, fillOnly);
-      const objects = await this.port.getAdapterObjects();
-      const carry = new Map<string, string[]>();
-      for (const id of Object.keys(objects)) {
-        const next = movedId(id, `${ns}.${from}`, `${ns}.${to}`);
-        if (next) {
-          carry.set(id, [next]);
-        }
+      const result = await this.port.moveDatapoints(from, to, { fill });
+      if (result.blocked) {
+        return false;
       }
-      report.enums = await this.port.deleteTreeCarryingEnums(from, carry);
       this.forgetWritten(from);
-      const carried = [
-        ...(report.enums > 0 ? [`${report.enums} room/function entr${report.enums === 1 ? "y" : "ies"}`] : []),
-        ...(report.aliases > 0 ? [`${report.aliases} alias(es)`] : []),
-      ];
-      this.port.log.info(
-        `${
-          fillOnly
-            ? `Appliance "${name}": finished the interrupted move of ${from} to ${to} — moved ${report.datapoints} more datapoint(s)`
-            : `Appliance "${name}": device id is now ${to} (was ${from}) — moved ${report.datapoints} datapoint(s)`
-        }${carried.length > 0 ? ` with ${carried.join(", ")}` : ""}`,
-      );
+      return true;
     } catch (e) {
-      this.port.log.warn(
-        `Appliance "${name}": could not move ${from} to ${to} (${errText(e)}) — tried again on the next start`,
-      );
+      this.port.log.warn(`moving ${from} to ${to} failed: ${errText(e)} — tried again on the next start`);
+      return false;
     }
-  }
-
-  /**
-   * The object and state calls a tree move needs, over the port.
-   *
-   * @returns the move's dependencies
-   */
-  private moveDeps(): DeviceMoveDeps {
-    return {
-      namespace: this.port.namespace,
-      objects: () => this.port.getAdapterObjects(),
-      states: pattern => this.port.getForeignStates(pattern),
-      setObject: (id, obj) => this.port.setForeignObject(id, obj),
-      extendObject: (id, patch) => this.port.extendForeignObject(id, patch),
-      setState: (id, state) => this.port.setForeignState(id, state),
-      aliases: () => this.port.getAliases(),
-    };
   }
 
   /**
@@ -2232,61 +2183,37 @@ export class ApplianceSync {
    */
   async migrateHistoryRuns(): Promise<void> {
     try {
-      const ns = this.port.namespace;
       const all = await this.port.getAdapterObjects();
-      const present = new Set(Object.keys(all));
       const lastRunChannels = new Set<string>();
-      let moved = 0;
       for (const [fullId, obj] of Object.entries(all)) {
         const rel = this.relId(fullId);
         const numbered = NUMBERED_HISTORY.exec(rel);
         const last = numbered ? null : LAST_RUN_STATE.exec(rel);
-        if ((!numbered && !last) || !obj) {
+        if ((!numbered && !last) || !obj || this.port.openMove(rel) !== undefined) {
           continue;
         }
         const deviceId = numbered ? numbered[1] : (last?.[1] ?? "");
         const run = this.historyRun(numbered ? Number(numbered[3]) : 1);
         const leaf = numbered ? numbered[2] : (last?.[2] ?? "");
         const toRel = `${deviceId}.${run.channel}.${leaf}`;
-        const toFull = `${ns}.${toRel}`;
         await this.ensureHistoryFolder(deviceId);
         await this.port.extendObject(`${deviceId}.${run.channel}`, {
           type: "channel",
           common: { name: run.label },
           native: {},
         });
-        if (last) {
+        // the history can have the datapoint already: it keeps what it has
+        if ((await this.moveTree(rel, toRel, true)) && last) {
           lastRunChannels.add(`${deviceId}.lastRun`);
         }
-        if (!present.has(toFull)) {
-          const { object } = rewriteMovedObject(fullId, obj, fullId, toFull);
-          await this.port.setForeignObject(toFull, object);
-          present.add(toFull);
-          const state = (await this.port.getForeignStates(fullId))[fullId];
-          if (state) {
-            await this.port.setForeignState(toFull, {
-              val: state.val,
-              ack: state.ack,
-              ...(typeof state.ts === "number" ? { ts: state.ts } : {}),
-              ...(typeof state.lc === "number" ? { lc: state.lc } : {}),
-              ...(typeof state.q === "number" ? { q: state.q } : {}),
-            });
-          }
-        }
-        await retargetAliases(
-          await this.port.getAliases(),
-          id => (id === fullId ? toFull : undefined),
-          (id, alias) => this.port.setForeignObject(id, alias),
-        );
-        await this.port.deleteTreeCarryingEnums(rel, new Map([[fullId, [toFull]]]));
-        moved++;
       }
+      const left = Object.keys(await this.port.getAdapterObjects());
       for (const channel of lastRunChannels) {
+        if (left.some(id => id.startsWith(`${this.port.namespace}.${channel}.`))) {
+          continue;
+        }
         await this.port.removeObject(channel).catch(() => undefined);
         this.forgetWritten(channel);
-      }
-      if (moved > 0) {
-        this.port.log.info(`Moved ${moved} history datapoint(s) to named runs.`);
       }
     } catch (e) {
       this.port.log.warn(`moving the history datapoints failed: ${errText(e)} — tried again on the next start`);
@@ -2301,10 +2228,9 @@ export class ApplianceSync {
    * Covered: every state whose stored BSH key now routes to a different
    * channel/id (the old "misc" mis-channeling, nested keys), the door text
    * states that became booleans, and the whole `programs` channel of appliance
-   * types that have no programs. A 1:1 rename carries the user's recording
-   * along and continues its series under the old id (`aliasId`); a reshaped
-   * state (text → boolean pair) starts fresh and gets its live value from the
-   * next sync. Rooms, functions and aliases follow to the new place either way.
+   * types that have no programs. A 1:1 rename moves with value and recording;
+   * a reshaped state (text → boolean pair) starts fresh and gets its live value
+   * from the next sync. Rooms, functions and aliases follow to the new place either way.
    * The datapoints of keys that no longer become one (encoded program records,
    * decision 40; appliance-internal keys, decision 48) are deleted.
    */
@@ -2330,14 +2256,14 @@ export class ApplianceSync {
         }
       }
       const drainedCandidates = new Set<string>();
-      /** old full id → the full ids that take its place, for the rooms and the aliases. */
-      const moved = new Map<string, string[]>();
+      /** The datapoints this pass made, so a second old one with the same successor writes nothing over them. */
+      const made = new Set<string>();
       let migrated = 0;
 
       for (const [fullId, obj] of Object.entries(states)) {
         const rel = this.relId(fullId);
         const parts = rel.split(".");
-        if (parts.length < 3) {
+        if (parts.length < 3 || this.port.openMove(rel) !== undefined) {
           continue;
         }
         const deviceId = parts[0] ?? "";
@@ -2345,8 +2271,7 @@ export class ApplianceSync {
         const type = typeByDevice.get(deviceId);
         // A program-less appliance type loses its whole programs channel.
         if (type && PROGRAMLESS_TYPES.has(type) && parts[1] === "programs") {
-          await this.deleteMigratedState(rel, [], channelPath, remaining, drainedCandidates);
-          migrated++;
+          migrated += await this.replaceState(rel, [], channelPath, remaining, drainedCandidates);
           continue;
         }
         const native = (obj.native ?? {}) as { bshKey?: unknown };
@@ -2401,24 +2326,22 @@ export class ApplianceSync {
           const wanted = parts.at(-1) === "doorLocked" ? "doorLocked" : "door";
           expanded = expanded.filter(t => t.id === wanted);
         }
-        const oneToOne = expanded.length === 1;
-        const targets = expanded.map(t => `${this.port.namespace}.${deviceId}.${t.channel}.${t.id}`);
+        const targets = expanded.map(t => `${deviceId}.${t.channel}.${t.id}`);
+        const oldCommon = (obj.common ?? {}) as Partial<ioBroker.StateCommon>;
+        // Same shape, new place: the same datapoint, which moves with all that hangs on it. Anything else is replaced.
+        const same = expanded.length === 1 && expanded[0].common.type === oldCommon.type;
         for (const t of expanded) {
           const newRel = `${deviceId}.${t.channel}.${t.id}`;
+          if (states[`${this.port.namespace}.${newRel}`] !== undefined || made.has(newRel)) {
+            continue; // there already, with its own form and value
+          }
+          made.add(newRel);
           const common: ioBroker.StateCommon = { ...t.common };
-          const oldCommon = (obj.common ?? {}) as Partial<ioBroker.StateCommon>;
-          if (oneToOne && t.common.type === oldCommon.type) {
-            // Same shape, new place: keep the authoritative metadata the REST
-            // sync established (unit, bounds, allowed values, writability) and
-            // the user's recording configuration — a migration is our own
-            // maintenance, it must not cost the user their charts.
-            Object.assign(common, oldCommon);
-            // The recording goes on in its series, under the id it ran under so far.
-            if (oldCommon.custom) {
-              const custom = JSON.parse(JSON.stringify(oldCommon.custom)) as Record<string, unknown>;
-              keepHistoryUnder(custom, fullId);
-              common.custom = custom;
-            }
+          if (same) {
+            // Keep the authoritative metadata the REST sync established (unit, bounds, allowed values, writability);
+            // the user's settings come with the move.
+            const { custom: _moves, ...own } = oldCommon;
+            Object.assign(common, own);
             if (t.channel === "settings") {
               // The old misc mis-channeling also mis-derived read-only; the next
               // REST sync re-tightens genuine read-only settings via the signature.
@@ -2465,25 +2388,17 @@ export class ApplianceSync {
           // is replaced by the state written above, the old `.active`/`.open` child is deleted.
           const targetChannel = `${deviceId}.${t.channel}`;
           remaining.set(targetChannel, (remaining.get(targetChannel) ?? 0) + 1);
-          const newValue =
-            oneToOne && t.common.type === oldCommon.type ? oldValue : shape === value ? t.value : undefined;
-          if (newValue !== null && newValue !== undefined) {
-            await this.port.setState(newRel, { val: newValue, ack: true });
+          if (!same && shape === value && t.value !== null && t.value !== undefined) {
+            await this.port.setState(newRel, { val: t.value, ack: true });
           }
-          this.port.log.debug(`migrated ${rel} → ${newRel}`);
         }
-        moved.set(fullId, targets);
-        await this.deleteMigratedState(rel, targets, channelPath, remaining, drainedCandidates);
-        migrated++;
+        if (!same) {
+          migrated += await this.replaceState(rel, targets, channelPath, remaining, drainedCandidates);
+        } else if (await this.moveTree(rel, targets[0], true)) {
+          remaining.set(channelPath, (remaining.get(channelPath) ?? 1) - 1);
+          drainedCandidates.add(channelPath);
+        }
       }
-      const aliases =
-        moved.size > 0
-          ? await retargetAliases(
-              await this.port.getAliases(),
-              id => moved.get(id)?.[0],
-              (id, obj) => this.port.setForeignObject(id, obj),
-            )
-          : 0;
       for (const channelPath of drainedCandidates) {
         if ((remaining.get(channelPath) ?? 0) === 0) {
           await this.port.removeObject(channelPath).catch(() => undefined);
@@ -2491,10 +2406,7 @@ export class ApplianceSync {
         }
       }
       if (migrated > 0) {
-        this.port.log.info(
-          `Migrated ${migrated} datapoint(s) to the corrected tree layout` +
-            `${aliases > 0 ? ` with ${aliases} alias(es)` : ""}.`,
-        );
+        this.port.log.info(`Replaced or removed ${migrated} datapoint(s) of an earlier tree layout.`);
       }
     } catch (e) {
       this.port.log.warn(`migrating renamed datapoints failed: ${errText(e)}`);
@@ -2502,31 +2414,38 @@ export class ApplianceSync {
   }
 
   /**
-   * Delete one migrated-away state — its room and function assignments go to the
-   * datapoints that take its place — and account for its channel possibly
-   * draining empty (the channel object is removed at the end then).
+   * Remove one state that new ones took the place of — its room and function assignments go to them — and account for
+   * its channel possibly draining empty (the channel object is removed at the end then). A state the user's deletion
+   * options keep stays, and its channel with it.
    *
-   * @param rel the namespace-relative state id to delete
-   * @param targets the full ids that take its place (none: it simply goes)
+   * @param rel the namespace-relative state id to remove
+   * @param targets the namespace-relative ids that take its place (none: it simply goes)
    * @param channelPath the device-qualified channel it lives under
    * @param remaining the per-channel remaining-state counter
    * @param drained the set of channels that may end up empty
+   * @returns 1 when it is gone, else 0
    */
-  private async deleteMigratedState(
+  private async replaceState(
     rel: string,
     targets: readonly string[],
     channelPath: string,
     remaining: Map<string, number>,
     drained: Set<string>,
-  ): Promise<void> {
+  ): Promise<number> {
+    const ns = this.port.namespace;
     try {
-      await this.port.deleteTreeCarryingEnums(rel, new Map([[`${this.port.namespace}.${rel}`, [...targets]]]));
-      this.forgetWritten(rel);
+      await this.port.replaceDatapoints(rel, new Map([[`${ns}.${rel}`, targets.map(target => `${ns}.${target}`)]]));
+      if (await this.port.getObject(rel)) {
+        return 0;
+      }
     } catch (e) {
       this.port.log.debug(`removing ${rel} failed: ${errText(e)}`);
+      return 0;
     }
+    this.forgetWritten(rel);
     remaining.set(channelPath, (remaining.get(channelPath) ?? 1) - 1);
     drained.add(channelPath);
+    return 1;
   }
 
   /**
@@ -2877,6 +2796,10 @@ export class ApplianceSync {
   private async syncAppliance(a: Record<string, unknown>): Promise<void> {
     const haId = typeof a.haId === "string" ? a.haId : undefined;
     if (!haId) {
+      return;
+    }
+    if (this.onTheWay.has(haId)) {
+      this.port.log.debug(`${haId}: its tree is between two ids — the next start completes the move first`);
       return;
     }
     // The app name is cloud text: cleaned before it becomes an object name and a
@@ -4531,8 +4454,7 @@ export class ApplianceSync {
   /**
    * A program number just got its program: its statistics channel moves from
    * where it stood (`program<number>`, or a described name the appliance reports
-   * differently) to the program's name, carrying recordings, aliases, rooms and
-   * functions (the tree-move helpers of decision 36), and is drawn again.
+   * differently) to the program's name with all that hangs on it, and is drawn again.
    *
    * @param deviceId the id-safe device path segment
    * @param uid the appliance's program number
@@ -4544,23 +4466,12 @@ export class ApplianceSync {
     const details = this.records.get(deviceId)?.details.get(uid);
     const moving = [...this.knownStates.keys()].some(id => id.startsWith(`${from}.`));
     if (moving && from !== to) {
-      try {
-        await copyDeviceTree(this.moveDeps(), from, to);
-        const ns = this.port.namespace;
-        const carry = new Map<string, string[]>();
-        for (const id of [...this.knownStates.keys()].filter(k => k === from || k.startsWith(`${from}.`))) {
-          const next = movedId(`${ns}.${id}`, `${ns}.${from}`, `${ns}.${to}`);
-          if (next) {
-            carry.set(`${ns}.${id}`, [next]);
-          }
+      // Drawing below writes the moved ones once more, by MERGE: what the user attached stays, the names become the
+      // program's.
+      if (await this.moveTree(from, to, true)) {
+        for (const id of [...this.knownStates.keys()].filter(k => k.startsWith(`${from}.`))) {
           this.knownStates.delete(id);
         }
-        await this.port.deleteTreeCarryingEnums(from, carry);
-        this.forgetWritten(from);
-        // Drawing below writes the copies once more, by MERGE: the recording
-        // configuration the copy carries stays, the names become the program's.
-      } catch (e) {
-        this.port.log.warn(`moving ${from} to ${to} failed: ${errText(e)} — tried again on the next start`);
       }
     }
     if (details) {

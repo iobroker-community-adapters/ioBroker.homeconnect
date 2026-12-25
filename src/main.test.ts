@@ -125,10 +125,13 @@ vi.mock("@iobroker/adapter-core", async () => {
     public getStatesAsync = vi.fn(() =>
       Promise.resolve(Object.fromEntries([...this.states].map(([k, v]) => [`${this.namespace}.${k}`, { ...v, q: 0 }]))),
     );
-    /** One list call over the namespace, like the controller's `getObjectList` (rows by full id). */
-    public getObjectListAsync = vi.fn(() =>
+    /** One list call, like the controller's `getObjectList`: rows by full id, both ends of the range included. */
+    public getObjectListAsync = vi.fn(({ startkey, endkey }: { startkey: string; endkey: string }) =>
       Promise.resolve({
-        rows: [...this.objects].map(([k, v]) => ({ id: `${this.namespace}.${k}`, value: structuredClone(v) })),
+        rows: [...[...this.objects].map(([k, v]) => [`${this.namespace}.${k}`, v] as const), ...this.foreign]
+          .filter(([id]) => id >= startkey && id <= endkey)
+          .sort(([x], [y]) => (x < y ? -1 : 1))
+          .map(([id, v]) => ({ id, value: structuredClone(v) })),
       }),
     );
     public getAdapterObjectsAsync = vi.fn(() => {
@@ -150,7 +153,11 @@ vi.mock("@iobroker/adapter-core", async () => {
       );
     });
     public getForeignObjectAsync = vi.fn((id: string) =>
-      Promise.resolve(this.foreign.has(id) ? structuredClone(this.foreign.get(id)) : null),
+      Promise.resolve(
+        structuredClone(
+          (id.startsWith(`${this.namespace}.`) ? this.objects.get(this.key(id)) : this.foreign.get(id)) ?? null,
+        ),
+      ),
     );
     public setForeignObject = vi.fn((id: string, obj: Record<string, unknown>) => {
       if (id.startsWith(`${this.namespace}.`)) {
@@ -160,8 +167,29 @@ vi.mock("@iobroker/adapter-core", async () => {
       }
       return Promise.resolve();
     });
-    public extendForeignObjectAsync = vi.fn((id: string, obj: Record<string, unknown>) => this.extendObject(id, obj));
-    public getForeignStatesAsync = vi.fn(() => Promise.resolve({}));
+    public extendForeignObjectAsync = vi.fn((id: string, obj: Record<string, unknown>) => {
+      const own = id.startsWith(`${this.namespace}.`);
+      const old = (own ? this.objects.get(this.key(id)) : this.foreign.get(id)) as Record<string, object> | undefined;
+      const next = {
+        ...old,
+        ...obj,
+        common: { ...old?.common, ...(obj.common as object) },
+        native: { ...old?.native, ...(obj.native as object) },
+      };
+      return this.setForeignObject(id, next);
+    });
+    /** By a list of full ids or a pattern, like the controller's. */
+    public getForeignStatesAsync = vi.fn((wanted: string | string[]) =>
+      Promise.resolve(
+        Object.fromEntries(
+          [...this.states]
+            .map(([k, v]) => [`${this.namespace}.${k}`, structuredClone(v)] as const)
+            .filter(([id]) =>
+              typeof wanted === "string" ? id.startsWith(wanted.replace(/\*$/, "")) : wanted.includes(id),
+            ),
+        ),
+      ),
+    );
     public setForeignStateAsync = vi.fn((id: string, state: unknown) => this.setState(id, state));
     public delObjectAsync = vi.fn((id: string, opts?: { recursive?: boolean }) => {
       const key = this.key(id);
@@ -174,6 +202,14 @@ vi.mock("@iobroker/adapter-core", async () => {
     });
     public delForeignObjectAsync = vi.fn((id: string) => {
       this.objects.delete(this.key(id));
+      this.states.delete(this.key(id));
+      // js-controller takes a deleted id out of every room and function (`removeIdFromAllEnums`).
+      for (const obj of this.foreign.values()) {
+        const common = obj.common as { members?: string[] } | undefined;
+        if (Array.isArray(common?.members)) {
+          common.members = common.members.filter(member => member !== id);
+        }
+      }
       return Promise.resolve();
     });
     public subscribeStatesAsync = vi.fn((pattern: string) => {
@@ -342,6 +378,7 @@ function internalOf(adapter: ioBroker.Adapter): {
   subscribeStatesAsync: ReturnType<typeof vi.fn>;
   extendObject: ReturnType<typeof vi.fn>;
   extendForeignObjectAsync: ReturnType<typeof vi.fn>;
+  setForeignObject: ReturnType<typeof vi.fn>;
   delObjectAsync: ReturnType<typeof vi.fn>;
   getObjectListAsync: ReturnType<typeof vi.fn>;
   getStatesAsync: ReturnType<typeof vi.fn>;
@@ -656,8 +693,8 @@ describe("Homeconnect stored login", () => {
     }
   });
 
-  // Mode 000 does not stop root — there the folder stays usable, and the test has nothing to judge.
-  it.skipIf(process.getuid?.() === 0)(
+  // Mode 000 stops neither root nor Windows — there the folder stays usable, and the test has nothing to judge.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     "ends the start when its data folder exists but can be neither read nor written",
     async () => {
       const { chmodSync } = await import("node:fs");
@@ -2777,10 +2814,7 @@ describe("Homeconnect port wiring", () => {
       removeObject(id: string): Promise<unknown>;
       getForeignObjects(p: string, t: string): Promise<unknown>;
       getAdapterObjects(): Promise<unknown>;
-      getForeignStates(p: string): Promise<unknown>;
       setForeignObject(id: string, o: unknown): Promise<unknown>;
-      extendForeignObject(id: string, o: unknown): Promise<unknown>;
-      setForeignState(id: string, s: unknown): Promise<unknown>;
       getAliases(): Promise<unknown>;
       getEnums(): Promise<unknown>;
       apiGet(p: string): Promise<unknown>;
@@ -2806,17 +2840,11 @@ describe("Homeconnect port wiring", () => {
     expect(a.delObjectAsync).toHaveBeenLastCalledWith("oven.x", { recursive: false });
     await port.getForeignObjects("homeconnect.0.*", "device");
     expect(a.getForeignObjectsAsync).toHaveBeenCalledWith("homeconnect.0.*", "device");
-    // The move calls — every one by FULL id, some of them outside the namespace.
     await port.getAdapterObjects();
     expect(a.getAdapterObjectsAsync).toHaveBeenCalled();
-    await port.getForeignStates("homeconnect.0.oven.*");
-    expect(a.getForeignStatesAsync).toHaveBeenCalledWith("homeconnect.0.oven.*");
-    await port.setForeignObject("alias.0.x", { type: "state", common: {} });
-    expect(ctx.i.foreign.get("alias.0.x")).toMatchObject({ type: "state" });
-    await port.extendForeignObject("homeconnect.0.oven", { native: { idScheme: 3 } });
-    expect(a.extendForeignObjectAsync).toHaveBeenCalledWith("homeconnect.0.oven", { native: { idScheme: 3 } });
-    await port.setForeignState("homeconnect.0.oven.z", { val: 3, ack: true, ts: 5 });
-    expect(a.setForeignStateAsync).toHaveBeenCalledWith("homeconnect.0.oven.z", { val: 3, ack: true, ts: 5 });
+    await port.setForeignObject("homeconnect.0.oven.z", { type: "state", common: {} });
+    expect(ctx.i.objects.get("oven.z")).toMatchObject({ type: "state" });
+    ctx.i.foreign.set("alias.0.x", { type: "state", common: {} });
     await expect(port.getAliases()).resolves.toMatchObject({ "alias.0.x": { type: "state" } });
     expect(a.getForeignObjectsAsync).toHaveBeenCalledWith("alias.*", "state");
     ctx.i.foreign.set("enum.rooms.kitchen", { type: "enum", common: { members: [] } });
@@ -2992,73 +3020,196 @@ describe("Homeconnect port wiring", () => {
   });
 });
 
-describe("Homeconnect tree delete that carries rooms and functions", () => {
-  it("reads the assignments, deletes the tree once, then lists every new id — old ids gone", async () => {
+describe("Homeconnect moves through the fleet's building block", () => {
+  interface MovePort {
+    extendObject(id: string, obj: Record<string, unknown>): Promise<unknown>;
+    setForeignObject(id: string, obj: Record<string, unknown>): Promise<unknown>;
+    setState(id: string, state: Record<string, unknown>): Promise<unknown>;
+    setStateChanged(id: string, state: Record<string, unknown>): Promise<unknown>;
+    removeObject(id: string): Promise<void>;
+    delState(id: string): Promise<void>;
+    delObjectRecursive(id: string): Promise<void>;
+    moveDatapoints(from: string, to: string, options?: { fill?: boolean }): Promise<{ blocked?: true }>;
+    replaceDatapoints(from: string, successors: Map<string, string[]>): Promise<number>;
+    openMove(id: string): string | undefined;
+  }
+  const portOf = (ctx: Ctx): MovePort => ctx.syncs[0].port as unknown as MovePort;
+  const state = (extra: object = {}): Record<string, unknown> => ({
+    type: "state",
+    common: { name: "Door", type: "boolean", write: false, ...extra },
+    native: {},
+  });
+  const membersOf = (ctx: Ctx, id: string): string[] =>
+    (ctx.i.foreign.get(id)?.common as { members: string[] }).members;
+  /**
+   * An appliance's tree under the id an earlier version gave it.
+   *
+   * @param ctx the adapter under test
+   */
+  const oldTree = (ctx: Ctx): void => {
+    ctx.i.objects.set("old", { type: "device", common: { name: "Oven" }, native: { haId: "HA-1" } });
+    ctx.i.objects.set("old.status", { type: "channel", common: { name: "Status" }, native: {} });
+    ctx.i.objects.set("old.status.door", state());
+    ctx.i.states.set("old.status.door", { val: true, ack: true });
+    ctx.i.foreign.set("enum.rooms.kitchen", { type: "enum", common: { members: ["homeconnect.0.old.status.door"] } });
+  };
+
+  it("moves a tree with its value and room, and neither writes the moved value again nor an unchanged object", async () => {
     const ctx = setup();
+    oldTree(ctx);
     await ctx.i.onReady();
-    const port = ctx.syncs[0].port as unknown as {
-      deleteTreeCarryingEnums(root: string, carry: Map<string, string[]>): Promise<number>;
-    };
-    ctx.i.objects.set("old", { type: "device" });
-    ctx.i.objects.set("old.status", { type: "channel" });
-    ctx.i.objects.set("old.status.doorState", { type: "state" });
-    ctx.i.foreign.set("enum.rooms.kitchen", {
-      type: "enum",
-      common: { members: ["homeconnect.0.old", "homeconnect.0.old.status.doorState", "hm-rpc.0.X"] },
-    });
-    ctx.i.foreign.set("enum.functions.doors", {
-      type: "enum",
-      common: { members: ["homeconnect.0.old.status.doorState"] },
-    });
-    const a = ctx.i as unknown as Record<string, ReturnType<typeof vi.fn>>;
-    a.delObjectAsync.mockClear();
-
-    const carried = await port.deleteTreeCarryingEnums(
-      "old",
-      new Map([
-        ["homeconnect.0.old", ["homeconnect.0.new"]],
-        // One old datapoint can have two successors (a door text became open + locked).
-        ["homeconnect.0.old.status.doorState", ["homeconnect.0.new.doors.door", "homeconnect.0.new.doors.doorLocked"]],
-      ]),
-    );
-
-    // Deepest first, the root (it carries a move's journal) last — never one recursive delete.
-    expect(a.delForeignObjectAsync.mock.calls.map(c => c[0])).toEqual([
-      "homeconnect.0.old.status.doorState",
-      "homeconnect.0.old.status",
-    ]);
-    expect(a.delObjectAsync.mock.calls).toEqual([["old"]]);
-    expect(a.delForeignObjectAsync.mock.invocationCallOrder[0]).toBeLessThan(
-      a.delObjectAsync.mock.invocationCallOrder[0],
-    );
-    expect(ctx.i.objects.has("old.status.doorState")).toBe(false);
-    expect([...(ctx.i.foreign.get("enum.rooms.kitchen")?.common as { members: string[] }).members].sort()).toEqual([
-      "hm-rpc.0.X",
-      "homeconnect.0.new",
-      "homeconnect.0.new.doors.door",
-      "homeconnect.0.new.doors.doorLocked",
-    ]);
-    expect((ctx.i.foreign.get("enum.functions.doors")?.common as { members: string[] }).members.sort()).toEqual([
-      "homeconnect.0.new.doors.door",
-      "homeconnect.0.new.doors.doorLocked",
-    ]);
-    expect(carried).toBe(5);
+    const port = portOf(ctx);
+    await port.moveDatapoints("old", "new");
+    expect([...ctx.i.objects.keys()].filter(id => id.startsWith("old"))).toEqual([]);
+    expect(ctx.i.states.get("new.status.door")).toEqual({ val: true, ack: true });
+    expect(membersOf(ctx, "enum.rooms.kitchen")).toEqual(["homeconnect.0.new.status.door"]);
+    ctx.i.setState.mockClear();
+    ctx.i.extendObject.mockClear();
+    await port.setStateChanged("new.status.door", { val: true, ack: true });
+    await port.extendObject("new.status.door", state());
+    expect(ctx.i.setState).not.toHaveBeenCalled();
+    expect(ctx.i.extendObject).not.toHaveBeenCalled();
+    // What went is forgotten: under the old id everything is written as new.
+    await port.extendObject("old.status.door", state());
+    await port.setStateChanged("old.status.door", { val: true, ack: true });
+    expect(ctx.i.objects.has("old.status.door")).toBe(true);
+    expect(ctx.i.setState).toHaveBeenCalledTimes(1);
   });
 
-  it("only deletes when nothing of the tree is assigned anywhere", async () => {
+  it("hands a replaced tree's rooms to every successor and removes it", async () => {
     const ctx = setup();
+    oldTree(ctx);
+    ctx.i.objects.set("new.doors.door", state());
+    ctx.i.objects.set("new.doors.doorLocked", state());
     await ctx.i.onReady();
-    const port = ctx.syncs[0].port as unknown as {
-      deleteTreeCarryingEnums(root: string, carry: Map<string, string[]>): Promise<number>;
-    };
-    ctx.i.objects.set("old", { type: "device" });
-    const a = ctx.i as unknown as Record<string, ReturnType<typeof vi.fn>>;
-    a.setForeignObject.mockClear();
-    await expect(port.deleteTreeCarryingEnums("old", new Map())).resolves.toBe(0);
-    expect(ctx.i.objects.has("old")).toBe(false);
-    expect(a.setForeignObject).not.toHaveBeenCalled();
+    const port = portOf(ctx);
+    const successors = ["homeconnect.0.new.doors.door", "homeconnect.0.new.doors.doorLocked"];
+    // One old datapoint can have two successors (a door text became open + locked).
+    await expect(port.replaceDatapoints("old", new Map([["homeconnect.0.old.status.door", successors]]))).resolves.toBe(
+      2,
+    );
+    expect(membersOf(ctx, "enum.rooms.kitchen").sort()).toEqual(successors);
+    expect([...ctx.i.objects.keys()].filter(id => id.startsWith("old"))).toEqual([]);
+    // The removal is held: the same object under the old id is a new one.
+    ctx.i.extendObject.mockClear();
+    await port.extendObject("old.status.door", state());
+    expect(ctx.i.extendObject).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes on with an interrupted move before it reads its own tree", async () => {
+    const ctx = setup();
+    oldTree(ctx);
+    // As a version before the building block noted it: without the namespace.
+    ctx.i.objects.set("old", { type: "device", common: { name: "Oven" }, native: { haId: "HA-1", movingTo: "new" } });
+    await ctx.i.onReady();
+    expect([...ctx.i.objects.keys()].filter(id => id.startsWith("old"))).toEqual([]);
+    expect(ctx.i.states.get("new.status.door")).toEqual({ val: true, ack: true });
+    // It is finished — the tree is written as any other.
+    expect(portOf(ctx).openMove("new.status.door")).toBeUndefined();
+    ctx.i.extendObject.mockClear();
+    await portOf(ctx).extendObject("new.status.door", state());
+    expect(ctx.i.extendObject).not.toHaveBeenCalled();
+  });
+
+  /** A start whose move of `old` to `new` breaks off at the datapoint. */
+  const brokenOff = async (): Promise<Ctx> => {
+    const ctx = setup();
+    oldTree(ctx);
+    ctx.i.objects.set("old", { type: "device", common: { name: "Oven" }, native: { haId: "HA-1", movingTo: "new" } });
+    const real = ctx.i.setForeignObject.getMockImplementation() as (id: string, obj: object) => Promise<unknown>;
+    ctx.i.setForeignObject.mockImplementation((id: string, obj: object) =>
+      id === "homeconnect.0.new.status.door" ? Promise.reject(new Error("objects db down")) : real(id, obj),
+    );
+    await ctx.i.onReady();
+    ctx.i.setForeignObject.mockImplementation(real);
+    return ctx;
+  };
+
+  it("writes on under the old id of a move that stays open, and nothing under the new one", async () => {
+    const ctx = await brokenOff();
+    const port = portOf(ctx);
+    expect(port.openMove("old.status.door")).toBe("source");
+    expect(port.openMove("new")).toBe("closed");
+    // A sibling whose id only begins alike is no part of it.
+    expect(port.openMove("newer.status.door")).toBeUndefined();
+
+    await port.setState("old.status.door", { val: false, ack: true });
+    expect(ctx.i.states.get("old.status.door")).toEqual({ val: false, ack: true });
+    await port.extendObject("new.status.door", state());
+    await port.setForeignObject("homeconnect.0.new.status.door", state());
+    await port.setState("new.status.door", { val: true, ack: true });
+    await port.setStateChanged("new.status.door", { val: true, ack: true });
+    expect(ctx.i.objects.has("new.status.door")).toBe(false);
+    expect(ctx.i.states.has("new.status.door")).toBe(false);
+  });
+
+  it("deletes nothing under the ids of a move that stays open", async () => {
+    const ctx = await brokenOff();
+    const port = portOf(ctx);
+    const before = [...ctx.i.objects.keys()].filter(id => /^(old|new)/.test(id));
+    await port.removeObject("old.status.door");
+    await port.delObjectRecursive("old.status");
+    await port.delObjectRecursive("old");
+    await port.delObjectRecursive("new");
+    expect([...ctx.i.objects.keys()].filter(id => /^(old|new)/.test(id))).toEqual(before);
+  });
+
+  it("keeps the old id of a move that breaks off in this run, and closes the new one until the next start", async () => {
+    const ctx = setup();
+    oldTree(ctx);
+    await ctx.i.onReady();
+    const port = portOf(ctx);
+    ctx.i.setForeignObject.mockImplementation(() => Promise.reject(new Error("objects db down")));
+    await expect(port.moveDatapoints("old", "new")).rejects.toThrow("objects db down");
+    expect(port.openMove("old")).toBe("source");
+    expect(port.openMove("new.status.door")).toBe("closed");
+    expect(ctx.i.objects.has("old.status.door")).toBe(true);
+  });
+
+  it("deletes no tree or channel above a datapoint whose move broke off", async () => {
+    const ctx = setup();
+    oldTree(ctx);
+    await ctx.i.onReady();
+    const port = portOf(ctx);
+    const real = ctx.i.setForeignObject.getMockImplementation() as (id: string, obj: object) => Promise<unknown>;
+    ctx.i.setForeignObject.mockImplementation(() => Promise.reject(new Error("objects db down")));
+    await expect(port.moveDatapoints("old.status.door", "old.doors.door")).rejects.toThrow("objects db down");
+    ctx.i.setForeignObject.mockImplementation(real);
+    await port.delObjectRecursive("old");
+    await port.removeObject("old.status");
+    expect(ctx.i.objects.has("old.status.door")).toBe(true);
+    expect(ctx.i.objects.has("old.status")).toBe(true);
+    // Beside the open move nothing is held back.
+    ctx.i.objects.set("other", { type: "device", common: { name: "Hob" }, native: {} });
+    await port.delObjectRecursive("other");
+    expect(ctx.i.objects.has("other")).toBe(false);
+  });
+
+  it("moves nothing onto an id something else holds, and leaves both as they are", async () => {
+    const ctx = setup();
+    oldTree(ctx);
+    ctx.i.objects.set("new", { type: "folder", common: { name: "Another" }, native: {} });
+    await ctx.i.onReady();
+    await expect(portOf(ctx).moveDatapoints("old", "new")).resolves.toMatchObject({ blocked: true });
+    expect(ctx.i.objects.has("old.status.door")).toBe(true);
+    expect(ctx.i.objects.get("new")).toMatchObject({ type: "folder" });
+    expect(portOf(ctx).openMove("old")).toBeUndefined();
+  });
+
+  it("leaves a filled target writable when the fill breaks off — it was the adapter's own before", async () => {
+    const ctx = setup();
+    oldTree(ctx);
+    ctx.i.objects.set("new", { type: "device", common: { name: "Oven" }, native: { haId: "HA-1" } });
+    await ctx.i.onReady();
+    const port = portOf(ctx);
+    const real = ctx.i.setForeignObject.getMockImplementation() as (id: string, obj: object) => Promise<unknown>;
+    ctx.i.setForeignObject.mockImplementation(() => Promise.reject(new Error("objects db down")));
+    await expect(port.moveDatapoints("old", "new", { fill: true })).rejects.toThrow("objects db down");
+    ctx.i.setForeignObject.mockImplementation(real);
+    expect(port.openMove("new")).toBeUndefined();
   });
 });
+
 describe("Homeconnect connection test (settings panel button)", () => {
   /** A signed-in adapter with the stream up, ready to be tested. */
   async function signedIn(): Promise<Ctx> {
@@ -4181,61 +4332,6 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     expect(ctx.i.objects.get("wm-1.status.door")).toBeDefined();
   });
 
-  it("leaves out an unchanged foreign-call write to an own object, never one to a room or an alias", async () => {
-    const ctx = setup();
-    await ctx.i.onReady();
-    const port = ctx.syncs[0].port as unknown as {
-      extendForeignObject(id: string, patch: Record<string, unknown>): Promise<unknown>;
-      setForeignObject(id: string, obj: Record<string, unknown>): Promise<unknown>;
-    };
-    const foreignWrites = ctx.i.extendForeignObjectAsync;
-    const custom = { common: { custom: { "influxdb.0": { enabled: true } } } };
-    await port.setForeignObject("homeconnect.0.wm-1.status.door", {
-      type: "state",
-      common: { name: "Door" },
-      native: {},
-    });
-    await port.extendForeignObject("homeconnect.0.wm-1.status.door", custom);
-    await port.extendForeignObject("homeconnect.0.wm-1.status.door", structuredClone(custom));
-    // The object written whole is held too: the same name again is no write.
-    await port.extendForeignObject("homeconnect.0.wm-1.status.door", { common: { name: "Door" } });
-    const members = { common: { members: ["homeconnect.0.wm-1.status.door"] } };
-    await port.extendForeignObject("enum.rooms.kitchen", members);
-    await port.extendForeignObject("enum.rooms.kitchen", structuredClone(members));
-    expect(foreignWrites.mock.calls.map(c => String(c[0]))).toEqual([
-      "homeconnect.0.wm-1.status.door",
-      "enum.rooms.kitchen",
-      "enum.rooms.kitchen",
-    ]);
-  });
-
-  it("never lets a written alias make an own object of the same path look written", async () => {
-    const ctx = setup();
-    await ctx.i.onReady();
-    const port = ctx.syncs[0].port as unknown as {
-      extendObject(id: string, obj: Record<string, unknown>): Promise<unknown>;
-      setForeignObject(id: string, obj: Record<string, unknown>): Promise<unknown>;
-    };
-    const door = { type: "state", common: { name: "Door" }, native: {} };
-    await port.setForeignObject("alias.0.kitchen.door", door);
-    await port.extendObject("alias.0.kitchen.door", structuredClone(door));
-    expect(extended(ctx)).toContain("alias.0.kitchen.door");
-  });
-
-  it("writes an object again after its tree was deleted carrying rooms and functions", async () => {
-    const ctx = setup();
-    await ctx.i.onReady();
-    const port = ctx.syncs[0].port as unknown as {
-      extendObject(id: string, obj: Record<string, unknown>): Promise<unknown>;
-      deleteTreeCarryingEnums(root: string, carry: ReadonlyMap<string, readonly string[]>): Promise<number>;
-    };
-    const state = { type: "state", common: { name: "Door" }, native: {} };
-    await port.extendObject("old-1.status.door", state);
-    await port.deleteTreeCarryingEnums("old-1", new Map());
-    await port.extendObject("old-1.status.door", structuredClone(state));
-    expect(extended(ctx).filter(id => id === "old-1.status.door")).toHaveLength(2);
-  });
-
   it("compares a read-only state in memory and writes it only on a change", async () => {
     const ctx = setup();
     ctx.i.objects.set("wm-1.status.running", { type: "state", common: { write: false }, native: {} });
@@ -4273,31 +4369,24 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     const state = { type: "state", common: { write: false }, native: {} };
     ctx.i.objects.set("wm-1.status.running", state);
     ctx.i.objects.set("wm-2.status.running", structuredClone(state));
-    ctx.i.objects.set("wm-3.status.running", structuredClone(state));
     await ctx.i.onReady();
     const port = ctx.syncs[0].port as unknown as {
       setStateChanged(id: string, state: Record<string, unknown>): Promise<unknown>;
       removeObject(id: string): Promise<unknown>;
       delObjectRecursive(id: string): Promise<unknown>;
-      deleteTreeCarryingEnums(root: string, carry: ReadonlyMap<string, readonly string[]>): Promise<number>;
       extendObject(id: string, obj: Record<string, unknown>): Promise<unknown>;
     };
-    for (const id of ["wm-1.status.running", "wm-2.status.running", "wm-3.status.running"]) {
+    for (const id of ["wm-1.status.running", "wm-2.status.running"]) {
       await port.setStateChanged(id, { val: true, ack: true });
     }
     await port.removeObject("wm-1.status.running");
     await port.delObjectRecursive("wm-2");
-    await port.deleteTreeCarryingEnums("wm-3", new Map());
     ctx.i.setState.mockClear();
-    for (const id of ["wm-1.status.running", "wm-2.status.running", "wm-3.status.running"]) {
+    for (const id of ["wm-1.status.running", "wm-2.status.running"]) {
       await port.extendObject(id, structuredClone(state));
       await port.setStateChanged(id, { val: true, ack: true });
     }
-    expect(ctx.i.setState.mock.calls.map(c => c[0])).toEqual([
-      "wm-1.status.running",
-      "wm-2.status.running",
-      "wm-3.status.running",
-    ]);
+    expect(ctx.i.setState.mock.calls.map(c => c[0])).toEqual(["wm-1.status.running", "wm-2.status.running"]);
   });
 
   it("writes a read-only state when the own states could not be read", async () => {
@@ -4315,20 +4404,16 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     expect(ctx.i.log.debug).toHaveBeenCalledWith(expect.stringContaining("Could not read the own states"));
   });
 
-  it("holds a value moved to a new id, and one written every time", async () => {
+  it("holds a value that is written every time", async () => {
     const ctx = setup();
-    ctx.i.objects.set("wm-1.status.running", { type: "state", common: { write: false }, native: {} });
     ctx.i.objects.set("wm-1.status.remaining", { type: "state", common: { write: false }, native: {} });
     await ctx.i.onReady();
     const port = ctx.syncs[0].port as unknown as {
       setStateChanged(id: string, state: Record<string, unknown>): Promise<unknown>;
       setState(id: string, state: Record<string, unknown>): Promise<unknown>;
-      setForeignState(id: string, state: Record<string, unknown>): Promise<unknown>;
     };
-    await port.setForeignState("homeconnect.0.wm-1.status.running", { val: true, ack: true });
     await port.setState("wm-1.status.remaining", { val: 30, ack: true });
     ctx.i.setState.mockClear();
-    await port.setStateChanged("wm-1.status.running", { val: true, ack: true });
     await port.setStateChanged("wm-1.status.remaining", { val: 30, ack: true });
     expect(ctx.i.setState).not.toHaveBeenCalled();
   });

@@ -3,7 +3,9 @@
 // (recommended)" on "Whoever moves from the community version 1.6.1 today loses … rooms and aliases … Take them along?"
 import { describe, expect, it, vi } from "vitest";
 import { ApplianceSync, type AdapterPort } from "../lib/appliance-sync";
+import { FakeAdapter } from "../lib/adapter-fake";
 import type { WriteRequest } from "../lib/command-dispatch";
+import { moveDatapoints, replaceDatapoints, type MoveResult } from "../lib/datapoint-move";
 import type { JsonResult } from "../lib/http";
 
 // adapter-core's I18n needs a running adapter; a name is not what this guard checks.
@@ -14,164 +16,67 @@ vi.mock("@iobroker/adapter-core", () => ({
   },
 }));
 
-/** What main hands ApplianceSync, held in memory — this guard's own copy (a guard imports no test code). */
+/**
+ * What main hands ApplianceSync, over the fleet's stand-in for the adapter: the building block `datapoint-move.ts` hands
+ * the rooms, functions and aliases over, and this guard judges what the user's objects say afterwards.
+ */
 class MemoryPort implements AdapterPort {
-  readonly namespace = "homeconnect.0";
+  readonly adapter = new FakeAdapter({ namespace: "homeconnect.0" });
+  readonly namespace = this.adapter.namespace;
   readonly language = "en";
-  readonly logs: string[] = [];
-  readonly log = {
-    silly: (m: string) => this.logs.push(`silly: ${m}`),
-    debug: (m: string) => this.logs.push(`debug: ${m}`),
-    info: (m: string) => this.logs.push(`info: ${m}`),
-    warn: (m: string) => this.logs.push(`warn: ${m}`),
-    error: (m: string) => this.logs.push(`error: ${m}`),
-  } as unknown as ioBroker.Logger;
-  readonly objects = new Map<string, ioBroker.Object>();
-  readonly states = new Map<string, { val: ioBroker.StateValue; ack: boolean }>();
-  readonly foreign = new Map<string, ioBroker.Object>();
+  readonly log = this.adapter.log as unknown as ioBroker.Logger;
   readonly answers = new Map<string, unknown>();
-  readonly notReady = new Set<string>();
   readonly timers: Array<{ cb: () => void; ms: number; live: boolean }> = [];
-  readonly deleted: string[] = [];
-  readonly carries: Array<ReadonlyMap<string, readonly string[]>> = [];
-  sync: ApplianceSync | undefined;
 
-  private rel(id: string): string | undefined {
-    return id.startsWith(`${this.namespace}.`) ? id.slice(this.namespace.length + 1) : undefined;
-  }
   extendObject(id: string, obj: ioBroker.PartialObject): Promise<unknown> {
-    const old = this.objects.get(id) as Record<string, unknown> | undefined;
-    const patch = structuredClone(obj) as Record<string, unknown>;
-    this.objects.set(id, {
-      ...old,
-      ...patch,
-      common: { ...(old?.common as object), ...(patch.common as object) },
-      native: { ...(old?.native as object), ...(patch.native as object) },
-    } as unknown as ioBroker.Object);
-    return Promise.resolve();
+    return this.adapter.extendObject(id, obj);
   }
   setState(id: string, state: ioBroker.SettableState): Promise<unknown> {
-    this.states.set(id, { val: state.val ?? null, ack: state.ack === true });
-    return Promise.resolve();
+    return this.adapter.setState(id, state);
   }
   setStateChanged(id: string, state: ioBroker.SettableState): Promise<unknown> {
-    const held = this.states.get(id);
-    if (held && held.val === state.val && held.ack === (state.ack === true)) {
-      return Promise.resolve();
-    }
-    return this.setState(id, state);
+    return this.adapter.setStateChangedAsync(id, state);
   }
   getState(id: string): Promise<ioBroker.State | null | undefined> {
-    const held = this.states.get(id);
-    return Promise.resolve(held ? ({ ...held } as ioBroker.State) : null);
+    return this.adapter.getStateAsync(id) as Promise<ioBroker.State | null>;
   }
   getObject(id: string): Promise<ioBroker.Object | null | undefined> {
-    const obj = this.objects.get(id);
-    return Promise.resolve(obj ? structuredClone(obj) : null);
+    return this.adapter.getObjectAsync(id) as Promise<ioBroker.Object | null>;
   }
   removeObject(id: string): Promise<void> {
-    this.deleted.push(id);
-    this.objects.delete(id);
-    this.states.delete(id);
-    return Promise.resolve();
+    return this.adapter.delObjectAsync(id);
   }
   delState(id: string): Promise<void> {
-    this.states.delete(id);
-    return Promise.resolve();
+    return this.adapter.delStateAsync(id);
   }
   delObjectRecursive(id: string): Promise<void> {
-    this.deleted.push(id);
-    for (const map of [this.objects, this.states] as Array<Map<string, unknown>>) {
-      for (const key of [...map.keys()]) {
-        if (key === id || key.startsWith(`${id}.`)) {
-          map.delete(key);
-        }
-      }
-    }
-    return Promise.resolve();
+    return this.adapter.delObjectAsync(id, { recursive: true });
   }
-  getForeignObjects(_pattern: string, type: "state" | "device" | "channel"): Promise<Record<string, ioBroker.Object>> {
-    return Promise.resolve(
-      Object.fromEntries(
-        [...this.objects]
-          .filter(([, obj]) => obj.type === type)
-          .map(([id, obj]) => [`${this.namespace}.${id}`, structuredClone(obj)]),
-      ),
-    );
+  getForeignObjects(pattern: string, type: "state" | "device" | "channel"): Promise<Record<string, ioBroker.Object>> {
+    return this.adapter.getForeignObjectsAsync(pattern, type);
   }
   getAdapterObjects(): Promise<Record<string, ioBroker.Object | null | undefined>> {
-    return Promise.resolve(
-      Object.fromEntries([...this.objects].map(([id, obj]) => [`${this.namespace}.${id}`, structuredClone(obj)])),
-    );
-  }
-  getForeignStates(pattern: string): Promise<Record<string, ioBroker.State | null | undefined>> {
-    const prefix = pattern.replace(/\*$/, "");
-    return Promise.resolve(
-      Object.fromEntries(
-        [...this.states]
-          .filter(([id]) => `${this.namespace}.${id}`.startsWith(prefix))
-          .map(([id, s]) => [`${this.namespace}.${id}`, { ...s } as ioBroker.State]),
-      ),
-    );
+    return this.adapter.getAdapterObjectsAsync() as Promise<Record<string, ioBroker.Object>>;
   }
   setForeignObject(id: string, obj: ioBroker.SettableObject): Promise<unknown> {
-    const rel = this.rel(id);
-    if (rel === undefined) {
-      this.foreign.set(id, structuredClone(obj) as ioBroker.Object);
-    } else {
-      this.objects.set(rel, structuredClone(obj) as ioBroker.Object);
-    }
-    return Promise.resolve();
-  }
-  extendForeignObject(id: string, patch: ioBroker.PartialObject): Promise<unknown> {
-    const rel = this.rel(id);
-    if (rel !== undefined) {
-      return this.extendObject(rel, patch);
-    }
-    const old = this.foreign.get(id) as Record<string, unknown> | undefined;
-    this.foreign.set(id, { ...old, ...(structuredClone(patch) as object) } as unknown as ioBroker.Object);
-    return Promise.resolve();
-  }
-  setForeignState(id: string, state: ioBroker.SettableState): Promise<unknown> {
-    const rel = this.rel(id);
-    return rel === undefined ? Promise.resolve() : this.setState(rel, state);
+    return this.adapter.setForeignObject(id, obj);
   }
   getAliases(): Promise<Record<string, ioBroker.Object | null | undefined>> {
-    return Promise.resolve(
-      Object.fromEntries(
-        [...this.foreign].filter(([id]) => id.startsWith("alias.")).map(([id, o]) => [id, structuredClone(o)]),
-      ),
-    );
+    return this.adapter.getForeignObjectsAsync("alias.*", "state");
   }
   getEnums(): Promise<Record<string, unknown>> {
-    return Promise.resolve(
-      Object.fromEntries(
-        [...this.foreign].filter(([id]) => id.startsWith("enum.")).map(([id, o]) => [id, structuredClone(o)]),
-      ),
-    );
+    return this.adapter.getForeignObjectsAsync("enum.*", "enum");
   }
-  async deleteTreeCarryingEnums(root: string, carry: ReadonlyMap<string, readonly string[]>): Promise<number> {
-    this.carries.push(carry);
-    await this.delObjectRecursive(root);
-    let carried = 0;
-    for (const [id, obj] of this.foreign) {
-      const members = (obj.common as { members?: string[] }).members;
-      if (!id.startsWith("enum.") || !Array.isArray(members)) {
-        continue;
-      }
-      (obj.common as { members?: string[] }).members = members.flatMap(m => {
-        const to = carry.get(m);
-        carried += to?.length ?? 0;
-        return to ? [...to] : m.startsWith(`${this.namespace}.${root}.`) ? [] : [m];
-      });
-    }
-    return carried;
+  moveDatapoints(from: string, to: string, options?: { fill?: boolean }): Promise<MoveResult> {
+    return moveDatapoints(this.adapter, this.adapter.full(from), this.adapter.full(to), String, { ...options });
+  }
+  replaceDatapoints(from: string, successors: ReadonlyMap<string, readonly string[]>): Promise<number> {
+    return replaceDatapoints(this.adapter, this.adapter.full(from), id => successors.get(id) ?? [], String, {});
+  }
+  openMove(): undefined {
+    return undefined;
   }
   apiGet(path: string): Promise<unknown> {
-    if (this.notReady.has(path)) {
-      this.sync?.noteNotReady(path);
-      return Promise.resolve(undefined);
-    }
     return Promise.resolve(structuredClone(this.answers.get(path)));
   }
   errorBudgetLeft(): boolean {
@@ -220,38 +125,37 @@ describe("H-09 a 1.6.x tree hands over its rooms, functions and aliases", () => 
     const NS = port.namespace;
     // The 1.6.x tree: the bare haId as root, raw BSH leaves.
     const old = `${NS}.012345678901234567.settings.BSH_Common_Setting_ChildLock`;
-    port.objects.set("012345678901234567", {
+    port.adapter.objects.set(`${NS}.012345678901234567`, {
       type: "device",
       common: { name: "Spüler" },
       native: {},
-    } as unknown as ioBroker.Object);
-    port.objects.set("012345678901234567.settings", {
+    });
+    port.adapter.objects.set(`${NS}.012345678901234567.settings`, {
       type: "channel",
       common: { name: "settings" },
       native: {},
-    } as unknown as ioBroker.Object);
-    port.objects.set("012345678901234567.settings.BSH_Common_Setting_ChildLock", {
+    });
+    port.adapter.objects.set(`${NS}.012345678901234567.settings.BSH_Common_Setting_ChildLock`, {
       type: "state",
       common: { name: "ChildLock", type: "boolean", role: "switch", read: true, write: true },
       native: {},
-    } as unknown as ioBroker.Object);
-    port.foreign.set("enum.rooms.kitchen", {
+    });
+    port.adapter.objects.set("enum.rooms.kitchen", {
       type: "enum",
       common: { name: "Kitchen", members: [old] },
       native: {},
-    } as unknown as ioBroker.Object);
-    port.foreign.set("enum.functions.safety", {
+    });
+    port.adapter.objects.set("enum.functions.safety", {
       type: "enum",
       common: { name: "Safety", members: [old] },
       native: {},
-    } as unknown as ioBroker.Object);
-    port.foreign.set("alias.0.kitchen.childLock", {
+    });
+    port.adapter.objects.set("alias.0.kitchen.childLock", {
       type: "state",
       common: { name: "Lock", alias: { id: old } },
       native: {},
-    } as unknown as ioBroker.Object);
+    });
     const sync = new ApplianceSync(port);
-    port.sync = sync;
     port.appliance("012345678901234567-001", "Spueler", "Dishwasher", true);
     port.answers.set("/api/homeappliances/012345678901234567-001/settings", {
       settings: [{ key: "BSH.Common.Setting.ChildLock", value: true }],
@@ -260,12 +164,11 @@ describe("H-09 a 1.6.x tree hands over its rooms, functions and aliases", () => 
     await sync.syncAppliances();
     await settle();
     const successor = `${NS}.spueler-001.settings.childLock`;
-    expect(port.objects.has("spueler-001.settings.childLock")).toBe(true);
-    expect((port.foreign.get("enum.rooms.kitchen")?.common as { members: string[] }).members).toEqual([successor]);
-    expect((port.foreign.get("enum.functions.safety")?.common as { members: string[] }).members).toEqual([successor]);
-    expect((port.foreign.get("alias.0.kitchen.childLock")?.common as { alias: unknown }).alias).toEqual({
-      id: successor,
-    });
-    expect([...port.objects.keys()].filter(id => id.startsWith("012345678901234567"))).toEqual([]);
+    const commonOf = (id: string): unknown => port.adapter.objects.get(id)?.common;
+    expect(port.adapter.objects.has(successor)).toBe(true);
+    expect(commonOf("enum.rooms.kitchen")).toMatchObject({ members: [successor] });
+    expect(commonOf("enum.functions.safety")).toMatchObject({ members: [successor] });
+    expect(commonOf("alias.0.kitchen.childLock")).toMatchObject({ alias: { id: successor } });
+    expect([...port.adapter.objects.keys()].filter(id => id.startsWith(`${NS}.012345678901234567`))).toEqual([]);
   });
 });

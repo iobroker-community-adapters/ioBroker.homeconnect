@@ -33,7 +33,6 @@ class MemoryPort implements AdapterPort {
   readonly notReady = new Set<string>();
   readonly timers: Array<{ cb: () => void; ms: number; live: boolean }> = [];
   readonly deleted: string[] = [];
-  readonly carries: Array<ReadonlyMap<string, readonly string[]>> = [];
   sync: ApplianceSync | undefined;
 
   private rel(id: string): string | undefined {
@@ -104,16 +103,6 @@ class MemoryPort implements AdapterPort {
       Object.fromEntries([...this.objects].map(([id, obj]) => [`${this.namespace}.${id}`, structuredClone(obj)])),
     );
   }
-  getForeignStates(pattern: string): Promise<Record<string, ioBroker.State | null | undefined>> {
-    const prefix = pattern.replace(/\*$/, "");
-    return Promise.resolve(
-      Object.fromEntries(
-        [...this.states]
-          .filter(([id]) => `${this.namespace}.${id}`.startsWith(prefix))
-          .map(([id, s]) => [`${this.namespace}.${id}`, { ...s } as ioBroker.State]),
-      ),
-    );
-  }
   setForeignObject(id: string, obj: ioBroker.SettableObject): Promise<unknown> {
     const rel = this.rel(id);
     if (rel === undefined) {
@@ -122,19 +111,6 @@ class MemoryPort implements AdapterPort {
       this.objects.set(rel, structuredClone(obj) as ioBroker.Object);
     }
     return Promise.resolve();
-  }
-  extendForeignObject(id: string, patch: ioBroker.PartialObject): Promise<unknown> {
-    const rel = this.rel(id);
-    if (rel !== undefined) {
-      return this.extendObject(rel, patch);
-    }
-    const old = this.foreign.get(id) as Record<string, unknown> | undefined;
-    this.foreign.set(id, { ...old, ...(structuredClone(patch) as object) } as unknown as ioBroker.Object);
-    return Promise.resolve();
-  }
-  setForeignState(id: string, state: ioBroker.SettableState): Promise<unknown> {
-    const rel = this.rel(id);
-    return rel === undefined ? Promise.resolve() : this.setState(rel, state);
   }
   getAliases(): Promise<Record<string, ioBroker.Object | null | undefined>> {
     return Promise.resolve(
@@ -150,22 +126,14 @@ class MemoryPort implements AdapterPort {
       ),
     );
   }
-  async deleteTreeCarryingEnums(root: string, carry: ReadonlyMap<string, readonly string[]>): Promise<number> {
-    this.carries.push(carry);
-    await this.delObjectRecursive(root);
-    let carried = 0;
-    for (const [id, obj] of this.foreign) {
-      const members = (obj.common as { members?: string[] }).members;
-      if (!id.startsWith("enum.") || !Array.isArray(members)) {
-        continue;
-      }
-      (obj.common as { members?: string[] }).members = members.flatMap(m => {
-        const to = carry.get(m);
-        carried += to?.length ?? 0;
-        return to ? [...to] : m.startsWith(`${this.namespace}.${root}.`) ? [] : [m];
-      });
-    }
-    return carried;
+  moveDatapoints(): Promise<never> {
+    return Promise.reject(new Error("this guard moves nothing"));
+  }
+  replaceDatapoints(): Promise<never> {
+    return Promise.reject(new Error("this guard replaces nothing"));
+  }
+  openMove(): undefined {
+    return undefined;
   }
   apiGet(path: string): Promise<unknown> {
     if (this.notReady.has(path)) {

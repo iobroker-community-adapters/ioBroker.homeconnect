@@ -46,7 +46,6 @@ src/lib/device-catalog.ts       → Ereignisse, verriegelbare Türen und program
 src/lib/device-internal.ts      → Schlüssel, die nie ein Datenpunkt werden (Nr. 48, H-04)
 src/lib/device-icons.ts         → Piktogramm je Gerätetyp als Inline-Daten-URI (Nr. 28)
 src/lib/device-id.ts            → Geräte-Id „Modell + letzte 4 Zeichen“, `ID_SCHEME` (Nr. 36)
-src/lib/device-move.ts          → Umzug eines Gerätebaums (Journal `native.movingTo`, Marke zuletzt)
 src/lib/legacy-cleanup.ts       → erkennt Bäume der Generation 1.6.x (Nr. 10/37)
 src/lib/settings-migrations.ts  → alte Instanz-Schlüssel, die beim Start geleert werden; `common.nogit` bleibt
 src/lib/object-mirror.ts        → eigene Objekte und Werte im Speicher, geschrieben wird nur eine Änderung (Nr. 46)
@@ -60,7 +59,7 @@ src/lib/diagnostics/            → Diagnosebericht (Nr. 50): eigen `traffic-rec
 src-admin/                      → Anmelde-Panel (`SignIn.tsx`) und Diagnosekarte, React per Module Federation, Admin 8; Build → `admin/custom` (getrackt)
 ```
 
-**Flotten-Master, byte-gleich samt Test, hier nie ändern:** `adapter-fake` (Test-Attrappe), `data-file`, `datapoint-move` (noch nicht benutzt), `enum-carry`, `err-text`, `known-objects`, `log-once`, `native-key-migration`, `object-removal`, `start-failure`; unter `diagnostics/` `byte-ring`, `log-ring`, `placeholders`, `report-file`, `report-jobs`; im Panel `DiagnosticsPanel`, `diagnosticsApi`, `diagnosticsTexts`.
+**Flotten-Master, byte-gleich samt Test, hier nie ändern:** `adapter-fake` (Test-Attrappe), `data-file`, `datapoint-move` (jeder Umzug und jede Ablösung läuft darüber: `moveOwn` und `replaceDatapoints` in `main.ts`, `resumeMoves` vor dem ersten Lesen; ein offener Umzug sperrt seine Ids bis zum nächsten Start, `openMove`), `enum-carry`, `err-text`, `known-objects`, `log-once`, `native-key-migration`, `object-removal`, `start-failure`; unter `diagnostics/` `byte-ring`, `log-ring`, `placeholders`, `report-file`, `report-jobs`; im Panel `DiagnosticsPanel`, `diagnosticsApi`, `diagnosticsTexts`.
 
 **Dateien im Datenordner der Instanz:** `login.json` (Login, verschlüsselt; unlesbar → beiseite als `login.unreadable.json`, gilt als kein Login) und `request-times.json` (Plätze des Begrenzers, nie ein Pfad oder Körper).
 
@@ -170,7 +169,7 @@ _Die Nummern stehen fest, Code und Verlauf verweisen auf sie._
 - **Die Startkette fängt ihre Fehler selbst** — sie ist der Rückruf der Anmeldung, ein durchgereichter Fehler gälte dort als gescheiterte Anmeldung. Startfehler laufen über `failStart`: fehlende Client ID = `SettingsError` (Code 11), alles andere Code 6, auch ein unbrauchbarer Datenordner (`checkDataFolder`).
 - **Gerätefluss:** nur ein OAuth-Fehlercode beendet den Code; ein Transportfehler, 5xx oder unbekannter Code fragt denselben Code weiter ab. Konfigurationsfehler warnen einmal und versuchen es nach 5 min erneut.
 - **Schreibsperre:** eine Einstellung ohne `KnownState.write === true` schickt nichts — eine Regel mit dem Objekt, nie eine zweite Liste.
-- **Löschen** geht über `removeOwn` → Master `removeObject`, vergessen wird nur wirklich Gelöschtes. Die Umzüge über `deleteTreeCarryingEnums` und das Auffüllen eines Rest-Baums bleiben, bis der Umzugs-Master das kann (Werkbank-Fall ocf106ae25a8). Wer einen Umzug schreibt, liest nur den Wert dessen, was umzieht.
+- **Löschen** geht über `removeOwn` → Master `removeObject`, vergessen wird nur wirklich Gelöschtes. Umzug und Ablösung laufen nur über `datapoint-move`: gleicher Datenpunkt → `moveDatapoints` (`fill`, wo der Adapter das Ziel selbst anlegt), ersetzt → `replaceDatapoints`.
 - **DEPAIRED** entfernt Baum, Mitschnitt und Kameraordner; `Cooktop` ist ein anderer Name für `Hob`.
 - **Die Cloud schickt kodierte Programmdaten erst nach einem Lauf**, nicht im Start-Abgleich — was beim Update umziehen soll, braucht einen Weg aus dem gespeicherten Baum.
 - **API-Grenze:** `isRecord`/`numberOrUndef`/`stringArrayOrUndef` vor jedem Zugriff auf fremde Daten.

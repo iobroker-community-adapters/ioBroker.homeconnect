@@ -24,9 +24,9 @@ import { AccountServices, type ServiceAnswer } from "./lib/account-services";
 import { ApplianceSync, type AdapterPort } from "./lib/appliance-sync";
 import { AppSignInError, AuthController, type AuthOptions, type AuthPort } from "./lib/auth-controller";
 import { APP_CLIENT_ID, NOTHING_PASTED } from "./lib/app-client";
-import { moveAllWithEnums } from "./lib/enum-carry";
 import type { WriteRequest } from "./lib/command-dispatch";
 import { EVENTS_PATH, EventStream, type StreamPlace } from "./lib/event-stream";
+import { moveDatapoints, replaceDatapoints, resumeMoves, type MoveResult, type OpenMove } from "./lib/datapoint-move";
 import { errText } from "./lib/err-text";
 import { failStart, SettingsError } from "./lib/start-failure";
 import { removeObject } from "./lib/object-removal";
@@ -372,6 +372,9 @@ class Homeconnect extends utils.Adapter {
   private readonly logRing = new LogRing();
   /** Every answer Home Connect gave, per appliance and for the account, for the diagnostics report (memory only). */
   private readonly recorder = new TrafficRecorder();
+  /** The moves that did not finish: under their ids nothing is made, moved or deleted in this run ({@link openMove}). */
+  private readonly openMoves: OpenMove[] = [];
+
   /** Answers the admin's diagnostics card (list the appliances, read one and hand back its report). */
   private readonly diagnostics = new ReportJobs(new HomeConnectReportSource(this.reportHost()));
 
@@ -402,6 +405,12 @@ class Homeconnect extends utils.Adapter {
       // run stops here and the next one starts with the cleaned settings.
       if (await migrateNativeKeys(this, SETTINGS_MIGRATIONS, errText)) {
         return;
+      }
+      // An interrupted move goes on before anything reads the tree; one that stays open is left alone in this run.
+      for (const move of (await resumeMoves(this, errText, {})).values()) {
+        if (move.open) {
+          this.openMoves.push(move);
+        }
       }
       // The own objects and states, read once before anything is written: every later
       // write is compared against them.
@@ -826,56 +835,45 @@ class Homeconnect extends utils.Adapter {
 
   /** Build the port ApplianceSync talks to the adapter through. */
   private makePort(): AdapterPort {
+    const unlessClosed = async (id: string, write: () => Promise<unknown>): Promise<unknown> =>
+      this.openMove(id) === "closed" ? undefined : write();
     return {
       namespace: this.namespace,
       log: this.log,
       language: this.systemLanguage,
-      extendObject: (id, obj) => this.extendChangedObject(id, obj),
-      setState: (id, state) => this.setStateRemembered(id, state),
-      setStateChanged: (id, state) => this.setStateIfChanged(id, state),
+      extendObject: (id, obj) => unlessClosed(id, () => this.extendChangedObject(id, obj)),
+      setState: (id, state) => unlessClosed(id, () => this.setStateRemembered(id, state)),
+      setStateChanged: (id, state) => unlessClosed(id, () => this.setStateIfChanged(id, state)),
       getState: id => this.readState(id),
       getObject: id => this.getObjectAsync(id),
       removeObject: async id => {
-        await this.removeOwn(id, false);
+        if (!this.holdsOpenMove(id)) {
+          await this.removeOwn(id, false);
+        }
       },
       delState: async id => {
-        await this.delStateAsync(id);
+        await unlessClosed(id, () => this.delStateAsync(id));
         this.stateMirror.forget(this.objectMirror.fullId(id), false);
       },
       delObjectRecursive: async id => {
+        if (this.holdsOpenMove(id)) {
+          this.log.debug(`${id} is not removed — a move in it is not complete yet, the next start completes it first`);
+          return;
+        }
         await this.removeOwn(id, true);
       },
       getForeignObjects: (pattern, type) => this.getForeignObjectsAsync(pattern, type),
       getAdapterObjects: () => this.getAdapterObjectsAsync(),
-      getForeignStates: pattern => this.getForeignStatesAsync(pattern),
-      setForeignObject: async (id, obj) => {
-        const result = await this.setForeignObject(id, obj);
-        // Moved device trees are the adapter's own; retargeted aliases are not held.
-        if (id.startsWith(`${this.namespace}.`)) {
-          this.objectMirror.replaced(id, obj);
-        }
-        return result;
-      },
-      extendForeignObject: async (id, patch) => {
-        // Rooms, functions and aliases are not the adapter's objects — only its own are held.
-        const own = id.startsWith(`${this.namespace}.`);
-        if (own && this.objectMirror.covers(id, patch)) {
-          return undefined;
-        }
-        const result = await this.extendForeignObjectAsync(id, patch);
-        if (own) {
-          this.objectMirror.wrote(id, patch);
-        }
-        return result;
-      },
-      setForeignState: async (id, state) => {
-        const result = await this.setForeignStateAsync(id, state);
-        this.stateMirror.remember(id, state);
-        return result;
-      },
+      setForeignObject: (id, obj) => unlessClosed(id, () => this.writeWholeObject(id, obj)),
       getAliases: () => this.getForeignObjectsAsync("alias.*", "state"),
       getEnums: async () => (await this.getForeignObjectsAsync("enum.*", "enum")) ?? {},
-      deleteTreeCarryingEnums: (root, carry) => this.deleteTreeCarryingEnums(root, carry),
+      moveDatapoints: (from, to, options) => this.moveOwn(from, to, options?.fill === true),
+      replaceDatapoints: (from, successors) =>
+        replaceDatapoints(this, this.objectMirror.fullId(from), oldId => successors.get(oldId) ?? [], errText, {
+          write: (id, obj) => this.writeWholeObject(id, obj),
+          remove: root => this.removeOwn(root, true),
+        }),
+      openMove: id => this.openMove(id),
       apiGet: path => this.apiGet(path),
       errorBudgetLeft: () => this.errorBudgetLeft(Date.now()),
       apiWrite: req => this.apiWrite(req),
@@ -921,47 +919,90 @@ class Homeconnect extends utils.Adapter {
   }
 
   /**
-   * Delete a whole tree and carry the room and function assignments of its objects to the ids that
-   * take their place — through the fleet helper, in its order: the assignments are read first, the
-   * tree is deleted, the new ids are written last. The delete removes the old ids from every enum,
-   * written back from the adapter's enum cache, and would take away an id written before it.
+   * Write an own object whole and hold it. Never for a room or an alias: only the adapter's own objects are held.
    *
-   * @param root the namespace-relative root that goes away
-   * @param carry old full id → the full ids that take its place
-   * @returns how many room/function entries now list one of the new ids
+   * @param id the full id
+   * @param obj the object
    */
-  private async deleteTreeCarryingEnums(root: string, carry: ReadonlyMap<string, readonly string[]>): Promise<number> {
-    // Reads the enums once, deletes the tree once, writes every affected enum once with all its new ids.
-    const carried = await moveAllWithEnums(
-      this,
-      oldId => carry.get(oldId) ?? [],
-      () => this.deleteLeavesFirst(root),
-      errText,
-    );
-    this.objectMirror.forgetTree(root);
-    this.stateMirror.forget(this.objectMirror.fullId(root), true);
-    return carried.reduce((n, c) => n + c.newIds.length, 0);
+  private async writeWholeObject(id: string, obj: ioBroker.SettableObject): Promise<void> {
+    await this.setForeignObject(id, obj);
+    this.objectMirror.replaced(id, obj);
   }
 
   /**
-   * Delete a tree from its deepest objects up, the root last. A recursive delete takes the root first
-   * (js-controller 7.2.2 `_delForeignObject` → `_deleteObjects`), and the root of a device move carries its
-   * journal (`native.movingTo`): a stop in the middle would leave the moved datapoints behind with nothing that
-   * says where they belong. Deleting the root last keeps the journal until the tree below it is gone.
+   * Move an own datapoint or tree through the fleet's building block, and hold what it wrote and deleted. A plain move
+   * that fails leaves the beginning of a tree at the target: nothing more is written there until the next start goes on.
+   * A target that is filled was the adapter's own before, so it is written as ever.
    *
-   * @param root the namespace-relative root that goes away
+   * @param from the relative id
+   * @param to the relative id it goes to
+   * @param fill whether the target is the adapter's own already and only gets what it lacks
+   * @returns what was carried over, or that nothing moved
    */
-  private async deleteLeavesFirst(root: string): Promise<void> {
-    const full = `${this.namespace}.${root}`;
-    const list = await this.getObjectListAsync({ startkey: `${full}.`, endkey: `${full}.\u9999` });
-    const below = list.rows.map(row => row.id).filter(id => id.startsWith(`${full}.`));
-    below.sort((a, b) => b.split(".").length - a.split(".").length);
-    for (const id of below) {
-      await this.delForeignObjectAsync(id);
+  private async moveOwn(from: string, to: string, fill: boolean): Promise<MoveResult> {
+    const [oldId, newId] = [this.objectMirror.fullId(from), this.objectMirror.fullId(to)];
+    try {
+      const result = await moveDatapoints(this, oldId, newId, errText, {
+        fill,
+        write: (id, obj) => this.writeWholeObject(id, obj),
+        remove: async ids => {
+          for (const id of ids) {
+            await this.delForeignObjectAsync(id);
+            this.objectMirror.forget(id);
+            this.stateMirror.forget(id, false);
+          }
+        },
+      });
+      if (!result.blocked && result.values > 0) {
+        for (const [id, state] of Object.entries(await this.getForeignStatesAsync(`${newId}*`))) {
+          if (state) {
+            this.stateMirror.remember(id, state);
+          }
+        }
+      }
+      return result;
+    } catch (e) {
+      if (!fill) {
+        this.openMoves.push({ open: true, atOldId: true, ids: [oldId, newId] });
+      }
+      throw e;
     }
-    if (await this.getObjectAsync(root)) {
-      await this.delObjectAsync(root);
+  }
+
+  /**
+   * Whether an own id belongs to a move that did not finish.
+   *
+   * @param id a relative or full id
+   * @returns `"source"` while its datapoints still live under it, `"closed"` where nothing is written in this run
+   */
+  private openMove(id: string): "source" | "closed" | undefined {
+    const full = this.objectMirror.fullId(id);
+    let root = "";
+    let found: "source" | "closed" | undefined;
+    for (const { atOldId, ids } of this.openMoves) {
+      for (const [at, open] of ids.entries()) {
+        // the deepest root decides: a move can go to an id above its own
+        if (open.length > root.length && (full === open || full.startsWith(`${open}.`))) {
+          root = open;
+          found = atOldId && at === 0 ? "source" : "closed";
+        }
+      }
     }
+    return found;
+  }
+
+  /**
+   * Whether a removal would reach into a move that did not finish.
+   *
+   * @param id a relative or full id
+   * @returns true when the id lies under one of its ids or above it
+   */
+  private holdsOpenMove(id: string): boolean {
+    const full = this.objectMirror.fullId(id);
+    return (
+      this.openMove(full) !== undefined ||
+      this.openMoves.some(({ ids }) => ids.some(open => open.startsWith(`${full}.`)))
+    );
   }
 
   /**

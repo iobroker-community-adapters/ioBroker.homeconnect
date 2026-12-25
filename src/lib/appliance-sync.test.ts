@@ -30,6 +30,15 @@ import { ApplianceSync, parseAppliancePath, type AccountServiceCalls, type Adapt
 import type { AppFavorite, ServiceNotification, ShiftRange } from "./account-services";
 import type { CameraKind, MediaItem } from "./camera";
 import type { ApplianceDescription } from "./device-description";
+import {
+  moveDatapoints,
+  replaceDatapoints,
+  resumeMoves,
+  type DatapointMoveAdapter,
+  type MoveResult,
+  type ResumedMove,
+} from "./datapoint-move";
+import type { RemovalAdapter } from "./object-removal";
 import { deviceIcon, ICON_URI_PREFIX } from "./device-icons";
 import { tName } from "./i18n";
 import type { WriteRequest } from "./command-dispatch";
@@ -169,8 +178,8 @@ class FakePort implements AdapterPort {
   }
   /** Objects outside the namespace — aliases (`alias.*`) and rooms/functions (`enum.*`), by full id. */
   readonly foreign = new Map<string, ioBroker.Object>();
-  /** Every carry the tree delete was asked for: root → old full id → new full ids. */
-  readonly enumCarries: Array<{ root: string; carry: Map<string, string[]> }> = [];
+  /** The relative root of every tree or datapoint the sync had replaced. */
+  readonly replaced: string[] = [];
 
   /**
    * The namespace-relative id of a full id, or undefined for a foreign one.
@@ -188,16 +197,6 @@ class FakePort implements AdapterPort {
       ),
     );
   }
-  getForeignStates(pattern: string): Promise<Record<string, ioBroker.State | null | undefined>> {
-    const prefix = this.rel(pattern.replace(/\*$/, "")) ?? "\0";
-    const out: Record<string, ioBroker.State> = {};
-    for (const [id, val] of this.states) {
-      if (id.startsWith(prefix)) {
-        out[`${NS}.${id}`] = { val, ack: true, ...(this.stateMeta.get(id) ?? {}) } as ioBroker.State;
-      }
-    }
-    return Promise.resolve(out);
-  }
   /** Timestamps and quality of stored values, by relative id — a move must carry them. */
   readonly stateMeta = new Map<string, { ts?: number; lc?: number; q?: number }>();
   setForeignObject(id: string, obj: ioBroker.SettableObject): Promise<unknown> {
@@ -210,7 +209,7 @@ class FakePort implements AdapterPort {
     this.objects.set(rel, structuredClone(obj));
     return Promise.resolve();
   }
-  extendForeignObject(id: string, patch: ioBroker.PartialObject): Promise<unknown> {
+  private extendForeignObject(id: string, patch: ioBroker.PartialObject): Promise<unknown> {
     const rel = this.rel(id);
     if (rel === undefined) {
       const existing = this.foreign.get(id) as Record<string, unknown> | undefined;
@@ -219,7 +218,7 @@ class FakePort implements AdapterPort {
     }
     return this.extendObject(rel, patch);
   }
-  setForeignState(id: string, state: ioBroker.SettableState): Promise<unknown> {
+  private setForeignState(id: string, state: ioBroker.SettableState): Promise<unknown> {
     const rel = this.rel(id) ?? id;
     const { ts, lc, q } = state as { ts?: number; lc?: number; q?: number };
     if (ts !== undefined || lc !== undefined || q !== undefined) {
@@ -237,38 +236,156 @@ class FakePort implements AdapterPort {
       structuredClone(Object.fromEntries([...this.foreign].filter(([id]) => id.startsWith("enum.")))),
     );
   }
+  /** Ids whose write as an object or a value fails, by relative id — a move that breaks off in the middle. */
+  readonly failingWrites = new Set<string>();
+  /** The relative ids a move or a replacement deleted: a primed object among them is gone for the building block too. */
+  private readonly gone = new Set<string>();
+  /** The relative ids a move wrote: a listing names them from then on. */
+  private readonly movedIn = new Set<string>();
+  /** Every move the sync asked for, by relative ids. */
+  readonly moves: Array<{ from: string; to: string; fill: boolean }> = [];
+  /** The moves that did not finish, as main holds them: relative id → what it is ({@link AdapterPort.openMove}). */
+  readonly open = new Map<string, "source" | "closed">();
+
   /**
-   * What main does through the fleet helper, as its outcome: the tree is gone, and every room or
-   * function that listed an old id lists its new ids instead.
+   * The adapter as the fleet's building block sees it, over this port's own maps — the moves run for real.
    *
-   * @param root the relative root to delete
-   * @param carry old full id → new full ids
-   * @returns how many room/function entries now list a new id
+   * @returns the store
    */
-  async deleteTreeCarryingEnums(root: string, carry: ReadonlyMap<string, readonly string[]>): Promise<number> {
-    this.enumCarries.push({ root, carry: new Map([...carry].map(([k, v]) => [k, [...v]])) });
-    const rootFull = `${NS}.${root}`;
-    await this.delObjectRecursive(root);
-    let carried = 0;
-    for (const [enumId, obj] of this.foreign) {
-      const members = (obj.common as { members?: string[] }).members;
-      if (!enumId.startsWith("enum.") || !Array.isArray(members)) {
-        continue;
+  private store(): DatapointMoveAdapter & RemovalAdapter {
+    const primed = { ...this.primeDevices, ...this.primeChannels, ...this.primeFolders, ...this.primeStates };
+    const at = (id: string): unknown => {
+      const rel = this.rel(id);
+      if (rel === undefined) {
+        return structuredClone(this.foreign.get(id));
       }
-      const next: string[] = [];
-      for (const member of members) {
-        if (member === rootFull || member.startsWith(`${rootFull}.`)) {
-          for (const moved of carry.get(member) ?? []) {
-            next.push(moved);
-            carried++;
-          }
-        } else {
-          next.push(member);
+      return structuredClone(this.objects.get(rel) ?? (this.gone.has(rel) ? undefined : primed[id]));
+    };
+    const failing = (id: string): void => {
+      if (this.failingWrites.has(this.rel(id) ?? id)) {
+        throw new Error("the database is gone");
+      }
+    };
+    const ids = (): string[] =>
+      [
+        ...new Set([
+          ...Object.keys(primed),
+          ...[...this.objects.keys()].map(id => `${NS}.${id}`),
+          ...this.foreign.keys(),
+        ]),
+      ]
+        .filter(id => at(id) !== undefined)
+        .sort();
+    const store = {
+      namespace: NS,
+      config: {},
+      log: this.log,
+      getObjectListAsync: ({ startkey, endkey }: { startkey: string; endkey: string }) =>
+        Promise.resolve({
+          rows: ids()
+            .filter(id => id >= startkey && id <= endkey)
+            .map(id => ({ id, value: at(id) })),
+        }),
+      getForeignObjectAsync: (id: string) => Promise.resolve(at(id)),
+      getForeignObjectsAsync: (pattern: string, type?: string) =>
+        Promise.resolve(
+          Object.fromEntries(
+            ids()
+              .filter(id => id.startsWith(pattern.replace(/\*$/, "")))
+              .map(id => [id, at(id)] as const)
+              .filter(([, obj]) => (obj as { type?: string }).type === (type ?? "state")),
+          ),
+        ),
+      setForeignObject: async (id: string, obj: ioBroker.SettableObject) => {
+        failing(id);
+        await this.setForeignObject(id, obj);
+        const rel = this.rel(id);
+        if (rel !== undefined) {
+          this.movedIn.add(rel);
         }
+      },
+      extendForeignObjectAsync: async (id: string, patch: ioBroker.PartialObject) => {
+        const rel = this.rel(id);
+        if (rel !== undefined && !this.objects.has(rel)) {
+          this.objects.set(rel, at(id) as ioBroker.PartialObject);
+        }
+        await this.extendForeignObject(id, patch);
+      },
+      getForeignStatesAsync: (wanted: string[]) =>
+        Promise.resolve(
+          Object.fromEntries(
+            wanted.map(id => {
+              const rel = this.rel(id) ?? id;
+              const held = this.states.has(rel);
+              return [
+                id,
+                held
+                  ? { val: this.states.get(rel), ack: this.acks.get(rel) ?? true, ...this.stateMeta.get(rel) }
+                  : null,
+              ];
+            }),
+          ),
+        ),
+      setState: async (id: string, state: ioBroker.SettableState) => {
+        failing(id);
+        await this.setForeignState(id, state);
+      },
+      delForeignObjectAsync: (id: string) => {
+        const rel = this.rel(id) ?? id;
+        failing(id);
+        this.deleted.push(rel);
+        this.gone.add(rel);
+        this.movedIn.delete(rel);
+        this.objects.delete(rel);
+        this.states.delete(rel);
+        for (const [enumId, obj] of this.foreign) {
+          const common = obj.common as { members?: string[] };
+          if (enumId.startsWith("enum.") && Array.isArray(common.members)) {
+            common.members = common.members.filter(member => member !== id);
+          }
+        }
+        return Promise.resolve();
+      },
+    };
+    return store as unknown as DatapointMoveAdapter & RemovalAdapter;
+  }
+  async moveDatapoints(from: string, to: string, options?: { fill?: boolean }): Promise<MoveResult> {
+    const fill = options?.fill === true;
+    this.moves.push({ from, to, fill });
+    return moveDatapoints(this.store(), `${NS}.${from}`, `${NS}.${to}`, String, { fill });
+  }
+  replaceDatapoints(from: string, successors: ReadonlyMap<string, readonly string[]>): Promise<number> {
+    this.replaced.push(from);
+    const store = this.store();
+    return replaceDatapoints(
+      store,
+      `${NS}.${from}`,
+      id => successors.get(id) ?? [],
+      String,
+      async root => {
+        const { rows } = await store.getObjectListAsync({ startkey: root, endkey: `${root}.\u9999` });
+        for (const { id } of rows.filter(row => row.id === root || row.id.startsWith(`${root}.`)).reverse()) {
+          await store.delForeignObjectAsync(id);
+        }
+      },
+    );
+  }
+  /**
+   * What main does first at every start: the moves an earlier start left go on.
+   *
+   * @returns what became of each, by its old full id
+   */
+  async resume(): Promise<Map<string, ResumedMove>> {
+    const resumed = await resumeMoves(this.store(), String, {});
+    for (const move of resumed.values()) {
+      if (move.open) {
+        move.ids.forEach((id, n) => this.open.set(this.rel(id) ?? id, move.atOldId && n === 0 ? "source" : "closed"));
       }
-      (obj.common as { members?: string[] }).members = next;
     }
-    return carried;
+    return resumed;
+  }
+  openMove(id: string): "source" | "closed" | undefined {
+    return this.open.get([...this.open.keys()].find(root => id === root || id.startsWith(`${root}.`)) ?? "");
   }
   removeObject(id: string): Promise<void> {
     this.deleted.push(id);
@@ -304,7 +421,11 @@ class FakePort implements AdapterPort {
       folder: this.primeFolders,
       state: this.primeStates,
     };
-    return Promise.resolve(structuredClone(byType[type]));
+    const held = Object.entries(byType[type]).filter(([id]) => !this.gone.has(this.rel(id) ?? id));
+    const moved = [...this.movedIn]
+      .filter(id => this.objects.get(id)?.type === type)
+      .map(id => [`${NS}.${id}`, this.objects.get(id)] as const);
+    return Promise.resolve(structuredClone(Object.fromEntries([...held, ...moved]) as Record<string, ioBroker.Object>));
   }
   /** The sync under test — the transport reports classified appliance answers back to it, like main does. */
   sync: ApplianceSync | undefined;
@@ -3222,7 +3343,10 @@ describe("ApplianceSync.migrateRenamedStates", () => {
     legacyDb(port);
     const sync = new ApplianceSync(port);
     await sync.migrateRenamedStates();
-    expect(port.logs.filter(l => l.startsWith("info") && l.includes("Migrated"))).toHaveLength(1);
+    // The building block names each datapoint that moved; what was replaced or removed is one line.
+    expect(port.logs.filter(l => l.startsWith("info") && !l.startsWith("info: Moved "))).toEqual([
+      "info: Replaced or removed 3 datapoint(s) of an earlier tree layout.",
+    ]);
   });
 
   it("does nothing on a tree that is already current", async () => {
@@ -3617,17 +3741,14 @@ describe("ApplianceSync.migrateDeviceIds", () => {
     expect(port.stateMeta.get("sx87tx02ce-5775.settings.childLock")).toEqual({ ts: 1000, lc: 900, q: 0 });
     // Rooms and aliases follow.
     expect((port.foreign.get("enum.rooms.kitchen")?.common as { members: string[] }).members).toEqual([
-      NEW,
       "hm-rpc.0.X.1",
+      NEW,
     ]);
     expect((port.foreign.get("alias.0.kitchen.childLock")?.common as { alias: unknown }).alias).toEqual({
       id: `${NEW}.settings.childLock`,
     });
     expect([...port.objects.keys()].filter(k => k.startsWith("sx87tx02ce-60"))).toEqual([]);
-    expect(port.logs.filter(l => l.startsWith("info"))).toEqual([
-      'info: Appliance "Geschirrspüler": device id is now sx87tx02ce-5775 (was sx87tx02ce-60) — moved 1 datapoint(s) ' +
-        "with 1 room/function entry, 1 alias(es)",
-    ]);
+    expect(port.logs.filter(l => l.startsWith("info"))).toEqual([`info: Moved ${OLD} → ${NEW}`]);
   });
 
   it("moves a name-based tree of 1.12 the same way", async () => {
@@ -3718,7 +3839,7 @@ describe("ApplianceSync.migrateDeviceIds", () => {
     expect(port.objects.get("sx87tx02ce-015090396331015775")?.common?.name).toBe("Unten");
   });
 
-  it("finishes a journaled move whose copy was complete, without copying again", async () => {
+  it("finishes a journaled move whose copy was complete, and keeps the newer value", async () => {
     const port = new FakePort();
     eNumberTree(port);
     const old = port.objects.get("sx87tx02ce-60") as ioBroker.Object;
@@ -3733,6 +3854,8 @@ describe("ApplianceSync.migrateDeviceIds", () => {
       [`${NEW}.settings.childLock`]: { type: "state", common: { name: "Moved" }, native: {} },
     });
     port.states.set("sx87tx02ce-5775.settings.childLock", false);
+    port.stateMeta.set("sx87tx02ce-5775.settings.childLock", { ts: 2000, lc: 2000, q: 0 });
+    await port.resume();
     const sync = new ApplianceSync(port);
     await sync.migrateDeviceIds();
     expect(port.objects.get("sx87tx02ce-5775.settings.childLock")?.common?.name).toBe("Moved");
@@ -3742,70 +3865,105 @@ describe("ApplianceSync.migrateDeviceIds", () => {
     expect((port.foreign.get("enum.rooms.kitchen")?.common as { members: string[] }).members).toContain(NEW);
   });
 
-  it("finishes a journaled move to the id it was decided for, even where the rule would give another today", async () => {
+  it("finishes a journaled move first, then gives the tree the id of today's rule", async () => {
     const port = new FakePort();
     eNumberTree(port);
     // Decided in a run where another dishwasher of the model held the short id — that one is gone.
     const old = port.objects.get("sx87tx02ce-60") as ioBroker.Object;
     old.native.movingTo = "sx87tx02ce-015090396331005775";
     port.primeDevices[OLD] = structuredClone(old);
+    await port.resume();
+    expect(port.objects.has("sx87tx02ce-015090396331005775.settings.childLock")).toBe(true);
     const sync = new ApplianceSync(port);
     await sync.migrateDeviceIds();
-    expect(port.objects.has("sx87tx02ce-015090396331005775.settings.childLock")).toBe(true);
-    expect(port.objects.has("sx87tx02ce-5775")).toBe(false);
+    // Everything is still there, and the recording goes on in its first series.
+    expect(port.states.get("sx87tx02ce-5775.settings.childLock")).toBe(true);
+    expect(port.objects.get("sx87tx02ce-5775.settings.childLock")?.common?.custom).toEqual({
+      "influxdb.0": { enabled: true, aliasId: `${OLD}.settings.childLock` },
+    });
+    expect([...port.objects.keys()].filter(id => !id.startsWith("sx87tx02ce-5775"))).toEqual([]);
   });
 
   it("keeps the journal and the old tree when the copy fails — the next start tries again", async () => {
     const port = new FakePort();
     eNumberTree(port);
-    port.getForeignStates = (): Promise<Record<string, ioBroker.State>> => Promise.reject(new Error("db busy"));
-    const sync = new ApplianceSync(port);
-    await sync.migrateDeviceIds();
-    expect(port.objects.get("sx87tx02ce-60")?.native).toMatchObject({ movingTo: "sx87tx02ce-5775" });
+    port.failingWrites.add("sx87tx02ce-5775.settings.childLock");
+    await new ApplianceSync(port).migrateDeviceIds();
+    expect(port.objects.get("sx87tx02ce-60")?.native).toMatchObject({ movingTo: NEW });
     expect(port.objects.has("sx87tx02ce-60.settings.childLock")).toBe(true);
     expect(port.logs.filter(l => l.startsWith("warn"))).toEqual([
-      'warn: Appliance "Geschirrspüler": could not move sx87tx02ce-60 to sx87tx02ce-5775 (db busy) — tried again on the next start',
+      "warn: moving sx87tx02ce-60 to sx87tx02ce-5775 failed: the database is gone — tried again on the next start",
     ]);
+    // The mark says the id is final: a tree that did not get there carries none.
+    expect(port.objects.get("sx87tx02ce-5775")?.native).not.toHaveProperty("idScheme");
+
+    port.failingWrites.clear();
+    await port.resume();
+    await new ApplianceSync(port).migrateDeviceIds();
+    expect(port.states.get("sx87tx02ce-5775.settings.childLock")).toBe(true);
+    expect(port.objects.get("sx87tx02ce-5775")?.native).toMatchObject({ idScheme: 3 });
+    expect([...port.objects.keys()].filter(id => id.startsWith("sx87tx02ce-60"))).toEqual([]);
+  });
+
+  it("leaves both trees of a move alone that is still open", async () => {
+    const port = new FakePort();
+    eNumberTree(port);
+    port.open.set("sx87tx02ce-60", "source").set("sx87tx02ce-5775", "closed");
+    await new ApplianceSync(port).migrateDeviceIds();
+    expect(port.moves).toEqual([]);
+    expect(port.extendCalls).toEqual([]);
+  });
+
+  it("lets the tree live on under its id when a foreign object stands at the target", async () => {
+    const port = new FakePort();
+    eNumberTree(port);
+    seed(port, { [NEW]: { type: "folder", common: { name: "Somebody else's" }, native: {} } });
+    await new ApplianceSync(port).migrateDeviceIds();
+    expect(port.objects.has("sx87tx02ce-60.settings.childLock")).toBe(true);
+    expect(port.objects.get("sx87tx02ce-5775")?.native).toEqual({});
+    expect(port.objects.get("sx87tx02ce-60")?.native).not.toHaveProperty("idScheme");
+    expect(port.logs.filter(l => l.startsWith("warn"))).toHaveLength(1);
   });
 });
 
 describe("ApplianceSync priming around an unfinished move", () => {
-  it("routes the appliance to the new tree while the old one only waits for its delete", async () => {
+  const HA = "015090396331005775";
+  /** Both trees of an appliance whose move stopped in the middle. */
+  const halfMoved = (): FakePort => {
     const port = new FakePort();
     seed(port, {
-      [`${NS}.sx87tx02ce-60`]: {
-        type: "device",
-        common: { name: "Old" },
-        native: { haId: "015090396331005775", movingTo: "sx87tx02ce-5775" },
-      },
-      [`${NS}.sx87tx02ce-5775`]: {
-        type: "device",
-        common: { name: "New" },
-        native: { haId: "015090396331005775", idScheme: 3 },
-      },
+      [`${NS}.sx87tx02ce-60`]: { type: "device", common: { name: "Old" }, native: { haId: HA } },
+      [`${NS}.sx87tx02ce-5775`]: { type: "device", common: { name: "New" }, native: { haId: HA } },
     });
-    const sync = new ApplianceSync(port);
-    await sync.primeFromObjects();
-    sync.handleStreamEvent({ event: "DISCONNECTED", id: "015090396331005775", data: "{}" });
-    await flush();
-    expect(port.states.get("sx87tx02ce-5775.info.reachable")).toBe(false);
-    expect(port.states.has("sx87tx02ce-60.info.reachable")).toBe(false);
-  });
+    return port;
+  };
 
-  it("runs under the old id when the journal names a tree that does not exist yet", async () => {
-    const port = new FakePort();
-    seed(port, {
-      [`${NS}.sx87tx02ce-60`]: {
-        type: "device",
-        common: { name: "Old" },
-        native: { haId: "015090396331005775", movingTo: "sx87tx02ce-5775" },
-      },
-    });
+  it("runs under the old id while the datapoints still live there", async () => {
+    const port = halfMoved();
+    port.open.set("sx87tx02ce-60", "source").set("sx87tx02ce-5775", "closed");
     const sync = new ApplianceSync(port);
     await sync.primeFromObjects();
-    sync.handleStreamEvent({ event: "DISCONNECTED", id: "015090396331005775", data: "{}" });
+    sync.handleStreamEvent({ event: "DISCONNECTED", id: HA, data: "{}" });
     await flush();
     expect(port.states.get("sx87tx02ce-60.info.reachable")).toBe(false);
+    expect(port.states.has("sx87tx02ce-5775.info.reachable")).toBe(false);
+  });
+
+  it("makes nothing for an appliance whose datapoints are between two ids", async () => {
+    const port = halfMoved();
+    port.open.set("sx87tx02ce-60", "closed").set("sx87tx02ce-5775", "closed");
+    appliance(port, HA, "Spüler", { vib: "SX87TX02CE", status: [], settings: [], commands: [] });
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    const before = [...port.objects.keys()];
+    port.extendCalls.length = 0;
+    await sync.syncAppliances();
+    sync.handleStreamEvent({ event: "DISCONNECTED", id: HA, data: "{}" });
+    await flush();
+    // Another id for it would be a third tree of one appliance.
+    expect([...port.objects.keys()].filter(id => !before.includes(id) && !id.startsWith("info"))).toEqual([]);
+    expect(port.extendCalls.filter(id => id.startsWith("sx87tx02ce"))).toEqual([]);
+    expect([...port.states.keys()].filter(id => id.startsWith("sx87tx02ce"))).toEqual([]);
   });
 });
 
@@ -7292,8 +7450,8 @@ describe("ApplianceSync trees of the previous adapter generation (community 1.6.
     }
     // The room follows the door to its successor; the alias on the old online flag to the marker.
     expect((port.foreign.get("enum.rooms.kitchen")?.common as { members: string[] }).members).toEqual([
-      `${NEW}.doors.door`,
       "hm-rpc.0.X",
+      `${NEW}.doors.door`,
     ]);
     expect((port.foreign.get("alias.0.kitchen.online")?.common as { alias: unknown }).alias).toEqual({
       id: `${NEW}.info.reachable`,
@@ -7301,7 +7459,7 @@ describe("ApplianceSync trees of the previous adapter generation (community 1.6.
     expect([...port.objects.keys()].filter(k => k.startsWith(ROOT))).toEqual([]);
     expect(port.logs.filter(l => l.includes("previous adapter generation"))).toEqual([
       "info: Geschirrspüler (sx87tx02ce-5775): took over the object tree 015090396331005775 of the previous adapter generation" +
-        " — 1 room/function entry, 1 alias(es) carried to the new datapoints.",
+        " — 1 room/function entry carried to the new datapoints.",
     ]);
   });
 
@@ -7346,7 +7504,7 @@ describe("ApplianceSync trees of the previous adapter generation (community 1.6.
     expect((port.foreign.get("alias.0.kitchen.stop")?.common as { alias: unknown }).alias).toEqual({ id: STOP });
     expect(port.logs.filter(l => l.includes("previous adapter generation"))).toEqual([
       "info: Spüler (sx87tx02ce-5775): took over the object tree 015090396331005775 of the previous adapter generation" +
-        " — 1 room/function entry, 1 alias(es) carried to the new datapoints.",
+        " — 1 room/function entry carried to the new datapoints.",
     ]);
   });
 
@@ -7381,14 +7539,18 @@ describe("ApplianceSync trees of the previous adapter generation (community 1.6.
     expect(port.logs.some(l => /recording/i.test(l))).toBe(false);
   });
 
-  it("leaves a recording alone that the new datapoint already has", async () => {
+  it("leaves a recording alone that the new datapoint already has, and adds the one it lacks", async () => {
     // The same datapoint lives on (one successor, same type) — but the user already set up the new one.
     const port = new FakePort();
     seed(port, {
       [OLD]: { type: "device", common: { name: "Spüler" }, native: {} },
       [`${OLD}.status.BSH_Common_Status_RemoteControlActive`]: {
         type: "state",
-        common: { name: "Remote", type: "boolean", custom: { "influxdb.0": { enabled: true } } },
+        common: {
+          name: "Remote",
+          type: "boolean",
+          custom: { "influxdb.0": { enabled: true }, "history.0": { enabled: false } },
+        },
         native: {},
       },
       "alias.0.kitchen.remote": {
@@ -7419,6 +7581,7 @@ describe("ApplianceSync trees of the previous adapter generation (community 1.6.
     await sync.syncAppliances();
     expect(port.objects.get("sx87tx02ce-5775.status.remoteControlActive")?.common?.custom).toEqual({
       "history.0": { enabled: true },
+      "influxdb.0": { enabled: true, aliasId: `${OLD}.status.BSH_Common_Status_RemoteControlActive` },
     });
   });
 
@@ -7482,9 +7645,7 @@ describe("ApplianceSync.migrateRenamedStates carries what is attached", () => {
     expect((port.foreign.get("enum.functions.safety")?.common as { members: string[] }).members).toEqual([NEW]);
     expect((port.foreign.get("alias.0.washer.lock")?.common as { alias: unknown }).alias).toEqual({ id: NEW });
     expect(port.objects.has("washer-1.misc.childLock")).toBe(false);
-    expect(port.logs.filter(l => l.startsWith("info"))).toEqual([
-      "info: Migrated 1 datapoint(s) to the corrected tree layout with 1 alias(es).",
-    ]);
+    expect(port.logs.filter(l => l.startsWith("info"))).toEqual([`info: Moved ${OLD} → ${NEW}`]);
   });
 
   it("gives a reshaped datapoint's room to every successor", async () => {
@@ -7577,7 +7738,7 @@ describe("ApplianceSync rules the needle run of 2026-09-26 isolates", () => {
     appliance(port, ROOT, "Spüler", { vib: "SX87TX02CE", status: [], settings: [], commands: [] });
     await sync.syncAppliances();
     expect(port.logs.filter(l => l.includes("previous adapter generation"))).toEqual([]);
-    expect(port.enumCarries).toEqual([]);
+    expect(port.replaced).toEqual([]);
   });
 
   it("writes a decided device object not again after a restart", async () => {
@@ -7604,7 +7765,7 @@ describe("ApplianceSync rules the needle run of 2026-09-26 isolates", () => {
       [`${NS}.sx87tx02ce-60`]: {
         type: "device",
         common: { name: "Old" },
-        native: { haId: ROOT, movingTo: "sx87tx02ce-5775" },
+        native: { haId: ROOT },
       },
       [`${NS}.sx87tx02ce-60.status.operationState`]: {
         type: "state",
@@ -7613,6 +7774,7 @@ describe("ApplianceSync rules the needle run of 2026-09-26 isolates", () => {
       },
       [`${NS}.sx87tx02ce-5775`]: { type: "device", common: { name: "New" }, native: { haId: ROOT, idScheme: 3 } },
     });
+    port.open.set("sx87tx02ce-60", "closed").set("sx87tx02ce-5775", "closed");
     const sync = new ApplianceSync(port);
     await sync.primeFromObjects();
     expect(port.extendCalls.filter(id => id.startsWith("sx87tx02ce-60"))).toEqual([]);
@@ -9522,7 +9684,10 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
     expect((port.foreign.get("enum.functions.laundry")?.common as { members: string[] }).members).toEqual([
       `${NS}.wt-1.history.thirdLatest.duration`,
     ]);
-    expect(port.logs).toContain("info: Moved 2 history datapoint(s) to named runs.");
+    expect(port.logs.filter(l => l.startsWith("info"))).toEqual([
+      `info: Moved ${NS}.wt-1.history.program1 → ${NS}.wt-1.history.latest.program`,
+      `info: Moved ${NS}.wt-1.history.duration3 → ${NS}.wt-1.history.thirdLatest.duration`,
+    ]);
 
     // Nothing numbered left: a second start moves nothing and says nothing.
     port.logs.length = 0;
@@ -9595,7 +9760,7 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
     );
     // Nothing of the old channel is left.
     expect([...port.objects.keys()].filter(id => id.includes("lastRun"))).toEqual([]);
-    expect(port.logs).toContain("info: Moved 4 history datapoint(s) to named runs.");
+    expect(port.logs.filter(l => l.startsWith("info: Moved "))).toHaveLength(4);
   });
 
   it("gives program and duration of the newest run one writer, whichever record comes first", async () => {
@@ -10277,9 +10442,9 @@ describe("ApplianceSync: every event and every door is a datapoint of one channe
     expect((port.foreign.get("alias.0.laundry.locked")?.common as { alias: { id: string } }).alias.id).toBe(
       `${NS}.wd.doors.doorLocked`,
     );
-    expect(port.logs.filter(l => l.startsWith("debug: migrated"))).toEqual([
-      "debug: migrated wd.status.doorOpen → wd.doors.door",
-      "debug: migrated wd.status.doorLocked → wd.doors.doorLocked",
+    expect(port.logs.filter(l => l.startsWith("info: Moved "))).toEqual([
+      `info: Moved ${NS}.wd.status.doorOpen → ${NS}.wd.doors.door`,
+      `info: Moved ${NS}.wd.status.doorLocked → ${NS}.wd.doors.doorLocked`,
     ]);
   });
 
