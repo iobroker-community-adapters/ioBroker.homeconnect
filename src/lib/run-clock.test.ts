@@ -164,6 +164,25 @@ describe("RunClock", () => {
       expect(shown).toEqual([]);
     });
 
+    it("leaves the times of another appliance alone when a part comes to rest", () => {
+      for (const device of ["hob", "hub"]) {
+        clock.state(device, "Hob", "run", false, "zones.100");
+        clock.value(device, zone(100, "ElapsedProgramTime"), 0);
+      }
+      clock.state("hob", "Hob", "inactive", true, "zones.100");
+      pass(60);
+      expect(shown).toEqual([["ElapsedProgramTime", 60]]);
+    });
+
+    it("counts nothing of a resting part, even where the appliance lets the time count", () => {
+      clock.state("hob", "Hob", "run", false);
+      clock.state("hob", "Hob", "inactive", true, "zones.100");
+      clock.flag("hob", zone(100, "ElapsedProgramTime"), true);
+      clock.value("hob", zone(100, "ElapsedProgramTime"), 0);
+      pass(120);
+      expect(shown).toEqual([]);
+    });
+
     it("lets nothing count on a resting appliance, and forgets the part's state with the appliance", () => {
       clock.state("hob", "Hob", "run", false, "zones.100");
       clock.state("hob", "Hob", "ready", true);

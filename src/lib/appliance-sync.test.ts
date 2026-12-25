@@ -1994,6 +1994,23 @@ describe("ApplianceSync run times an appliance leaves to the receiver", () => {
     expect(port.states.get("geraet-1.status.stopWatchTime")).toBe(3);
   });
 
+  it("counts a cooking zone's time on by the state of the zone", async () => {
+    const zone = "Cooking.Hob.Status.Zone.500";
+    const port = new FakePort();
+    appliance(port, "HA-1", "Geraet", { type: "Hob", status: [] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    await notify(sync, [
+      { key: `${zone}.OperationState`, value: "BSH.Common.EnumType.OperationState.Run" },
+      { key: `${zone}.ElapsedProgramTime`, value: 60, unit: "seconds" },
+    ]);
+    await minute(sync);
+    expect(port.states.get("geraet-1.zones.500.elapsedProgramTime")).toBe(2);
+    await notify(sync, [{ key: `${zone}.OperationState`, value: "BSH.Common.EnumType.OperationState.Pause" }]);
+    await minute(sync);
+    expect(port.states.get("geraet-1.zones.500.elapsedProgramTime")).toBe(2);
+  });
+
   it("stops when the appliance goes offline, when it leaves the account and when the adapter stops", async () => {
     for (const end of ["DISCONNECTED", "DEPAIRED", "stop"]) {
       const { port, sync, run } = await running("Oven");
@@ -11508,6 +11525,11 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
         type: "boolean",
         write: true,
       });
+      // the same list again writes no datapoint anew
+      port.extendCalls.length = 0;
+      await sync.syncAppliances();
+      await flush();
+      expect(port.extendCalls.filter(id => /\.f3f2a9c1e\./.test(id))).toEqual([]);
     });
 
     it("starts the program with the options the program describes and lets the button go", async () => {
@@ -12413,6 +12435,77 @@ describe("ApplianceSync: numbered parts have a folder of their own (H-15)", () =
     expect(port.states.get("hob-1.zones.500.programProgress")).toBeNull();
   });
 
+  it("takes only the zone's own operation state for its rest, and no empty one", async () => {
+    const port = new FakePort();
+    const left = { key: `${ZONE}.RemainingProgramTime`, value: 600, unit: "seconds" };
+    appliance(port, "HA-1", "Hob", { type: "Hob", status: [run("Run"), left] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    await notify(sync, [{ key: `${ZONE}.State`, value: "Cooking.Hob.EnumType.ZoneState.Active" }]);
+    expect(port.states.get("hob-1.zones.500.remainingProgramTime")).toBe(10);
+    await notify(sync, [{ key: `${ZONE}.OperationState`, value: "" }]);
+    expect(port.states.get("hob-1.zones.500.remainingProgramTime")).toBe(10);
+  });
+
+  it("empties only the times a resting hob and its zone have, and still shows their other values", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Hob", {
+      type: "Hob",
+      status: [
+        { key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Inactive" },
+        run("Inactive"),
+        { key: `${ZONE}.State`, value: "Cooking.Hob.EnumType.ZoneState.ResiduelHeat" },
+      ],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(port.states.get("hob-1.zones.500.state")).toBe("residuelheat");
+    expect([...port.states.keys()].filter(id => id.startsWith("hob-1.") && !port.objects.has(id))).toEqual([]);
+  });
+
+  it("lets a read asked for before the stream spoke neither end a zone's run nor name its folder", async () => {
+    const port = new FakePort();
+    const position = (value: string): { key: string; value: string } => ({
+      key: `${ZONE}.ZoneSelector`,
+      value: `Cooking.Hob.EnumType.ZoneSelector.${value}`,
+    });
+    const left = { key: `${ZONE}.RemainingProgramTime`, value: 600, unit: "seconds" };
+    appliance(port, "HA-1", "Hob", { type: "Hob", status: [run("Run"), position("Left"), left] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    expect(de(port, "hob-1.zones.500")).toBe("Kochzone links");
+    port.getResponses.set("/api/homeappliances/HA-1/status", { status: [run("Inactive"), position("Left")] });
+    port.onGet = path => {
+      if (path === "/api/homeappliances/HA-1/status") {
+        const items = [run("Run"), position("Center")];
+        sync.handleStreamEvent({ event: "NOTIFY", id: "HA-1", data: JSON.stringify({ items }) });
+      }
+    };
+    await sync.syncAppliances();
+    await flush();
+    expect(de(port, "hob-1.zones.500")).toBe("Kochzone Mitte");
+    expect(port.states.get("hob-1.zones.500.remainingProgramTime")).toBe(10);
+  });
+
+  it("keeps the position when an empty one arrives, and writes a folder again only for news", async () => {
+    const port = new FakePort();
+    const center = { key: `${ZONE}.ZoneSelector`, value: "Cooking.Hob.EnumType.ZoneSelector.Center" };
+    appliance(port, "HA-1", "Hob", { type: "Hob", status: [run("Run"), center] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    port.extendCalls.length = 0;
+    await sync.syncAppliances();
+    await notify(sync, [center, { key: `${ZONE}.ZoneSelector`, value: "" }]);
+    expect(port.extendCalls.filter(id => id === "hob-1.zones.500")).toEqual([]);
+    expect(de(port, "hob-1.zones.500")).toBe("Kochzone Mitte");
+  });
+
+  it("cleans the name a user gave a favourite before the folder takes it", async () => {
+    const port = new FakePort();
+    favourite(port, " Gläser\n und  Tassen ");
+    await new ApplianceSync(port).syncAppliances();
+    expect(port.objects.get("spueler-1.favorites.001")?.common?.name).toBe("Gläser und Tassen");
+  });
+
   it("forgets the folders of an appliance that left the account", async () => {
     const port = new FakePort();
     const status = [
@@ -12507,6 +12600,24 @@ describe("ApplianceSync: numbered parts have a folder of their own (H-15)", () =
       ]);
       expect(port.states.has("d.favorites.002.program")).toBe(false);
       expect([...port.objects.keys()].filter(id => /zone500|lengthX|zoneSelector/i.test(id))).toEqual([]);
+    });
+
+    it("keeps the channel of the favourites when a value changes its id within it", async () => {
+      const port = new FakePort();
+      seed(port, {
+        [`${NS}.d`]: { type: "device", common: { name: "D" }, native: { haId: "HA-1", type: "Dishwasher" } },
+        [`${NS}.d.favorites`]: { type: "channel", common: { name: "Favorites" }, native: {} },
+        [`${NS}.d.favorites.001`]: { type: "channel", common: { name: "x" }, native: { favorite: "001" } },
+        [`${NS}.d.favorites.001.functionality`]: {
+          type: "state",
+          common: { name: "x", role: "text", type: "string", read: true, write: true },
+          native: { bshKey: `${FAV}.Functionality` },
+        },
+      });
+      await new ApplianceSync(port).migrateRenamedStates();
+      expect(port.objects.has("d.favorites.001.functionality")).toBe(false);
+      expect(port.objects.has("d.favorites.001.action")).toBe(true);
+      expect(port.objects.has("d.favorites")).toBe(true);
     });
 
     it("touches a tree that already has the folders no more", async () => {

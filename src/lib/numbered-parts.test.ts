@@ -63,6 +63,8 @@ describe("numbered parts (H-15)", () => {
     "BSH.Common.Event.Favorite.001.ExternalTrigger",
     // the dosing tanks carry their number inside a name
     "LaundryCare.Washer.Setting.IDos1BaseLevel",
+    // so does a second wine compartment, with a value below it
+    "Refrigeration.Common.Setting.WineCompartment2.SetpointTemperature",
     // one value needs no folder
     "Refrigeration.Common.Setting.IceMaker.001.Enabled",
     "BSH.Common.Status.Program.All.Count.Started",

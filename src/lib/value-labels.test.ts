@@ -53,6 +53,11 @@ describe("hob values", () => {
     expect(ownValueLabel("Cooking.Hob.EnumType.PowerLevel.Boost2", "de")).toBe("Topf-Boost");
   });
 
+  it("labels a temperature step of a cooking or frying sensor in its degrees", () => {
+    expect(ownValueLabel("Cooking.Hob.EnumType.CookingSensorLevel.85dC", "de")).toBe("85 °C");
+    expect(ownValueLabel("Cooking.Hob.EnumType.FryingSensorLevel.320dF", "en")).toBe("320 °F");
+  });
+
   it("labels every frying sensor level", () => {
     for (const n of [1, 2, 3, 4, 5]) {
       expect(ownValueLabel(`Cooking.Hob.EnumType.FryingSensorLevel.Level0${n}`, "de")).toBe(`Stufe ${n}`);
