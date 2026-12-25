@@ -35,6 +35,10 @@
  * that pointed it at the new id itself in between finds nothing written twice). The controller does not touch an
  * alias when its target is deleted — without this, the alias points at nothing.
  *
+ * What is to carry is plain JSON ({@link PendingCarry}, round 204): `readCarry` resolves it before the delete, `writeCarry`
+ * writes it after the delete and hands back what could not be written. `datapoint-move.ts` keeps it in the new root in
+ * between, so neither an abort nor a refused write loses a room, a function or an alias.
+ *
  * Fleet master: `Entwicklung/.consistency-master/src/lib/enum-carry.ts`. Every adapter that moves
  * objects between ids carries this file and its test byte for byte — the release run (consistency
  * level 1) reports any difference. Change the master, then copy; never the copy. The file imports
@@ -156,24 +160,97 @@ export function aliasPlan(
 }
 
 /**
- * Points every planned alias at its new target — each read fresh, written only where it still names a moved id.
+ * What a carry still has to write, every new id resolved — plain JSON, so a move can keep it in an object until it is
+ * written.
+ */
+export interface PendingCarry {
+  /** enum id → (old id → new ids) */
+  enums: Record<string, Record<string, string[]>>;
+  /** alias id → (old id → new id) */
+  aliases: Record<string, Record<string, string>>;
+}
+
+/**
+ * Reads which enums and aliases hold an id that moves — before the delete, which takes the old ids out of every enum.
+ *
+ * @param adapter the adapter (object I/O)
+ * @param successors the new full ids of an id that moves, an empty list for one that stays
+ * @param unreadable called with what could not be read and why — the carry goes on without it unless this throws
+ * @returns what is to be written after the delete
+ */
+export async function readCarry(
+  adapter: EnumCarryAdapter,
+  successors: (memberId: string) => readonly string[],
+  unreadable: (what: string, err: unknown) => void,
+): Promise<PendingCarry> {
+  const pending: PendingCarry = { enums: {}, aliases: {} };
+  try {
+    const plan = carryPlan(await adapter.getForeignObjectsAsync("enum.*", "enum"), successors);
+    for (const [enumId, moves] of plan) {
+      pending.enums[enumId] = Object.fromEntries([...moves].map(([id, next]) => [id, [...next]]));
+    }
+  } catch (err) {
+    unreadable("Room and function assignments", err);
+  }
+  try {
+    const aliases = await adapter.getForeignObjectsAsync("alias.*", "state");
+    for (const aliasId of aliasPlan(aliases, successors).keys()) {
+      const target = (aliases?.[aliasId] as AliasObject).common?.alias?.id;
+      const named = typeof target === "string" ? [target] : Object.values(target as Record<string, unknown>);
+      pending.aliases[aliasId] = Object.fromEntries(
+        named
+          .filter((id): id is string => typeof id === "string" && successors(id).length > 0)
+          .map(id => [id, successors(id)[0]]),
+      );
+    }
+  } catch (err) {
+    unreadable("Aliases", err);
+  }
+  return pending;
+}
+
+/**
+ * Writes a carry after the delete: every enum and alias read fresh and written once. An enum or alias that is gone
+ * needs nothing; one whose read or write fails is named in a warning and handed back.
  *
  * @param adapter the adapter (object I/O, log)
- * @param plan the aliases read before the delete
- * @param successors the new full ids of an id that moves
+ * @param pending what is to be written
  * @param describeError the adapter's error-text helper
+ * @returns the enums that were written, and what is left to write
  */
-async function carryAliases(
+export async function writeCarry(
   adapter: EnumCarryAdapter,
-  plan: Map<string, unknown>,
-  successors: (id: string) => readonly string[],
+  pending: PendingCarry,
   describeError: (err: unknown) => string,
-): Promise<void> {
-  for (const [aliasId, planned] of plan) {
+): Promise<{ carried: CarriedEnum[]; left: PendingCarry }> {
+  const carried: CarriedEnum[] = [];
+  const left: PendingCarry = { enums: {}, aliases: {} };
+  for (const [enumId, moves] of Object.entries(pending.enums)) {
+    const newIds = [...new Set(Object.values(moves).flat())];
+    try {
+      const fresh = (await adapter.getForeignObjectAsync(enumId)) as (EnumObject & Record<string, unknown>) | null;
+      if (!fresh) {
+        continue;
+      }
+      const members = membersOf(fresh).filter(m => !Object.hasOwn(moves, m));
+      for (const id of newIds) {
+        if (!members.includes(id)) {
+          members.push(id);
+        }
+      }
+      await adapter.setForeignObject(enumId, { ...fresh, common: { ...fresh.common, members } });
+      carried.push({ enumId, newIds });
+    } catch (err) {
+      left.enums[enumId] = moves;
+      adapter.log.warn(`Assignment ${enumId} could not be carried to ${newIds.join(", ")}: ${describeError(err)}`);
+    }
+  }
+  for (const [aliasId, moves] of Object.entries(pending.aliases)) {
+    let target: unknown;
     try {
       const fresh = (await adapter.getForeignObjectAsync(aliasId)) as (AliasObject & Record<string, unknown>) | null;
       const alias = fresh?.common?.alias;
-      const target = followed(alias?.id, successors);
+      target = followed(alias?.id, id => (Object.hasOwn(moves, id) ? [moves[id]] : []));
       if (target !== undefined) {
         await adapter.setForeignObject(aliasId, {
           ...fresh,
@@ -181,9 +258,12 @@ async function carryAliases(
         });
       }
     } catch (err) {
-      adapter.log.warn(`Alias ${aliasId} could not follow to ${JSON.stringify(planned)}: ${describeError(err)}`);
+      left.aliases[aliasId] = moves;
+      const wanted = JSON.stringify(target ?? Object.values(moves));
+      adapter.log.warn(`Alias ${aliasId} could not follow to ${wanted}: ${describeError(err)}`);
     }
   }
+  return { carried, left };
 }
 
 /**
@@ -203,41 +283,11 @@ async function carry(
   describeError: (err: unknown) => string,
   subject: string,
 ): Promise<CarriedEnum[]> {
-  let plan = new Map<string, Map<string, readonly string[]>>();
-  try {
-    plan = carryPlan(await adapter.getForeignObjectsAsync("enum.*", "enum"), successors);
-  } catch (err) {
-    adapter.log.warn(`Room and function assignments${subject} could not be read: ${describeError(err)}`);
-  }
-  let aliases = new Map<string, unknown>();
-  try {
-    aliases = aliasPlan(await adapter.getForeignObjectsAsync("alias.*", "state"), successors);
-  } catch (err) {
-    adapter.log.warn(`Aliases${subject} could not be read: ${describeError(err)}`);
-  }
+  const pending = await readCarry(adapter, successors, (what, err) =>
+    adapter.log.warn(`${what}${subject} could not be read: ${describeError(err)}`),
+  );
   await remove();
-  const carried: CarriedEnum[] = [];
-  for (const [enumId, moves] of plan) {
-    const newIds = [...new Set([...moves.values()].flat())];
-    try {
-      const fresh = (await adapter.getForeignObjectAsync(enumId)) as (EnumObject & Record<string, unknown>) | null;
-      if (!fresh) {
-        continue;
-      }
-      const members = membersOf(fresh).filter(m => !moves.has(m));
-      for (const id of newIds) {
-        if (!members.includes(id)) {
-          members.push(id);
-        }
-      }
-      await adapter.setForeignObject(enumId, { ...fresh, common: { ...fresh.common, members } });
-      carried.push({ enumId, newIds });
-    } catch (err) {
-      adapter.log.warn(`Assignment ${enumId} could not be carried to ${newIds.join(", ")}: ${describeError(err)}`);
-    }
-  }
-  await carryAliases(adapter, aliases, successors, describeError);
-  return carried;
+  return (await writeCarry(adapter, pending, describeError)).carried;
 }
 
 /**

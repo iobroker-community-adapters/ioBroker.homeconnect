@@ -74,10 +74,10 @@ A sign-in page stays valid for an hour, and a restart forgets it. Switching the 
 
 ### Deleting datapoints
 
-When the adapter no longer provides a datapoint, it deletes it. Two options decide what happens to a datapoint you record (history, sql, influxdb):
+When the adapter no longer provides a datapoint, it deletes it. Two options decide what happens to one you record or another adapter uses:
 
-- **Delete datapoints with recording** (on by default) — off: a datapoint with recording stays and is counted in the log; check it manually.
-- **Delete the recorded data too** (off by default, shown while the first option is on) — each recording instance deletes the data of the datapoint first.
+- **Delete datapoints** (on by default) — off: a datapoint you record (history, sql, influxdb) or another adapter such as telegram uses stays, and the log names it.
+- **Delete the history data too** (off by default, shown while the first option is on) — the values of the datapoint stored in history, sql or influxdb are deleted as well.
 
 ## Updating from 1.x
 

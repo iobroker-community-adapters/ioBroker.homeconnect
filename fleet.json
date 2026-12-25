@@ -69,6 +69,9 @@
     "invalidSettings": {
       "accessMode": "api",
       "clientID": ""
+    },
+    "startStopsOnDefaults": {
+      "clientID": "Without the Client ID of the user's own developer application there is nothing to sign in with, so the start ends as a settings error."
     }
   },
   "fixtureLimits": [

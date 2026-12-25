@@ -181,9 +181,14 @@ describe("coveredBy — the write would change nothing", () => {
 });
 
 /** What the fleet's removal needs beside the database: the default options, a silent log, no timer (a stopping adapter). */
-const removalDefaults: Pick<KnownObjectsAdapter, "config" | "log" | "sendToAsync" | "setTimeout" | "clearTimeout"> = {
+const removalDefaults: Omit<
+  KnownObjectsAdapter,
+  "namespace" | "extendObject" | "setForeignObject" | "delObjectAsync" | "getObjectListAsync"
+> = {
   config: {},
   log: { info: () => undefined, debug: () => undefined },
+  getForeignObjectAsync: () => Promise.resolve(null),
+  getForeignStateAsync: () => Promise.resolve(null),
   sendToAsync: () => Promise.resolve(undefined),
   setTimeout: () => undefined,
   clearTimeout: () => undefined,

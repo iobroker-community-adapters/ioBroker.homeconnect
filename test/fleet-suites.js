@@ -13,6 +13,8 @@
 //                                       a button whose press deletes its own object is carried out (round 174) ·
 //                                       D4 the stop leaves every
 //                                       marker offline, every reason text `Unknown`, the sums at 0/false
+//   (R204-73)                          an adapter whose `common.mode` ends its own run (endsItsRun) has no quiet window: the
+//                                       suite waits for that end, and an adapter still there is the finding of D4
 //   (in the same start)                D3 the connection test answers `result` while the counterpart is there and `error` while it
 //                                       is cut — a test that answers from memory says `result` both times; a throttled
 //                                       test declares its spacing (`spacingMs`), the suite waits it between the two
@@ -76,6 +78,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert");
+const { isDeepStrictEqual } = require("node:util");
 // round 172 (R172-21): which counterpart a call belongs to — one reading, shared with test/network-hook.js
 const { privateHost, fits } = require("./counterparts.js");
 // round 187 (R187-15): what the device manager play types into a password field — the resource probe knows it as a secret
@@ -760,6 +763,22 @@ function recordFiles(dir, suffix, from = 0) {
   });
 }
 /**
+ * The records of a file another process appends to: every line written to its end. A read may meet the last line half
+ * written (round 204, dl-manager's CI run 51390395202: "Unterminated string in JSON"; measured on a tmpfs, a read ended at
+ * a multiple of 4096 bytes) — every writer ends its line with a line feed, so what stands behind the last one is not there
+ * yet and comes whole with the next read. A broken line in front of it throws.
+ *
+ * @param {string} text the file's text
+ * @returns {any[]} the records, line by line
+ */
+function jsonLines(text) {
+  return text
+    .slice(0, text.lastIndexOf("\n") + 1)
+    .split("\n")
+    .filter(Boolean)
+    .map(l => JSON.parse(l));
+}
+/**
  * The JSON lines of recordFiles, each with the `pid` (or time) its file name starts with.
  *
  * @param {string} dir RESOURCE_DIR
@@ -775,10 +794,7 @@ function recordLines(dir, suffix, from = 0) {
     } catch {
       return [];
     }
-    return text
-      .split("\n")
-      .filter(Boolean)
-      .map(l => ({ ...JSON.parse(l), pid: f.slice(0, -suffix.length) }));
+    return jsonLines(text).map(r => ({ ...r, pid: f.slice(0, -suffix.length) }));
   });
 }
 function protocolEvent(step, fields = {}) {
@@ -1033,6 +1049,32 @@ function protocolHarnessSpan() {
     }
   });
 }
+// Round 204 (R204-34, govee-smart 2026-12-22): an error thrown while the suites are set up leaves the global `it` patched
+// by @iobroker/testing; mocha then loads the file a second time and shows only "it() must NOT be called outside of a
+// suite()" — the run named no reason. What runs during the set-up therefore tells its error on stderr and throws it on.
+const TOLD = Symbol("fleet-suites told");
+/**
+ * The same function, its error on stderr — once, however many of these wrappers the error passes.
+ *
+ * @template {(...args: any[]) => any} F
+ * @param {F} setUp what runs while the suites are set up
+ * @returns {F} the wrapped function
+ */
+function loudly(setUp) {
+  const wrapped = (...args) => {
+    try {
+      return setUp(...args);
+    } catch (error) {
+      const thrown = Object(error);
+      if (!thrown[TOLD]) {
+        console.error(error);
+        Object.defineProperty(thrown, TOLD, { value: true });
+      }
+      throw error;
+    }
+  };
+  return /** @type {F} */ (wrapped);
+}
 // The template's `suite` with a start and an end per suite and one line per test (mocha's duration and verdict). The
 // template wraps its own suites with it and hands the wrapped one to this file (lab run 2026-10-31 22:25: without that,
 // 103 s of a 222 s D06 left events), which wraps it no second time. Round 165: the template hands its contract along —
@@ -1080,7 +1122,7 @@ function withProtocol(suite, contract) {
         const test = this.currentTest;
         protocolEvent("test", { title: test?.title, state: test?.state, s: (test?.duration ?? 0) / 1000 });
       });
-      body(() => protocolHarness(getHarness()));
+      loudly(body)(() => protocolHarness(getHarness()));
       after(function () {
         // a suite whose start failed before its own hook ran: the line of the one before it, then its own — its end
         // carries its own title (review 2026-11-02: it carried the one before it, and `analyse` set that suite to 0 s)
@@ -1678,10 +1720,11 @@ function calibrationGroup(declared) {
  *   has no peak without an error; without it, those with a peak)
  * @param {Record<string, string[]>} [shared] sharedCalls() of the calibration — counterparts one call fits together are
  *   never lowered in one installation (R173-12)
- * @returns {{ groups: { name: string, key: string, max: number, peak: number }[][], idle: string[], unreached: string[] }}
+ * @returns {{ groups: { name: string, key: string, max: number, peak: number }[][], idle: string[], unreached: string[], missing: { name: string, key: string }[] }}
  *   idle: windows a lane never held two calls in, error windows declared below two — nothing to lower, the run's own
  *   demand holds them; unreached (R172-20): the windows of every counterpart the calibration never called — unproven,
- *   the suite is red on each
+ *   the suite is red on each; missing (R204-27): the same windows as `{ name, key }`, which another value of the settings
+ *   may reach (settingsWays)
  */
 function pressPlan(peaks, declared, called = new Set(peaks.map(p => p.name)), shared = {}) {
   const most = new Map();
@@ -1740,15 +1783,176 @@ function pressPlan(peaks, declared, called = new Set(peaks.map(p => p.name)), sh
   };
   // R172-20 (2026-11-08: an SSDP search the fixture settings never start; krobi 14:07 asked why the adapter is not made to
   // keep to the standard): a window the calibration never called stays unproven — before, it left the plan without a word
-  const unreached = [];
+  const missing = [];
   for (const d of declared) {
     for (const key of new Set(d.limits.map(limitKey))) {
       if (!planned.has(`${d.name}\u0000${key}`)) {
-        unreached.push(`${d.name}: no call ${windowWords(key)} in the calibration`);
+        missing.push({ name: d.name, key });
       }
     }
   }
-  return { groups: [...groupsOf(byName), ...groupsOf(errorsByName)], idle, unreached };
+  return {
+    groups: [...groupsOf(byName), ...groupsOf(errorsByName)],
+    idle,
+    unreached: missing.map(unreachedLine),
+    missing,
+  };
+}
+
+/**
+ * R172-20: the line of a window no calibration called.
+ *
+ * @param {{ name: string, key: string }} w the window
+ * @returns {string} its line
+ */
+function unreachedLine(w) {
+  return `${w.name}: no call ${windowWords(w.key)} in the calibration`;
+}
+
+/**
+ * R204-27 (findings c475be7bb262, b31242b2f7f0, 7bb4c8a2454f, 83ae5459d22a — homeconnect 2026-12-17: the counterparts and
+ * the datapoints of its app access reached neither the press suite nor the inventory nor G8; measured 2026-12-18 over
+ * the fleet: 64 switches in the settings of 13 adapters, 59 of them only ever run on the fixture's value): every other
+ * value of every switch of the settings page — each `checkbox`, `select` and `radio` of admin/jsonConfig.json whose key
+ * the manifest's native carries. Way k sets every switch to its k-th other value, its last where it has fewer, so there
+ * are as many ways as the switch with the most values has others; a checkbox is flipped in every way.
+ *
+ * @param {string} adapterDir the adapter
+ * @param {Record<string, unknown>} fixture the native of the fixture (fixtureNative())
+ * @returns {Record<string, unknown>[]} the values each way sets on top of the fixture's native
+ */
+function settingsWays(adapterDir, fixture) {
+  const file = path.join(adapterDir, "admin", "jsonConfig.json");
+  if (!fs.existsSync(file)) {
+    return [];
+  }
+  const config = JSON.parse(fs.readFileSync(file, "utf8"));
+  /** @type {Record<string, unknown>} */
+  const native = JSON.parse(fs.readFileSync(path.join(adapterDir, "io-package.json"), "utf8")).native ?? {};
+  const has = (/** @type {object} */ o, /** @type {string} */ key) => Object.prototype.hasOwnProperty.call(o, key);
+  /** @type {(options: unknown) => unknown[]} */
+  const values = options =>
+    (Array.isArray(options) ? options : []).flatMap(o =>
+      o && typeof o === "object" ? (Array.isArray(o.items) ? values(o.items) : has(o, "value") ? [o.value] : []) : [],
+    );
+  /** @type {{ key: string, others: unknown[] }[]} */
+  const switches = [];
+  /** @type {(items: unknown) => void} */
+  const walk = items => {
+    if (!items || typeof items !== "object" || Array.isArray(items)) {
+      return;
+    }
+    for (const [key, item] of Object.entries(items)) {
+      if (!item || typeof item !== "object") {
+        continue;
+      }
+      if (item.items && typeof item.items === "object" && !Array.isArray(item.items)) {
+        walk(item.items);
+        continue;
+      }
+      if (!has(native, key)) {
+        continue;
+      }
+      const now = has(fixture, key) ? fixture[key] : native[key];
+      const others =
+        item.type === "checkbox"
+          ? [!now]
+          : ["select", "radio"].includes(item.type)
+            ? [...new Set(values(item.options))].filter(v => String(v) !== String(now))
+            : [];
+      if (others.length > 0) {
+        switches.push({ key, others });
+      }
+    }
+  };
+  walk(config.items);
+  const count = Math.max(0, ...switches.map(s => s.others.length));
+  return Array.from({ length: count }, (_, k) =>
+    Object.fromEntries(switches.map(s => [s.key, s.others[Math.min(k, s.others.length - 1)]])),
+  );
+}
+
+/**
+ * R204-73 (public-holidays, `schedule`): an adapter the host starts for one run — it does its work and stops itself. Its
+ * own end is no crash and no stop to wait for; every other adapter that ends by itself broke off.
+ *
+ * @param {string} adapterDir the adapter
+ * @returns {boolean} true for the `common.mode` `schedule` or `once`
+ */
+function endsItsRun(adapterDir) {
+  const { common } = JSON.parse(fs.readFileSync(path.join(adapterDir, "io-package.json"), "utf8"));
+  return ["schedule", "once"].includes(common?.mode);
+}
+
+/**
+ * Whether the run ended as {@link endsItsRun} says: `this.stop()` ends the process with exit code 0 (js-controller
+ * `_stop`); every other code and every signal broke it off.
+ *
+ * @param {{ adapterExit?: number | string }} harness the harness of the run
+ * @param {string} adapterDir the adapter
+ * @returns {boolean} true for the end of its own run
+ */
+function endedItsRun(harness, adapterDir) {
+  return harness.adapterExit === 0 && endsItsRun(adapterDir);
+}
+
+/**
+ * R204-27: a settings way in words, for a label.
+ *
+ * @param {Record<string, unknown>} way what settingsWays gave
+ * @returns {string} `key=value, …`
+ */
+function wayWords(way) {
+  return Object.entries(way)
+    .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+    .join(", ");
+}
+
+/**
+ * R204-27 (finding 53ed11ae0e25 of the lead, 2026-12-21: nut2 creates twelve variables writable with `enableSetVar` and
+ * read-only as shipped — the inventory held the fixture's form, the other one was dropped): what the starts in the other
+ * settings show beyond the inventory. An id the inventory lacks stands under its own name, another form of an id (its
+ * `type`, or its `common` without name and description) under `<id> [<the way>]` — ioBroker allows no `[` in an id, and
+ * the way's dots stand as `·`, so an id still splits at its dots. Each form of an id once, under the first way showing it.
+ *
+ * @param {Record<string, any>} inventory the objects of test/objects.inventory.json
+ * @param {{ way: Record<string, unknown>, objects: Record<string, any> }[]} runs each way with the objects it left
+ * @returns {Record<string, any>} the objects by key, sorted
+ */
+function otherSettingsObjects(inventory, runs) {
+  const bare = (/** @type {any} */ obj) => {
+    const common = { ...obj.common };
+    delete common.name;
+    delete common.desc;
+    return { type: obj.type, common };
+  };
+  /** @type {Map<string, object[]>} */
+  const forms = new Map(Object.entries(inventory).map(([id, obj]) => [id, [bare(obj)]]));
+  /** @type {[string, any][]} */
+  const found = [];
+  for (const { way, objects } of runs) {
+    for (const [id, obj] of Object.entries(objects)) {
+      const held = forms.get(id) ?? [];
+      if (held.some(form => isDeepStrictEqual(form, bare(obj)))) {
+        continue;
+      }
+      found.push([held.length > 0 ? `${id} [${wayWords(way).replaceAll(".", "·")}]` : id, obj]);
+      forms.set(id, [...held, bare(obj)]);
+    }
+  }
+  return Object.fromEntries(found.sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
+ * R204-27 (finding 53ed11ae0e25: homeconnect's app access without an app login asked no device, and the run was green):
+ * whether a start reached none of the counterparts the adapter declares — such a run shows nothing of its settings.
+ *
+ * @param {object[]} calls the calls of the start (limitCalls)
+ * @param {object[]} declared the counterparts of src/lib/api-limits.json
+ * @returns {boolean} false for an adapter that declares none
+ */
+function reachedNoCounterpart(calls, declared) {
+  return declared.length > 0 && !calls.some(c => declared.some(d => fits(c, d.match)));
 }
 
 /**
@@ -2223,7 +2427,7 @@ async function playDeviceManager(send) {
   return out;
 }
 
-module.exports = function fleetSuites(templateSuite, ctx) {
+module.exports = loudly(function fleetSuites(templateSuite, ctx) {
   const mutexProblem = workshopMutexProblem(ctx.ADAPTER_DIR);
   if (mutexProblem) {
     throw new Error(mutexProblem);
@@ -2303,6 +2507,7 @@ module.exports = function fleetSuites(templateSuite, ctx) {
   const declared = readDeclarations(ADAPTER_DIR);
   const manifest = require(path.join(ADAPTER_DIR, "io-package.json"));
   const takesMessages = Boolean(manifest.common?.messagebox || manifest.common?.supportedMessages);
+  const ownEnd = endsItsRun(ADAPTER_DIR);
   const own = l => l.from === `${ADAPTER}.0`;
   const loud = l => own(l) && !["debug", "silly"].includes(l.level);
   // D3 → D14: the error text of the cut connection test in the first language
@@ -2383,12 +2588,20 @@ module.exports = function fleetSuites(templateSuite, ctx) {
       harness = getHarness();
       await start(harness, FIRST_LANGUAGE, ...NET);
       const line = harness.getLogs().length;
-      // round 157 (fleet-suite audit F13): a loud line is the verdict at once — only a quiet run needs the whole window
-      await waitWindow("D7 a quiet run", QUIET_WINDOW_MS, () => harness.getLogs().slice(line).some(loud));
+      if (ownEnd) {
+        console.log(
+          `      common.mode "${manifest.common.mode}" ends its own run — no quiet window, the suite waits for that end`,
+        );
+        await waitWindow("the adapter ends its own run", QUIET_WINDOW_MS, () => harness.didAdapterStop(), 500);
+      } else {
+        // round 157 (fleet-suite audit F13): a loud line is the verdict at once — only a quiet run needs the whole window
+        await waitWindow("D7 a quiet run", QUIET_WINDOW_MS, () => harness.getLogs().slice(line).some(loud));
+      }
       quiet = harness
         .getLogs()
         .slice(line)
-        .filter(loud)
+        // the lines at info of a run that ends itself are its work, and js-controller's `Terminated (…)` at the end
+        .filter(l => loud(l) && !(ownEnd && l.level === "info"))
         .map(l => `${l.level}: ${l.message}`);
       objects = await dumpObjects(harness);
     });
@@ -2529,7 +2742,17 @@ module.exports = function fleetSuites(templateSuite, ctx) {
 
     it("stops with every marker offline, every reason Unknown and the sums at zero (D4)", async function () {
       this.timeout(STOP_MS + 30000);
-      await withinDeadline(harness.stopAdapter(), STOP_MS, "the adapter did not stop");
+      if (ownEnd) {
+        const what = harness.didAdapterStop()
+          ? `ended with ${harness.adapterExit}`
+          : `still runs ${QUIET_WINDOW_MS} ms after its start`;
+        assert.ok(
+          endedItsRun(harness, ADAPTER_DIR),
+          `common.mode "${manifest.common.mode}" ends its own run, and the adapter ${what}`,
+        );
+      } else {
+        await withinDeadline(harness.stopAdapter(), STOP_MS, "the adapter did not stop");
+      }
       const states = await dumpStates(harness);
       const wrong = [];
       const val = id => states[id]?.val;
@@ -3493,12 +3716,19 @@ module.exports = function fleetSuites(templateSuite, ctx) {
   }
   // R172-3: the press play, one counted installation — the calibration plays it with the declared table, each press group
   // with its lowered one; every phase ends as pressPhaseOver says, asked against the table of that installation.
-  // `mayHold`: a press group, whose adapter may hold its work back by a lowered window it keeps (R173-12)
-  async function playPress(harness, group, label, mayHold) {
+  // `mayHold`: a press group, whose adapter may hold its work back by a lowered window it keeps (R173-12); `native`
+  // (R204-27): the settings of a way settingsWays named, else the fixture's
+  async function playPress(
+    harness,
+    group,
+    label,
+    mayHold,
+    native = /** @type {Record<string, unknown> | undefined} */ (undefined),
+  ) {
     clearInstanceData(harness);
     countThisInstallation();
     const since = Date.now();
-    await resetInstanceNative(harness, await fixtureNative());
+    await resetInstanceNative(harness, native ?? (await fixtureNative()));
     await seedInstanceObjects(harness);
     await setSystemLanguage(harness, FIRST_LANGUAGE);
     // R172-19 (lab run 20261108-131719-662636-hand): a press group plays on the harness the calibration stopped — the
@@ -3522,7 +3752,14 @@ module.exports = function fleetSuites(templateSuite, ctx) {
       FIRST_START_MS,
       "the adapter did not start",
     );
-    await feedFixtures(harness);
+    // F6 (round 204, finding o17b5789a75b; R173-12 came back — homeconnect 20261215-181854-703556-hand, "only 0 of 2
+    // appliances came online" after 1:08:01): a press group answers its counterparts with a 500 or a lowered window the
+    // adapter rightly keeps, so the feed may wait for an answer it never gets — it runs alongside as under every wrong
+    // answer (feedAlongside, D6) and is awaited once the counterparts are back; the calibration answers right and awaits it
+    const fed = mayHold ? feedAlongside(feedFixtures, harness) : undefined;
+    if (!fed) {
+      await feedFixtures(harness);
+    }
     await restarts.done;
     // R173-12 (govee 2026-11-10: it subscribes at the end of its start, the calibration's commands came before and none
     // reached it): the commands after the adapter's work, as every other suite's start waits for it — a pressed adapter
@@ -3548,6 +3785,9 @@ module.exports = function fleetSuites(templateSuite, ctx) {
     }
     const back = Date.now();
     await waitWindow(`${label}: the counterparts back`, PRESS_DEADLINE_MS, pressedOrQuiet(group, back, back));
+    if (fed) {
+      await feedEnded(fed, `${label}: the press`);
+    }
     await restartAsTheHost(harness, null, `${label}: a restart like the host's`, PRESS_HOOK, ...NET);
     // R173-12 (homeconnect 2026-11-10: "only 0 of 2 appliances came online" after it held its day window over the restart):
     // no fixtures fed after the restart — feeding may wait for fresh values, which a window the adapter rightly holds forbids
@@ -3558,8 +3798,10 @@ module.exports = function fleetSuites(templateSuite, ctx) {
   }
 
   suite("every limit holds when it is pressed", getHarness => {
-    /** @type {{ groups: { name: string, key: string, max: number, peak: number }[][], idle: string[], unreached: string[] }} */
-    let plan = { groups: [], idle: [], unreached: [] };
+    /** @type {{ groups: { name: string, key: string, max: number, peak: number }[][], idle: string[], unreached: string[], missing: { name: string, key: string }[] }} */
+    let plan = { groups: [], idle: [], unreached: [], missing: [] };
+    /** @type {{ group: { name: string, key: string, max: number, peak: number }[], native?: Record<string, unknown> }[]} */
+    let presses = [];
     const pressed = [];
     // the suite's first start — its verdict reads its own installations only, never an earlier suite's (RUN_WIDE)
     let from = Infinity;
@@ -3567,7 +3809,8 @@ module.exports = function fleetSuites(templateSuite, ctx) {
       if (NET.length === 0 || !fs.existsSync(API_LIMITS_FILE)) {
         return;
       }
-      const installation = FIRST_START_MS + 4 * PRESS_DEADLINE_MS + 2 * STOP_MS + 60000;
+      // F6 (round 204): a press group's feed may be awaited up to one START_MS after the counterparts are back
+      const installation = FIRST_START_MS + 4 * PRESS_DEADLINE_MS + 2 * STOP_MS + START_MS + 60000;
       this.timeout(installation + 60000);
       const harness = getHarness();
       try {
@@ -3588,8 +3831,53 @@ module.exports = function fleetSuites(templateSuite, ctx) {
           ),
           sharedCalls(declaredLimits(), measured),
         );
-        this.timeout((plan.groups.length + 1) * installation + 60000);
-        for (const group of plan.groups) {
+        presses = plan.groups.map(group => ({ group }));
+        // R204-27: a window the fixture settings never reach is calibrated and pressed in the other values of the
+        // settings (settingsWays), one calibration per way until every window is reached
+        const windowId = (/** @type {{ name: string, key: string }} */ w) => `${w.name}\u0000${w.key}`;
+        const fixture = await fixtureNative();
+        const ways = plan.missing.length > 0 ? settingsWays(ADAPTER_DIR, fixture) : [];
+        for (const [k, way] of ways.entries()) {
+          if (plan.missing.length === 0) {
+            break;
+          }
+          this.timeout((presses.length + k + 2) * installation + 60000);
+          const native = { ...(await fixtureNative(way)), ...way };
+          const calibration = await playPress(
+            harness,
+            calibrationGroup(declaredLimits()),
+            `calibration, settings ${wayWords(way)}`,
+            false,
+            native,
+          );
+          const seen = limitCalls(RESOURCE_DIR, readCalls(calibration.since), false, calibration.since).filter(
+            c => c.install === calibration.install,
+          );
+          const wayPlan = pressPlan(
+            peaksOf(seen, () => declaredLimits(), PRESS_DEADLINE_MS),
+            declaredLimits(),
+            new Set(
+              declaredLimits()
+                .filter(d => seen.some(c => fits(c, d.match)))
+                .map(d => d.name),
+            ),
+            sharedCalls(declaredLimits(), seen),
+          );
+          const open = new Set(plan.missing.map(windowId));
+          const still = new Set(wayPlan.missing.map(windowId));
+          presses.push(
+            ...wayPlan.groups
+              .map(group => group.filter(w => open.has(windowId(w))))
+              .filter(group => group.length > 0)
+              .map(group => ({ group, native })),
+          );
+          const names = new Set(plan.missing.filter(w => !still.has(windowId(w))).map(w => w.name));
+          plan.idle.push(...wayPlan.idle.filter(line => names.has(line.split(": ")[0])));
+          plan.missing = plan.missing.filter(w => still.has(windowId(w)));
+          plan.unreached = plan.missing.map(unreachedLine);
+        }
+        this.timeout((presses.length + 1) * installation + 60000);
+        for (const { group, native } of presses) {
           const press = {};
           for (const w of group) {
             press[w.name] = { ...press[w.name], [w.key]: w.max };
@@ -3601,7 +3889,7 @@ module.exports = function fleetSuites(templateSuite, ctx) {
             fs.writeFileSync(PRESS_ERRORS_FILE, JSON.stringify(pressedMatches(declaredLimits(), group)));
             fs.writeFileSync(FAULT_FLAG, "500press");
           }
-          const { install } = await playPress(harness, group, "pressed", true);
+          const { install } = await playPress(harness, group, "pressed", true, native);
           fs.rmSync(FAULT_FLAG, { force: true });
           fs.rmSync(PRESS_ERRORS_FILE, { force: true });
           pressed.push({ group, install });
@@ -3634,8 +3922,11 @@ module.exports = function fleetSuites(templateSuite, ctx) {
         plan.groups.length + plan.idle.length > 0,
         "the calibration called no declared counterpart — nothing measured, nothing pressed",
       );
-      // R172-20: the press play starts the adapter with fixtureNative() — those settings reach every declared counterpart
-      const wrong = plan.unreached.map(line => `${line} — never pressed, the fixture settings never reach it`);
+      // R172-20: the press play starts the adapter with fixtureNative(); R204-27: a window those settings never reach
+      // with every other value of the settings page (settingsWays) — what none of them reaches is unproven
+      const wrong = plan.unreached.map(
+        line => `${line} — never pressed, neither the fixture settings nor another value of its settings reach it`,
+      );
       for (const { group, install } of pressed) {
         const calls = limitCalls(RESOURCE_DIR, readCalls(from), false, from).filter(c => c.install === install);
         const pids = [...new Set(calls.map(c => c.pid))];
@@ -3643,7 +3934,7 @@ module.exports = function fleetSuites(templateSuite, ctx) {
         const table = tablesOf(RESOURCE_DIR, calls, lowered(declaredLimits(), group))(install);
         wrong.push(...pressVerdict(calls, group, table, unloaded).map(line => `installation ${install}: ${line}`));
       }
-      assert.strictEqual(pressed.length, plan.groups.length, "a press installation did not run to its end");
+      assert.strictEqual(pressed.length, presses.length, "a press installation did not run to its end");
       assert.deepStrictEqual(wrong, [], `every declared window pressed at a lowered maximum:\n${wrong.join("\n")}`);
     });
   });
@@ -3790,7 +4081,8 @@ module.exports = function fleetSuites(templateSuite, ctx) {
       );
     });
   });
-};
+});
+module.exports.loudly = loudly;
 module.exports.workshopMutexProblem = workshopMutexProblem;
 module.exports.withProtocol = withProtocol;
 module.exports.timed = timed;
@@ -3827,6 +4119,11 @@ module.exports.overLimits = overLimits;
 module.exports.pressPlan = pressPlan;
 module.exports.sharedCalls = sharedCalls;
 module.exports.calibrationGroup = calibrationGroup;
+module.exports.settingsWays = settingsWays;
+module.exports.wayWords = wayWords;
+module.exports.endedItsRun = endedItsRun;
+module.exports.otherSettingsObjects = otherSettingsObjects;
+module.exports.reachedNoCounterpart = reachedNoCounterpart;
 module.exports.pressVerdict = pressVerdict;
 module.exports.pressPhaseOver = pressPhaseOver;
 module.exports.pressesErrors = pressesErrors;
@@ -3839,6 +4136,7 @@ module.exports.installAt = installAt;
 module.exports.tablesOf = tablesOf;
 module.exports.lowered = lowered;
 module.exports.recordFiles = recordFiles;
+module.exports.jsonLines = jsonLines;
 module.exports.recordLines = recordLines;
 module.exports.stateText = stateText;
 module.exports.leftBehind = leftBehind;

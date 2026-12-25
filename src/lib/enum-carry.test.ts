@@ -4,6 +4,8 @@ import {
   enumsHolding,
   moveAllWithEnums,
   moveWithEnums,
+  readCarry,
+  writeCarry,
   type EnumCarryAdapter,
 } from "./enum-carry";
 
@@ -396,5 +398,77 @@ describe("moveAllWithEnums", () => {
     const failing = fakeStore({}, { aliasListFails: true });
     await moveAllWithEnums(failing.adapter, below, () => Promise.resolve(), errText);
     expect(failing.warn.mock.calls).toEqual([["Aliases could not be read: [via helper] db down"]]);
+  });
+});
+
+describe("readCarry and writeCarry", () => {
+  const below = (id: string): string[] => (id.startsWith("a.0.x") ? [id.replace("a.0.x", "a.0.z"), "a.0.extra"] : []);
+  const enums = (): Enums => ({
+    "enum.rooms.living": { common: { members: ["a.0.x", "a.0.b", "a.0.x.y"] } },
+    "enum.rooms.other": { common: { members: ["a.0.b"] } },
+  });
+  const aliases = (): Store => ({
+    "alias.0.plain": userAlias("a.0.x.y"),
+    "alias.0.split": userAlias({ read: "a.0.x", write: "a.0.b" }),
+    "alias.0.other": userAlias("a.0.b"),
+  });
+
+  it("names what is to be written as plain JSON, every new id resolved — an alias gets the first one alone", async () => {
+    const { adapter, order } = fakeStore(enums(), { aliases: aliases() });
+    const pending = await readCarry(adapter, below, () => expect.unreachable());
+    expect(JSON.parse(JSON.stringify(pending))).toEqual({
+      enums: { "enum.rooms.living": { "a.0.x": ["a.0.z", "a.0.extra"], "a.0.x.y": ["a.0.z.y", "a.0.extra"] } },
+      aliases: { "alias.0.plain": { "a.0.x.y": "a.0.z.y" }, "alias.0.split": { "a.0.x": "a.0.z" } },
+    });
+    expect(order).toEqual(["list enum.*", "list alias.*"]);
+  });
+
+  it("names each part it cannot read and goes on, or ends with what the caller throws", async () => {
+    const { adapter } = fakeStore(enums(), { aliases: aliases(), listFails: true, aliasListFails: true });
+    const named: string[] = [];
+    expect(await readCarry(adapter, below, (what, err) => named.push(`${what}: ${errText(err)}`))).toEqual({
+      enums: {},
+      aliases: {},
+    });
+    expect(named).toEqual(["Room and function assignments: [via helper] db down", "Aliases: [via helper] db down"]);
+    await expect(
+      readCarry(adapter, below, what => {
+        throw new Error(what);
+      }),
+    ).rejects.toThrow("Room and function assignments");
+  });
+
+  it("hands back exactly what it could not write, and a second write of that finishes the carry", async () => {
+    const failing = { aliases: aliases(), writeFails: true, aliasWriteFails: true };
+    const { adapter, store, aliases: held, warn } = fakeStore(enums(), failing);
+    const pending = await readCarry(adapter, below, () => expect.unreachable());
+    const first = await writeCarry(adapter, pending, errText);
+    expect(first).toEqual({ carried: [], left: pending });
+    expect(warn).toHaveBeenCalledTimes(3);
+    failing.writeFails = false;
+    const second = await writeCarry(adapter, first.left, errText);
+    expect(second.carried).toEqual([{ enumId: "enum.rooms.living", newIds: ["a.0.z", "a.0.extra", "a.0.z.y"] }]);
+    expect(second.left).toEqual({ enums: {}, aliases: pending.aliases });
+    failing.aliasWriteFails = false;
+    expect(await writeCarry(adapter, second.left, errText)).toEqual({ carried: [], left: { enums: {}, aliases: {} } });
+    expect(store["enum.rooms.living"].common.members).toEqual(["a.0.b", "a.0.z", "a.0.extra", "a.0.z.y"]);
+    expect(held["alias.0.plain"]).toEqual(userAlias("a.0.z.y"));
+    expect(held["alias.0.split"]).toEqual(userAlias({ read: "a.0.z", write: "a.0.b" }));
+  });
+
+  it("needs nothing for an enum or an alias that is gone, and names an alias it cannot even read", async () => {
+    const { adapter, order, warn } = fakeStore({});
+    const gone = {
+      enums: { "enum.rooms.gone": { "a.0.x": ["a.0.z"] } },
+      aliases: { "alias.0.gone": { "a.0.x": "a.0.z" } },
+    };
+    expect(await writeCarry(adapter, gone, errText)).toEqual({ carried: [], left: { enums: {}, aliases: {} } });
+    expect(order.filter(step => step.startsWith("write"))).toEqual([]);
+    adapter.getForeignObjectAsync = () => Promise.reject(new Error("db down"));
+    expect((await writeCarry(adapter, gone, errText)).left).toEqual(gone);
+    expect(warn.mock.calls.flat()).toEqual([
+      "Assignment enum.rooms.gone could not be carried to a.0.z: [via helper] db down",
+      'Alias alias.0.gone could not follow to ["a.0.z"]: [via helper] db down',
+    ]);
   });
 });

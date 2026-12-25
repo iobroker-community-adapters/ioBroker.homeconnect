@@ -501,6 +501,17 @@ describe("FakeAdapter — states as js-controller 7.2.5", () => {
     expect(Object.keys(await fake.getStatesAsync("demo.0"))).toEqual([]);
   });
 
+  it("reads the states of a list of ids as copies, null for one without a value", async () => {
+    const fake = new FakeAdapter({ objects: { b: state() } });
+    fake.states.set("demo.0.a", { val: { n: 1 }, ack: true });
+    fake.states.set("other.0.a", { val: 9, ack: true });
+    const read = await fake.getForeignStatesAsync(["demo.0.a", "demo.0.b", "other.0.a"]);
+    expect(Object.keys(read)).toEqual(["demo.0.a", "demo.0.b", "other.0.a"]);
+    expect([read["demo.0.b"], read["other.0.a"]?.val]).toEqual([null, 9]);
+    (read["demo.0.a"]?.val as unknown as Record<string, unknown>).n = 2;
+    expect(fake.states.get("demo.0.a")?.val).toEqual({ n: 1 });
+  });
+
   it("records own state subscriptions as full patterns and ends them, and ends a foreign object subscription", async () => {
     const fake = new FakeAdapter();
     await fake.subscribeStatesAsync("a.*");
@@ -644,6 +655,198 @@ describe("FakeAdapter — files, intervals, features and the stop", () => {
   });
 });
 
+/**
+ * The members of `ioBroker.Adapter` the ports of the fleet call, typed as the ports type them (round 204, finding
+ * o4bf0405c01b: govee-smart's snapshot store needed the view and the file delete, the stand-in carried neither).
+ */
+interface FleetPort {
+  /** A view of the design `system`. */
+  getObjectViewAsync(
+    design: "system",
+    search: "device",
+    params: { startkey: string; endkey: string },
+  ): Promise<{ rows: Array<{ id: string; value: { native?: Record<string, unknown> } | null }> } | null | undefined>;
+  /** A file or a folder deleted. */
+  delFileAsync(meta: string, name: string): Promise<void>;
+  /** The devices of the instance. */
+  getDevicesAsync(): Promise<ioBroker.DeviceObject[]>;
+  /** The states below a device and a channel. */
+  getStatesOfAsync(parentDevice: string, parentChannel: string): Promise<ioBroker.StateObject[]>;
+  /** One foreign state. */
+  getForeignStateAsync(id: string): Promise<ioBroker.State | null | undefined>;
+  /** One foreign state written. */
+  setForeignStateAsync(id: string, state: ioBroker.SettableState): Promise<unknown>;
+  /** A foreign object merged. */
+  extendForeignObject(id: string, patch: ioBroker.PartialObject): Promise<unknown>;
+  /** Foreign objects of one type. */
+  getForeignObjects(pattern: string, type: ioBroker.ObjectType): Promise<Record<string, ioBroker.Object>>;
+  /** A foreign state subscribed. */
+  subscribeForeignStates(pattern: string): void;
+  /** A foreign subscription ended. */
+  unsubscribeForeignStates(pattern: string): void;
+  /** A wait. */
+  delay: (ms: number) => Promise<void>;
+  /** The system language. */
+  language?: ioBroker.Languages;
+  /** The adapter's version. */
+  readonly version?: string;
+}
+
+describe("FakeAdapter — what the ports of the fleet call", () => {
+  /**
+   * A fake with objects of every kind the views read, in and out of the instance.
+   *
+   * @returns the adapter
+   */
+  function tree(): FakeAdapter {
+    const fake = new FakeAdapter({
+      objects: {
+        "lamp.one": { type: "device", common: { name: "1" }, native: { sku: "H1" } },
+        "lamp.one.on": state(),
+        "lamp.one.light.bri": state(),
+        "lamp.one.light": { type: "channel", common: { name: "l" } },
+        "lamp.two": { type: "device", common: { name: "2" } },
+        "lamp.two.on": state(),
+        "a_b.c_d.x": state(),
+        top: state(),
+      },
+    });
+    fake.objects.set("demo.1.lamp", { type: "device", common: { name: "other" }, _id: "demo.1.lamp" });
+    return fake;
+  }
+
+  it("is a port typed like the fleet's ports, without a cast", async () => {
+    const port: FleetPort = new FakeAdapter({ language: "de", version: "1.2.3" });
+    expect([port.language, port.version]).toEqual(["de", "1.2.3"]);
+    expect(await port.getDevicesAsync()).toEqual([]);
+    expect([new FakeAdapter().language, new FakeAdapter().version]).toEqual([undefined, undefined]);
+  });
+
+  it("runs a view of the design system between the keys, both included, sorted, each row a copy", async () => {
+    const fake = tree();
+    const all = await fake.getObjectViewAsync("system", "device", null);
+    expect(all.rows.map(row => row.id)).toEqual(["demo.0.lamp.one", "demo.0.lamp.two", "demo.1.lamp"]);
+    const own = await fake.getObjectViewAsync("system", "device", { startkey: "demo.0.", endkey: "demo.0.香" });
+    expect(own.rows.map(row => row.id)).toEqual(["demo.0.lamp.one", "demo.0.lamp.two"]);
+    expect(own.rows[0].value.native).toEqual({ sku: "H1" });
+    (own.rows[0].value.common as Record<string, unknown>).name = "changed";
+    expect(commonOf(fake, "demo.0.lamp.one")?.name).toBe("1");
+    const range = await fake.getObjectViewAsync("system", "state", {
+      startkey: "demo.0.lamp.one.on",
+      endkey: "demo.0.top",
+    });
+    expect(range.rows.map(row => row.id)).toEqual(["demo.0.lamp.one.on", "demo.0.lamp.two.on", "demo.0.top"]);
+    const one = await fake.getObjectViewAsync("system", "state", { startkey: "demo.0.top", endkey: "demo.0.top" });
+    expect(one.rows.map(row => row.id)).toEqual(["demo.0.top"]);
+    const from = await fake.getObjectViewAsync("system", "channel", { startkey: "demo.0.lamp.one.light" });
+    expect(from.rows.map(row => row.id)).toEqual(["demo.0.lamp.one.light"]);
+  });
+
+  it("refuses a view of another design and one it does not hold, as js-controller refuses one it does not know", async () => {
+    const fake = tree();
+    await expect(fake.getObjectViewAsync("custom", "state", {})).rejects.toThrow('Cannot find view "custom"');
+    await expect(fake.getObjectViewAsync("system", "user", {})).rejects.toThrow(
+      'Cannot find search "user" in "system"',
+    );
+  });
+
+  it("reads the devices of the instance and the states below a device and a channel as js-controller does", async () => {
+    const fake = tree();
+    fake.objects.set("abc.0.dev", { type: "device", common: { name: "a" }, _id: "abc.0.dev" });
+    expect((await fake.getDevicesAsync()).map(device => device._id)).toEqual(["demo.0.lamp.one", "demo.0.lamp.two"]);
+    const ids = async (device?: string, channel?: string): Promise<string[]> =>
+      (await fake.getStatesOfAsync(device, channel)).map(obj => obj._id);
+    expect(await ids()).toEqual([
+      "demo.0.a_b.c_d.x",
+      "demo.0.lamp.one.light.bri",
+      "demo.0.lamp.one.on",
+      "demo.0.lamp.two.on",
+      "demo.0.top",
+    ]);
+    expect(await ids("lamp")).toEqual(["demo.0.lamp.one.light.bri", "demo.0.lamp.one.on", "demo.0.lamp.two.on"]);
+    expect(await ids("lamp.one")).toEqual([]); // the device's dot made `_`
+    expect(await ids("a.b", "c.d")).toEqual(["demo.0.a_b.c_d.x"]);
+    expect(await ids("demo.0.a?b", "demo.0.a_b.c.d")).toEqual(["demo.0.a_b.c_d.x"]);
+    expect(await ids("", "a_b")).toEqual(["demo.0.a_b.c_d.x"]);
+    expect(await ids(undefined, "top")).toEqual([]);
+  });
+
+  it("reads the objects of one type below a pattern, the states alone without a type", async () => {
+    const fake = tree();
+    const states = ["demo.0.lamp.one.on", "demo.0.lamp.one.light.bri"];
+    expect(Object.keys(await fake.getForeignObjects("demo.0.lamp.one*"))).toEqual(states);
+    expect(Object.keys(await fake.getForeignObjectsAsync("demo.0.lamp.one*"))).toEqual(states);
+    expect(Object.keys(await fake.getForeignObjects("demo.0.lamp.one*", "channel"))).toEqual(["demo.0.lamp.one.light"]);
+    expect(Object.keys(await fake.getForeignObjectsAsync("demo.0.lamp.one*", "device"))).toEqual(["demo.0.lamp.one"]);
+  });
+
+  it("writes and reads a foreign state as an own one, and merges into a foreign object", async () => {
+    const fake = new FakeAdapter();
+    expect(await fake.setForeignStateAsync("other.0.x", { val: 1, ack: true })).toBe("other.0.x");
+    expect(await fake.getForeignStateAsync("other.0.x")).toMatchObject({
+      val: 1,
+      ack: true,
+      from: "system.adapter.demo.0",
+      user: "system.user.admin",
+    });
+    expect(await fake.getForeignStateAsync("other.0.none")).toBeNull();
+    await expect(fake.setForeignStateAsync("other.0.x", {})).rejects.toThrow("contains no properties");
+    expect(await fake.setForeignStateAsync("other.0.y", 2, true)).toBe("other.0.y");
+    expect(fake.states.get("other.0.y")).toMatchObject({ val: 2, ack: true });
+    expect(await fake.extendForeignObject("other.0.x", { common: { name: "n" } })).toEqual({ id: "other.0.x" });
+    expect(commonOf(fake, "other.0.x")?.name).toBe("n");
+  });
+
+  it("records foreign state subscriptions, one or a list, and ends them", () => {
+    const fake = new FakeAdapter();
+    fake.subscribeForeignStates("alias.0.*");
+    fake.subscribeForeignStates(["a.0.x", "b.0.y"]);
+    fake.unsubscribeForeignStates("never");
+    expect(fake.foreignStateSubscriptions).toEqual(["alias.0.*", "a.0.x", "b.0.y"]);
+    fake.unsubscribeForeignStates(["a.0.x", "alias.0.*"]);
+    expect(fake.foreignStateSubscriptions).toEqual(["b.0.y"]);
+  });
+
+  it("deletes a file or a folder with everything in it, a leading and a trailing slash dropped, and refuses nothing", async () => {
+    const fake = new FakeAdapter();
+    fake.files.set("demo/a.json", { file: "a" });
+    fake.files.set("demo/snap/x.json", { file: "x" });
+    fake.files.set("demo/snap/deeper/y.json", { file: "y" });
+    fake.files.set("demo/snapshot.json", { file: "s" });
+    fake.files.set("other/a.json", { file: "o" });
+    await fake.delFileAsync(null, "/a.json");
+    expect(fake.files.has("demo/a.json")).toBe(false);
+    await fake.delFileAsync("demo", "snap/");
+    expect([...fake.files.keys()]).toEqual(["demo/snapshot.json", "other/a.json"]);
+    await expect(fake.delFileAsync("demo", "a.json")).rejects.toThrow("Not exists");
+    await expect(fake.delFileAsync("demo", "snap")).rejects.toThrow("Not exists");
+  });
+
+  it("waits on a timer of its own, ends when the test runs it, and never once the stop began", async () => {
+    const fake = new FakeAdapter();
+    let waited = false;
+    const wait = fake.delay(250).then(() => {
+      waited = true;
+    });
+    expect(fake.timers).toEqual([expect.objectContaining({ ms: 250, interval: false })]);
+    await Promise.resolve();
+    expect(waited).toBe(false);
+    fake.runTimers();
+    await wait;
+    expect(waited).toBe(true);
+    let late = false;
+    void fake.delay(10).then(() => {
+      late = true;
+    });
+    fake.on("unload", () => fake.runTimers());
+    await fake.stop();
+    void fake.delay(5);
+    await Promise.resolve();
+    expect(late).toBe(false);
+    expect(fake.lines).toContainEqual({ level: "warn", message: "delay called, but adapter is shutting down" });
+  });
+});
+
 describe("the masters every adapter carries, on the FakeAdapter", () => {
   it("removeObject keeps a recorded datapoint while the first deletion option is off", async () => {
     const fake = new FakeAdapter({
@@ -663,9 +866,11 @@ describe("the masters every adapter carries, on the FakeAdapter", () => {
       objects: { s: recorded },
       config: { deleteRecordedStates: true, deleteRecordedHistory: true },
     });
+    fake.objects.set("system.adapter.history.0", { type: "instance", common: { getHistory: true }, native: {} });
+    fake.states.set("system.adapter.history.0.alive", { val: true, ack: true });
     await removeObject(fake, "s");
     expect(fake.sent.map(sent => [sent.instance, sent.command, sent.message])).toEqual([
-      ["history.0", "deleteAll", [{ id: "demo.0.s" }]],
+      ["history.0", "deleteAll", { id: "demo.0.s" }],
     ]);
     expect(fake.objects.has("demo.0.s")).toBe(false);
   });

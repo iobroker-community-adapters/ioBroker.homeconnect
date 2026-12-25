@@ -2757,7 +2757,7 @@ describe("Homeconnect port wiring", () => {
       expect(a.extendObject.mock.calls.map(c => c[0])).toEqual(["fridge.status.plain"]);
       vi.advanceTimersByTime(2_000);
       expect(ctx.i.log.info).toHaveBeenCalledWith(
-        "Object tree updated: removed 1 datapoint(s), kept 1 datapoint(s) with recording (history.0) — please check them manually",
+        "Kept 1 datapoint the adapter no longer provides, used by history.0: fridge.status.recorded — please check it manually",
       );
     } finally {
       vi.useRealTimers();

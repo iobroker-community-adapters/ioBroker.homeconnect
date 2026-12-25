@@ -26,7 +26,9 @@
  * ts, q, from, user, lc and a comment as the states database writes it; `setStateChanged` writes only when the value or
  * a field the new state names differs; `setObjectNotExists` creates only a missing object and sets the value of its
  * `common.def`; `getStates` reads every state object of the pattern with its value or null; `getAdapterObjects` the
- * folders, devices, channels and states of the instance; files lie in `files`, `readDir` needs their meta object. An own
+ * folders, devices, channels and states of the instance; `getObjectView` runs the views of the design `system` that emit
+ * an object of their type by its id, `getDevices` and `getStatesOf` read through it; files lie in `files`, `readDir`
+ * needs their meta object, `delFile` deletes a file or a folder with everything in it; `delay` waits on a timer. An own
  * id gets the namespace as js-controller's `fixId` puts it in front. Timers and intervals fire only when the test runs
  * them; `stop` hands `unload` its end and ends there or after the stop timeout; messages are answered by `answer`;
  * events reach their listeners only through `emit`. The objects it returns have the form of `ioBroker.Object`, as
@@ -66,6 +68,26 @@ export interface FakeTimer {
   fired: boolean;
   /** An interval: it fires at every run until it is cleared. */
   interval: boolean;
+}
+
+/** The range of a list of objects. */
+export interface FakeRange {
+  /** The first id. */
+  startkey: string;
+  /** The last id. */
+  endkey: string;
+}
+
+/** What a delete takes. */
+export interface FakeDeleteOptions {
+  /** Whether the children go as well. */
+  recursive?: boolean;
+}
+
+/** What a message takes. */
+export interface FakeSendOptions {
+  /** How long the caller waits, in ms. */
+  timeout: number;
 }
 
 /** A message the fake adapter sent to another instance. */
@@ -146,6 +168,10 @@ export interface FakeAdapterOptions {
   readonly objects?: Record<string, unknown>;
   /** The instance settings. */
   readonly config?: Record<string, unknown>;
+  /** The system language js-controller reads at the start, none unless given. */
+  readonly language?: ioBroker.Languages;
+  /** The adapter's version, none unless given. */
+  readonly version?: string;
   /** Any other option of the adapter base. */
   readonly [option: string]: unknown;
 }
@@ -213,6 +239,25 @@ const COMPARED = ["ack", "q", "ts", "c", "expire", "from", "user"] as const;
 
 /** The object types `getAdapterObjects` returns, in its order. */
 const ADAPTER_SCOPED = ["folder", "device", "channel", "state"] as const;
+
+/**
+ * The views of js-controller 7.2.5's design `system` (packages/controller/io-package.json) that emit an object of their
+ * type by its id — the ones the fake holds; the views by name (group, user, config), of `custom` and `instanceStats` it
+ * does not.
+ */
+const FAKE_VIEWS: readonly string[] = [
+  "host",
+  "adapter",
+  "instance",
+  "meta",
+  "device",
+  "channel",
+  "state",
+  "folder",
+  "enum",
+  "script",
+  "chart",
+];
 
 /**
  * Whether a value is an object with named fields.
@@ -330,14 +375,25 @@ export class FakeAdapter implements KnownObjectsAdapter, StartFailureAdapter {
   public readonly subscriptions: string[] = [];
   /** Every own pattern subscribed with `subscribeStatesAsync`, as a full pattern. */
   public readonly stateSubscriptions: string[] = [];
+  /** Every pattern subscribed with `subscribeForeignStates`. */
+  public readonly foreignStateSubscriptions: string[] = [];
+  /** The system language — `language` of the options. */
+  public language?: ioBroker.Languages;
+  /** The adapter's version — `version` of the options. */
+  public version?: string;
   /** Every stop the adapter asked for, in order. */
   public readonly stops: FakeStop[] = [];
   /** How the stop ended the process, once it did ({@link FakeAdapter.stop}). */
   public termination?: FakeTermination;
   /** What `getCertificatesAsync` answers. */
   public certificates: unknown = undefined;
-  /** The answer of another instance to a message — every recording instance confirms `deleteAll` unless set. */
-  public answer: (message: FakeMessage) => unknown = () => ({ success: true });
+  /**
+   * The answer of another instance to a message — every recording instance confirms `deleteAll` unless set.
+   *
+   * @param _message the message
+   * @returns the answer
+   */
+  public answer: (message: FakeMessage) => unknown = _message => ({ success: true });
   /** The adapter's logger — its level a text, as wide as a guard's own logger. */
   public readonly log = {
     silly: (message: string): void => void this.lines.push({ level: "silly", message }),
@@ -356,6 +412,8 @@ export class FakeAdapter implements KnownObjectsAdapter, StartFailureAdapter {
     this.namespace = options.namespace ?? `${options.name ?? "demo"}.0`;
     this.adapterDir = options.dirname?.replace(/\\/g, "/") ?? process.cwd();
     this.config = { ...options.config };
+    this.language = options.language;
+    this.version = options.version;
     for (const [id, obj] of Object.entries(options.objects ?? {})) {
       const full = this.full(id);
       this.objects.set(full, { ...(structuredClone(obj) as Record<string, unknown>), _id: full });
@@ -384,15 +442,10 @@ export class FakeAdapter implements KnownObjectsAdapter, StartFailureAdapter {
   /**
    * The objects between two ids, both included, sorted by id — each row a copy.
    *
-   * @param params the range
-   * @param params.startkey the first id
-   * @param params.endkey the last id
+   * @param params the range, from the id `startkey` to the id `endkey`
    * @returns the rows
    */
-  public getObjectListAsync(params: {
-    startkey: string;
-    endkey: string;
-  }): Promise<{ rows: Array<{ id: string; value: ioBroker.Object }> }> {
+  public getObjectListAsync(params: FakeRange): Promise<{ rows: Array<{ id: string; value: ioBroker.Object }> }> {
     const rows = [...this.objects.entries()]
       .filter(([id]) => id >= params.startkey && id <= params.endkey)
       .sort(([a], [b]) => (a < b ? -1 : 1)) // the ids of a map are unique, two of them are never equal
@@ -422,21 +475,102 @@ export class FakeAdapter implements KnownObjectsAdapter, StartFailureAdapter {
   }
 
   /**
-   * Every object of a type whose id matches the pattern, copies by full id.
+   * The other name of {@link FakeAdapter.getForeignObjects} — the type may stand as there.
    *
    * @param pattern e.g. `enum.*`
-   * @param type the object type
+   * @param type the object type, none for the states
    * @returns the objects
    */
-  public getForeignObjectsAsync(pattern: string, type: "enum" | "state"): Promise<Record<string, ioBroker.Object>> {
+  public getForeignObjectsAsync(pattern: string, type?: ioBroker.ObjectType): Promise<Record<string, ioBroker.Object>> {
+    return this.getForeignObjects(pattern, type);
+  }
+
+  /**
+   * Every object of the type whose id matches the pattern, copies by full id — without a type the states alone, as
+   * js-controller 7.2.5 reads the view `type || "state"` (`_getForeignObjects`).
+   *
+   * @param pattern e.g. `demo.0.*`
+   * @param type the object type, none for the states
+   * @returns the objects
+   */
+  public getForeignObjects(pattern: string, type?: ioBroker.ObjectType): Promise<Record<string, ioBroker.Object>> {
     const match = patternOf(pattern);
     const found: Record<string, ioBroker.Object> = {};
     for (const [id, obj] of this.objects) {
-      if (match.test(id) && obj.type === type) {
+      if (match.test(id) && obj.type === (type || "state")) {
         found[id] = objectOf(obj);
       }
     }
     return Promise.resolve(found);
+  }
+
+  /**
+   * A view of the design `system`, as js-controller 7.2.5 runs it: the objects of the view's type whose id lies between
+   * the keys, both included, sorted by id, each row a copy — no start key from the first id, no end key to the last
+   * (equal keys name the one id; js-controller widens the end key for its database's range, the comparison here keeps
+   * it); a view of another design is refused as js-controller refuses it, a view the fake does not
+   * hold ({@link FAKE_VIEWS}) as one js-controller does not know.
+   *
+   * @param design the design, `system`
+   * @param search the view, e.g. `device`
+   * @param params the range, from the id `startkey` to the id `endkey`
+   * @returns the rows in the form of `ioBroker.Adapter`
+   */
+  public getObjectViewAsync(
+    design: string,
+    search: string,
+    params?: { startkey?: string; endkey?: string } | null,
+  ): Promise<{ rows: Array<{ id: string; value: ioBroker.Object }> }> {
+    if (design !== "system") {
+      return Promise.reject(new Error(`Cannot find view "${design}"`));
+    }
+    if (!FAKE_VIEWS.includes(search)) {
+      return Promise.reject(new Error(`Cannot find search "${search}" in "${design}"`));
+    }
+    const startkey = params?.startkey || "";
+    const endkey = params?.endkey || "香";
+    const rows = this.sortedObjects()
+      .filter(([id, obj]) => obj.type === search && id >= startkey && id <= endkey)
+      .map(([id, obj]) => ({ id, value: objectOf(obj) }));
+    return Promise.resolve({ rows });
+  }
+
+  /**
+   * The devices of the instance, sorted by id — js-controller 7.2.5 reads them through the view `device`.
+   *
+   * @returns copies of the device objects
+   */
+  public async getDevicesAsync(): Promise<ioBroker.DeviceObject[]> {
+    const { rows } = await this.getObjectViewAsync("system", "device", {
+      startkey: `${this.namespace}.`,
+      endkey: `${this.namespace}.香`,
+    });
+    return rows.map(row => row.value as ioBroker.DeviceObject);
+  }
+
+  /**
+   * The states below a device and a channel of the instance, as js-controller 7.2.5 finds them: the namespace taken off
+   * both, a channel that starts with its device taken off by it, forbidden characters and dots made `_`, then every
+   * state object whose id starts with `<namespace>.<device>.<channel>.` — none given, every state of the instance.
+   *
+   * @param parentDevice the device, none for every one
+   * @param parentChannel the channel, none for every one
+   * @returns copies of the state objects, sorted by id
+   */
+  public async getStatesOfAsync(parentDevice?: string, parentChannel?: string): Promise<ioBroker.StateObject[]> {
+    const own = `${this.namespace}.`;
+    const device = (parentDevice?.startsWith(own) ? parentDevice.slice(own.length) : (parentDevice ?? ""))
+      .replace(FORBIDDEN_CHARS, "_")
+      .replace(/\./g, "_");
+    let channel = parentChannel?.startsWith(own) ? parentChannel.slice(own.length) : (parentChannel ?? "");
+    if (device && channel.startsWith(device)) {
+      channel = channel.slice(device.length + 1);
+    }
+    channel = channel.replace(FORBIDDEN_CHARS, "_").replace(/\./g, "_");
+    const path = [device, channel].filter(Boolean).join(".");
+    const id = `${own}${path}${path ? "." : ""}`;
+    const { rows } = await this.getObjectViewAsync("system", "state", { startkey: id, endkey: `${id}香` });
+    return rows.map(row => row.value as ioBroker.StateObject);
   }
 
   /**
@@ -479,6 +613,17 @@ export class FakeAdapter implements KnownObjectsAdapter, StartFailureAdapter {
     const after = extendedWith(this.objects.get(id) ?? {}, structuredClone(obj)) as Record<string, unknown>;
     this.objects.set(id, { ...after, _id: id });
     return Promise.resolve({ id });
+  }
+
+  /**
+   * The promise form of js-controller's `extendForeignObject` — {@link FakeAdapter.extendForeignObjectAsync}.
+   *
+   * @param id the full id
+   * @param obj what is written
+   * @returns the id
+   */
+  public extendForeignObject(id: string, obj: unknown): Promise<{ id: string }> {
+    return this.extendForeignObjectAsync(id, obj);
   }
 
   /**
@@ -531,11 +676,10 @@ export class FakeAdapter implements KnownObjectsAdapter, StartFailureAdapter {
    * Deletes an own object (with `recursive` everything below it).
    *
    * @param id relative or full id
-   * @param options delete the children too
-   * @param options.recursive whether the children go as well
+   * @param options `recursive`: whether the children go as well
    * @returns nothing
    */
-  public delObjectAsync(id: string, options?: { recursive?: boolean }): Promise<void> {
+  public delObjectAsync(id: string, options?: FakeDeleteOptions): Promise<void> {
     return this.delForeignObjectAsync(this.full(id), options);
   }
 
@@ -544,11 +688,10 @@ export class FakeAdapter implements KnownObjectsAdapter, StartFailureAdapter {
    * with `common.dontDelete`, each with its state and out of every enum.
    *
    * @param id the full id
-   * @param options delete the children too
-   * @param options.recursive whether the children go as well
+   * @param options `recursive`: whether the children go as well
    * @returns nothing; refused for an object with `common.dontDelete` deleted without `recursive`
    */
-  public delForeignObjectAsync(id: string, options?: { recursive?: boolean }): Promise<void> {
+  public delForeignObjectAsync(id: string, options?: FakeDeleteOptions): Promise<void> {
     const keep = (obj: Record<string, unknown> | undefined): boolean =>
       isRecord(obj?.common) && Boolean(obj.common.dontDelete);
     const root = this.objects.get(id);
@@ -587,18 +730,54 @@ export class FakeAdapter implements KnownObjectsAdapter, StartFailureAdapter {
    * @returns the full id
    */
   public setState(id: string, state: unknown, ack?: boolean): Promise<unknown> {
+    return this.setForeignStateAsync(this.full(id), state, ack);
+  }
+
+  /**
+   * Writes any state as {@link FakeAdapter.setState} writes an own one.
+   *
+   * @param id the full id
+   * @param state the state or its value
+   * @param ack whether the device confirmed it
+   * @returns the id
+   */
+  public setForeignStateAsync(id: string, state: unknown, ack?: boolean): Promise<string> {
     const given = writtenState(state);
     if (given instanceof Error) {
       return Promise.reject(given);
     }
-    const full = this.full(id);
-    this.store(full, {
+    this.store(id, {
       ...given,
       ...(ack === undefined ? {} : { ack }),
       from: this.writerOf(given),
       user: SYSTEM_ADMIN,
     });
-    return Promise.resolve(full);
+    return Promise.resolve(id);
+  }
+
+  /**
+   * Any state, a copy in the form the states database of js-controller 7.2.5 returns it.
+   *
+   * @param id the full id
+   * @returns the state, null when there is none
+   */
+  public getForeignStateAsync(id: string): Promise<ioBroker.State | null> {
+    const held = this.states.get(id);
+    return Promise.resolve(held ? (stateOf(held) as ioBroker.State) : null);
+  }
+
+  /**
+   * The states of a list of ids, as js-controller 7.2.5 reads them: every id asked for, null for one without a value.
+   *
+   * @param ids the full ids
+   * @returns the states by id, copies
+   */
+  public getForeignStatesAsync(ids: string[]): Promise<Record<string, ioBroker.State | null>> {
+    const found = ids.map(id => {
+      const held = this.states.get(id);
+      return [id, held ? (stateOf(held) as ioBroker.State) : null] as const;
+    });
+    return Promise.resolve(Object.fromEntries(found));
   }
 
   /**
@@ -684,16 +863,10 @@ export class FakeAdapter implements KnownObjectsAdapter, StartFailureAdapter {
    * @param instance the receiving instance
    * @param command the command
    * @param message the message
-   * @param options how long the caller waits
-   * @param options.timeout the wait in ms
+   * @param options `timeout`: how long the caller waits, in ms
    * @returns the answer
    */
-  public sendToAsync(
-    instance: string,
-    command: string,
-    message: unknown,
-    options: { timeout: number },
-  ): Promise<unknown> {
+  public sendToAsync(instance: string, command: string, message: unknown, options: FakeSendOptions): Promise<unknown> {
     const sent = { instance, command, message: structuredClone(message), timeout: options.timeout };
     this.sent.push(sent);
     return Promise.resolve(this.answer(sent));
@@ -860,6 +1033,50 @@ export class FakeAdapter implements KnownObjectsAdapter, StartFailureAdapter {
   }
 
   /**
+   * Subscribes foreign states, one pattern or a list of them.
+   *
+   * @param pattern the pattern or the patterns
+   */
+  public subscribeForeignStates(pattern: string | string[]): void {
+    this.foreignStateSubscriptions.push(...[pattern].flat());
+  }
+
+  /**
+   * Ends subscriptions of {@link FakeAdapter.subscribeForeignStates}.
+   *
+   * @param pattern the pattern or the patterns
+   */
+  public unsubscribeForeignStates(pattern: string | string[]): void {
+    for (const one of [pattern].flat()) {
+      drop(this.foreignStateSubscriptions, one);
+    }
+  }
+
+  /**
+   * A wait as js-controller 7.2.5's `delay`: over a timer of this adapter, so it ends only when the test runs the
+   * timers ({@link FakeAdapter.runTimers}); asked during a stop it warns, and it never ends once the stop began.
+   *
+   * @param ms how long
+   * @returns once the timer fired
+   */
+  public delay(ms: number): Promise<void> {
+    if (this.stopAsked) {
+      this.log.warn("delay called, but adapter is shutting down");
+    }
+    return new Promise(resolve => {
+      this.addTimer(
+        () => {
+          if (!this.stopAsked) {
+            resolve(undefined); // named: the built JavaScript carries no type that makes the argument optional
+          }
+        },
+        ms,
+        false,
+      );
+    });
+  }
+
+  /**
    * The entries of a folder of a meta object, as js-controller 7.2.5 lists them: files and folders sorted by name, a
    * file with its stats and rights; no meta object of that id, no list; the root (`""`) names every meta object that
    * holds a file.
@@ -913,6 +1130,25 @@ export class FakeAdapter implements KnownObjectsAdapter, StartFailureAdapter {
     return held
       ? Promise.resolve({ file: held.file, mimeType: held.mimeType })
       : Promise.reject(new Error("Not exists"));
+  }
+
+  /**
+   * Deletes a file of a meta object, or a folder with everything in it, as js-controller 7.2.5 does.
+   *
+   * @param adapterName the meta object, null for the adapter's own
+   * @param path the file or the folder, a leading and a trailing slash dropped
+   * @returns nothing; refused with `Not exists` when neither a file nor a folder of files is there
+   */
+  public delFileAsync(adapterName: string | null, path: string): Promise<void> {
+    const key = `${adapterName ?? this.name}/${path.replace(/^\/|\/$/g, "")}`;
+    if (this.files.delete(key)) {
+      return Promise.resolve();
+    }
+    const below = [...this.files.keys()].filter(other => other.startsWith(`${key}/`));
+    for (const other of below) {
+      this.files.delete(other);
+    }
+    return below.length > 0 ? Promise.resolve() : Promise.reject(new Error("Not exists"));
   }
 
   /**

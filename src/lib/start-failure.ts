@@ -16,8 +16,9 @@
  * A stop during the start is no start failure either: whatever the start awaited fails because the instance closes, and
  * that ends with one debug line, no error line and no exit code of its own — the stop ends the process. `terminate` does
  * not call `onUnload`, so the caller hands over its own cleanup (servers, sockets, timers, the last writes), the path its
- * `onUnload` takes; it runs before the end. A resource of the adapter's own that fails after the start (its server ends
- * with an error, the data folder can no longer be written) and leaves it unable to work takes the same way.
+ * `onUnload` takes; it runs before the end, and after it the lines about datapoints the start removed (`object-removal.ts`)
+ * are written. A resource of the adapter's own that fails after the start (its server ends with an error, the data folder
+ * can no longer be written) and leaves it unable to work takes the same way.
  *
  * Fleet master: `Entwicklung/.consistency-master/src/lib/start-failure.ts`. Every adapter carries this file and its test
  * byte for byte — the release run (consistency level 1) reports any difference — and its `onReady` catch calls
@@ -25,6 +26,7 @@
  */
 import { EXIT_CODES } from "@iobroker/adapter-core/exitCodes";
 import { errText } from "./err-text";
+import { reportRemovals } from "./object-removal";
 
 /** The notification category every adapter that throws a {@link SettingsError} declares in its io-package.json. */
 export const SETTINGS_CATEGORY = "userActionRequired";
@@ -66,8 +68,9 @@ export interface StartFailureOptions {
 }
 
 /**
- * Ends a failed start the fleet's way: one error line, the cleanup, then a {@link SettingsError} with a notification and
- * exit code 11, anything else with exit code 6; a stop during the start with one debug line only.
+ * Ends a failed start the fleet's way: one error line, the cleanup, the lines about what the start removed, then a
+ * {@link SettingsError} with a notification and exit code 11, anything else with exit code 6; a stop during the start
+ * with one debug line only.
  *
  * @param adapter the adapter (`this` in its `onReady` catch)
  * @param err what the start threw
@@ -92,6 +95,8 @@ export async function failStart(
       adapter.log.debug(`Cleanup after the failed start: ${errText(cleanupError)}`);
     }
   }
+  // terminate skips the unload that clears the timer of the removal lines (round 204, finding o63e4e3c0c39)
+  reportRemovals(adapter);
   if (!settings) {
     return adapter.terminate(text, EXIT_CODES.UNCAUGHT_EXCEPTION);
   }

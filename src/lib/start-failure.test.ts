@@ -1,6 +1,7 @@
 // Fleet master — the release run requires this file byte for byte in every adapter; change it in
 // Entwicklung/.consistency-master, never in an adapter.
 import { EXIT_CODES } from "@iobroker/adapter-core/exitCodes";
+import { removeObject } from "./object-removal";
 import { failStart, SETTINGS_CATEGORY, SettingsError, type StartFailureAdapter } from "./start-failure";
 
 /**
@@ -99,6 +100,43 @@ describe("failStart — the fleet's start-failure standard", () => {
     const { calls, adapter } = fakeAdapter();
     await failStart(adapter, "certificate expired", { stopping: false });
     expect(calls).toEqual(["error Start failed: certificate expired", "terminate 6 certificate expired"]);
+  });
+
+  it("names the datapoints the start removed after the cleanup and leaves no timer open", async () => {
+    const { calls, adapter } = fakeAdapter();
+    const instance = {
+      ...adapter,
+      namespace: "demo.0",
+      config: {},
+      log: { ...adapter.log, info: (message: string) => calls.push(`info ${message}`) },
+      getObjectListAsync: () =>
+        Promise.resolve({
+          rows: [{ id: "demo.0.x", value: { type: "state", common: { custom: { "telegram.0": { enabled: true } } } } }],
+        }),
+      getForeignObjectAsync: () => Promise.resolve(null),
+      getForeignStateAsync: () => Promise.resolve(null),
+      delObjectAsync: () => Promise.resolve(),
+      sendToAsync: () => Promise.resolve(undefined),
+      setTimeout: () => {
+        calls.push("timer");
+        return 1 as unknown as ioBroker.Timeout;
+      },
+      clearTimeout: (timer: ioBroker.Timeout | undefined) => calls.push(`clear ${String(timer)}`),
+    };
+    await removeObject(instance, "x");
+    calls.length = 0;
+    const cleanup = (): Promise<void> => {
+      calls.push("cleanup");
+      return Promise.resolve();
+    };
+    await failStart(instance, new Error(TAKEN), { stopping: false, cleanup });
+    expect(calls).toEqual([
+      `error Start failed: ${TAKEN}`,
+      "cleanup",
+      "clear 1",
+      "info Deleted 1 datapoint the adapter no longer provides, used by telegram.0: x",
+      `terminate 6 ${TAKEN}`,
+    ]);
   });
 
   it("the codes and the category are the platform's", () => {

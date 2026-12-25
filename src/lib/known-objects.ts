@@ -5,7 +5,7 @@
 // js-controller has no `extendObjectChanged`: `extendObject` always writes, stamps `ts` anew and sends an
 // `objectChange` to every subscriber (7.2.2) — on every start of a real installation, also when nothing changed.
 // Read the own tree once, compare every write against it, write only on a difference, hold what the write left.
-import { removeObject, type RemovalAdapter } from "./object-removal";
+import { removeObject, type RemovalAdapter, type RemovalOptions } from "./object-removal";
 
 /**
  * A plain object — what the merge descends into (`is.hash` in node.extend), as opposed to an array, null or a value.
@@ -378,10 +378,9 @@ export class KnownObjects {
    * used again is written anew; a datapoint the user's deletion options keep, and every object above it, stays known.
    *
    * @param id relative or full id
-   * @param options delete the children too
-   * @param options.recursive whether the children go as well
+   * @param options `recursive`: whether the children go as well
    */
-  public async remove(id: string, options: { recursive: boolean } = { recursive: false }): Promise<void> {
+  public async remove(id: string, options: RemovalOptions = { recursive: false }): Promise<void> {
     const key = this.full(id);
     await this.serialized(key, options.recursive, async () => {
       const kept = new Set((await removeObject(this.adapter, id, options)).kept);
@@ -400,10 +399,9 @@ export class KnownObjects {
    * store never holds an id the move took away. The release run (consistency level 2) reports a call outside a move.
    *
    * @param id relative or full id
-   * @param options delete the children too
-   * @param options.recursive whether the children go as well
+   * @param options `recursive`: whether the children go as well
    */
-  public async deleteMoved(id: string, options: { recursive: boolean } = { recursive: false }): Promise<void> {
+  public async deleteMoved(id: string, options: RemovalOptions = { recursive: false }): Promise<void> {
     const key = this.full(id);
     await this.serialized(key, options.recursive, async () => {
       await this.adapter.delObjectAsync(id, options);
