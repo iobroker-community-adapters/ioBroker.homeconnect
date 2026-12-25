@@ -708,6 +708,7 @@ export const KEY_VALUE_NAMES: Readonly<Record<string, readonly string[]>> = {
     "ProgramAbortedByAppliance",
     "ProgramAbortedByApplianceCriticalError",
   ],
+  "BSH.Common.Status.StopWatchState": ["Off", "Running", "Paused"],
   "Cooking.Oven.Option.UsedHeatingMode": [
     "AutomaticOperation",
     "AutomaticOperationWithMicrowave",

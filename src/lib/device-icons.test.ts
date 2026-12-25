@@ -49,6 +49,19 @@ describe("deviceIcon", () => {
     }
   });
 
+  it("shows the types only the Home Connect app lists, a steamer as the oven it is", () => {
+    // The app's list of types: Steamer, RangeCooker,
+    // VacuumCleanerHandstick, Waterbase — no source of the official API names them (plan Baustein 1, 2026-12-21);
+    // the app shows a steamer with its oven screens.
+    for (const type of ["Steamer", "RangeCooker", "VacuumCleanerHandstick", "Waterbase"]) {
+      expect(deviceIcon(type), type).toBeDefined();
+    }
+    expect(ICON_BY_TYPE.Steamer).toBe(ICON_BY_TYPE.Oven);
+    expect(new Set([ICON_BY_TYPE.RangeCooker, ICON_BY_TYPE.VacuumCleanerHandstick, ICON_BY_TYPE.Waterbase]).size).toBe(
+      3,
+    );
+  });
+
   it("answers the same bytes no matter how the file's line endings were checked out", () => {
     // CI on Windows checks the repository out with CRLF; the object must still
     // carry the same icon as everywhere else.

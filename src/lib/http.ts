@@ -151,6 +151,86 @@ export function getJson(
 }
 
 /**
+ * GET a JSON resource of the Home Connect app's own services (`{eu|na}.services.home-connect.com`) with the app
+ * access token. Those answers mostly come without the `{ data }` envelope (a favourite list is a bare array): `data`
+ * carries the envelope's content where there is one, else the whole body.
+ *
+ * @param url the full address
+ * @param accessToken the OAuth bearer access token
+ * @param acceptLanguage optional Accept-Language
+ * @param timeoutMs abort the request after this many ms
+ * @returns status, ok, the body and (on failure) the error key
+ */
+export function getAccountJson(
+  url: string,
+  accessToken: string,
+  acceptLanguage?: string,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<JsonResult> {
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${accessToken}`,
+    accept: "application/vnd.bsh.hca.v1+json, application/json",
+  };
+  if (acceptLanguage) {
+    headers["accept-language"] = acceptLanguage;
+  }
+  return requestJson(url, "", { method: "GET", headers }, timeoutMs, false);
+}
+
+/** One binary answer of the app's own services. */
+export interface BytesResult {
+  /** The HTTP status; 0 when no answer came. */
+  status: number;
+  /** The body of a successful answer. */
+  data?: Uint8Array;
+  /** What went wrong, when it did. */
+  error?: string;
+}
+
+/**
+ * GET a binary resource of the Home Connect app's own services with the app access token (`Accept:
+ * application/octet-stream`, as the app asks for an appliance's description). A body beyond {@link MAX_RESPONSE_BYTES} is refused.
+ *
+ * @param url the full address
+ * @param accessToken the OAuth bearer access token
+ * @param timeoutMs abort the request after this many ms
+ * @returns status and, on success, the body
+ */
+export async function getAccountBytes(
+  url: string,
+  accessToken: string,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<BytesResult> {
+  let res: Response;
+  try {
+    res = await fetch(new URL(url), {
+      method: "GET",
+      headers: { authorization: `Bearer ${accessToken}`, accept: "application/octet-stream" },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (e) {
+    return { status: 0, error: `network_error: ${errText(e)}` };
+  }
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => undefined);
+    return { status: res.status, error: `status ${res.status}` };
+  }
+  try {
+    const declared = Number(res.headers?.get?.("content-length") ?? "");
+    if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) {
+      await res.body?.cancel().catch(() => undefined);
+      return { status: res.status, error: "response too large" };
+    }
+    const data = new Uint8Array(await res.arrayBuffer());
+    return data.byteLength > MAX_RESPONSE_BYTES
+      ? { status: res.status, error: "response too large" }
+      : { status: res.status, data };
+  } catch (e) {
+    return { status: 0, error: `network_error: ${errText(e)}` };
+  }
+}
+
+/**
  * PUT a `{ data }` body (a Home Connect write: setting, program, option, command)
  * with a bearer token.
  *
@@ -220,6 +300,7 @@ export function deleteJson(
  * @param init.headers the request headers
  * @param init.body the raw request body, if any
  * @param timeoutMs abort the request after this many ms
+ * @param enveloped whether Home Connect wraps the answer in `{ data }` (the REST API does, the app services mostly not)
  * @returns the normalized JSON result
  */
 async function requestJson(
@@ -227,10 +308,14 @@ async function requestJson(
   path: string,
   init: { method: string; headers: Record<string, string>; body?: string },
   timeoutMs: number,
+  enveloped = true,
 ): Promise<JsonResult> {
   let res: Response;
   try {
-    res = await fetch(new URL(path, baseUrl), { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    res = await fetch(path === "" ? new URL(baseUrl) : new URL(path, baseUrl), {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
   } catch (e) {
     return { status: 0, ok: false, data: undefined, error: `network_error: ${errText(e)}` };
   }
@@ -241,7 +326,7 @@ async function requestJson(
   // appliance sync and ended the whole start-up chain — it is a transport
   // failure like any other.
   try {
-    return { ...(await toJsonResult(res)), answeredAt, answeredStatus: res.status };
+    return { ...(await toJsonResult(res, enveloped)), answeredAt, answeredStatus: res.status };
   } catch (e) {
     return {
       status: 0,
@@ -259,9 +344,11 @@ async function requestJson(
  * and surface the BSH error key on failure.
  *
  * @param res the fetch Response
+ * @param enveloped whether a successful answer is the `{ data }` envelope; without one, `data` is the envelope's
+ *   content where the body has one, else the whole body
  * @returns the normalized JSON result
  */
-async function toJsonResult(res: Response): Promise<JsonResult> {
+async function toJsonResult(res: Response, enveloped = true): Promise<JsonResult> {
   const parsed = await parseJsonBody(res);
   if (parsed.tooLarge) {
     return { status: res.status, ok: false, data: undefined, error: "response too large" };
@@ -271,7 +358,7 @@ async function toJsonResult(res: Response): Promise<JsonResult> {
   return {
     status: res.status,
     ok: res.ok,
-    data: res.ok ? envelope.data : undefined,
+    data: !res.ok ? undefined : enveloped || "data" in envelope ? envelope.data : body,
     error: res.ok ? undefined : (errorKey(envelope) ?? `status ${res.status}`),
     retryAfterMs: res.status === 429 ? retryAfterMs(res.headers.get("retry-after")) : undefined,
     description: res.ok ? undefined : errorDescription(envelope),

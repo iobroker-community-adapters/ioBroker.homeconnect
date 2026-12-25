@@ -171,17 +171,17 @@
           "zh-cn": "对象 ID 和数据点已更改"
         },
         "text": {
-          "en": "Example: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.status.doorOpen. Adjust scripts and VIS. Do not go back to 1.x.",
-          "de": "Beispiel: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.status.doorOpen. Skripte und VIS anpassen. Nicht auf 1.x zurückgehen.",
-          "ru": "Пример: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.status.doorOpen. Исправьте скрипты и VIS. Не возвращайтесь на 1.x.",
-          "pt": "Exemplo: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.status.doorOpen. Ajuste scripts e VIS. Não volte para 1.x.",
-          "nl": "Voorbeeld: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.status.doorOpen. Pas scripts en VIS aan. Niet terug naar 1.x.",
-          "fr": "Exemple : homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.status.doorOpen. Adaptez scripts et VIS. Ne revenez pas à 1.x.",
-          "it": "Esempio: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.status.doorOpen. Adatta script e VIS. Non tornare a 1.x.",
-          "es": "Ejemplo: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.status.doorOpen. Adapte scripts y VIS. No vuelva a 1.x.",
-          "pl": "Przykład: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.status.doorOpen. Dostosuj skrypty i VIS. Nie wracaj do 1.x.",
-          "uk": "Приклад: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.status.doorOpen. Виправте скрипти та VIS. Не повертайтеся на 1.x.",
-          "zh-cn": "示例： homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.status.doorOpen. 请调整脚本和 VIS。请勿回退到 1.x。"
+          "en": "Example: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.doors.door. Adjust scripts and VIS. Do not go back to 1.x.",
+          "de": "Beispiel: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.doors.door. Skripte und VIS anpassen. Nicht auf 1.x zurückgehen.",
+          "ru": "Пример: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.doors.door. Исправьте скрипты и VIS. Не возвращайтесь на 1.x.",
+          "pt": "Exemplo: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.doors.door. Ajuste scripts e VIS. Não volte para 1.x.",
+          "nl": "Voorbeeld: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.doors.door. Pas scripts en VIS aan. Niet terug naar 1.x.",
+          "fr": "Exemple : homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.doors.door. Adaptez scripts et VIS. Ne revenez pas à 1.x.",
+          "it": "Esempio: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.doors.door. Adatta script e VIS. Non tornare a 1.x.",
+          "es": "Ejemplo: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.doors.door. Adapte scripts y VIS. No vuelva a 1.x.",
+          "pl": "Przykład: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.doors.door. Dostosuj skrypty i VIS. Nie wracaj do 1.x.",
+          "uk": "Приклад: homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.doors.door. Виправте скрипти та VIS. Не повертайтеся на 1.x.",
+          "zh-cn": "示例： homeconnect.0.012345678901234567.status.BSH_Common_Status_DoorState → homeconnect.0.kg49nsbbf-4567.doors.door. 请调整脚本和 VIS。请勿回退到 1.x。"
         },
         "level": "warn",
         "buttons": [

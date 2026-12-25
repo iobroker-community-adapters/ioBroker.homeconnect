@@ -143,6 +143,8 @@ interface HeldState {
   val: unknown;
   ack: boolean;
   q: number;
+  /** Since when the value stands (`lc`); 0 when the database did not say. */
+  lc: number;
 }
 
 /**
@@ -166,7 +168,7 @@ export class StateMirror {
     this.loaded = true;
     for (const [id, state] of Object.entries(states)) {
       if (state) {
-        this.remember(id, state);
+        this.remember(id, { ...state, lc: state.lc ?? 0 });
       }
     }
   }
@@ -190,13 +192,13 @@ export class StateMirror {
    * one by one from the database (the adapter is its only writer).
    *
    * @param id the full id
-   * @returns the held value, ack and quality; null when the start-up read came through without it (it does not exist);
+   * @returns the held value, ack, quality and since when it stands; null when the start-up read came through without it (it does not exist);
    *   undefined when there was no start-up read
    */
-  held(id: string): { val: ioBroker.StateValue; ack: boolean; q: number } | null | undefined {
+  held(id: string): { val: ioBroker.StateValue; ack: boolean; q: number; lc: number } | null | undefined {
     const held = this.states.get(id);
     if (held) {
-      return { val: held.val as ioBroker.StateValue, ack: held.ack, q: held.q };
+      return { val: held.val as ioBroker.StateValue, ack: held.ack, q: held.q, lc: held.lc };
     }
     // Not in a start-up read that came through, and not written since: the state does not exist.
     return this.loaded ? null : undefined;
@@ -209,7 +211,10 @@ export class StateMirror {
    * @param state what was written
    */
   remember(id: string, state: ioBroker.SettableState): void {
-    this.states.set(id, { val: state.val, ack: state.ack === true, q: state.q ?? 0 });
+    const held = this.states.get(id);
+    // like js-controller: a moment the write names, else a new one only with a new value
+    const lc = state.lc ?? (held && held.val === state.val ? held.lc : Date.now());
+    this.states.set(id, { val: state.val, ack: state.ack === true, q: state.q ?? 0, lc });
   }
 
   /**

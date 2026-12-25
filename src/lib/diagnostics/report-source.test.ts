@@ -151,6 +151,25 @@ describe("HomeConnectReportSource", () => {
     expect(answers.map(a => a.status)).toEqual([200, 0]);
   });
 
+  it("adds what the account services answer behind the fixed resources, and asks them nothing after a silence", async () => {
+    const asked: string[] = [];
+    const readServices = (id: string): Promise<LiveAnswer[]> => {
+      asked.push(id);
+      return Promise.resolve([{ path: "/account/assets/otherAssets", status: 200, data: { account: {} } }]);
+    };
+    const answers = await new HomeConnectReportSource(makeHost({ readServices })).readLive(WASHER.id);
+    expect(answers.map(a => a.path)).toEqual([...LIVE_PATHS.map(p => p || "/"), "/account/assets/otherAssets"]);
+    expect(asked).toEqual([WASHER.id]);
+
+    const silentLast = makeHost({
+      readServices,
+      readRaw: path => Promise.resolve(path.endsWith("/status") ? { path, status: 0 } : { path, status: 200 }),
+    });
+    const short = await new HomeConnectReportSource(silentLast).readLive(WASHER.id);
+    expect(short.map(a => a.path)).toEqual(["/", "/status"]);
+    expect(asked).toEqual([WASHER.id]);
+  });
+
   it("sends no request while requests are blocked, and says why", async () => {
     const host = makeHost({ liveReadBlocked: () => "Home Connect blocks requests for another 40 s" });
     await expect(new HomeConnectReportSource(host).readLive(WASHER.id)).rejects.toThrow(/40 s/);
@@ -208,6 +227,19 @@ describe("HomeConnectReportSource", () => {
     expect(text).toContain(SECRET_MARK);
     expect(report.fileId).toBe(WASHER.id);
     expect(jobs.list().map(d => d.connected)).toEqual([false, true]);
+  });
+
+  it("hides the name of a favourite saved in the app", async () => {
+    const id = `homeconnect.0.${WASHER.id}.appFavorites.f3f2a9c1e.name`;
+    const host = makeHost({
+      getForeignStatesAsync: () =>
+        Promise.resolve({ [id]: { val: "Mamas Bluse", ack: true, ts: 0 } as ioBroker.State }),
+      getObjectViewAsync: () =>
+        Promise.resolve({ rows: [{ id, value: { common: { type: "string", role: "text" } } as never }] }),
+    });
+    host.logRing.add("info", `${WASHER.name} (${WASHER.id}): started Mamas Bluse`);
+    const report = await new HomeConnectReportSource(host).build(WASHER.id, undefined, undefined);
+    expect(leaked(JSON.stringify(report.content), ["Mamas Bluse"])).toEqual([]);
   });
 
   it("hides a haId whose last part is too short to stand alone as a serial", async () => {

@@ -8,8 +8,7 @@
  *
  * Source of the values (client, redirect, scopes, the three forms of the pasted address): Home Connect NG
  * (renaudallard/homeassistant_homeconnect, BSD-2-Clause, commit 67fbb08, `custom_components/homeconnect/const.py:54,68,
- * 75-86`, `auth.py:100-194`); the same client, redirect and scopes stand in the Home Connect app 12.6.0 itself.
- * The code is our own.
+ * 75-86`, `auth.py:100-194`). The code is our own.
  */
 import { createHash, randomBytes } from "node:crypto";
 
@@ -18,7 +17,7 @@ export const APP_CLIENT_ID = "9B75AC9EC512F36C84256AC47D813E2C1DD0D6520DF774B020
 /** Where the browser lands after the sign-in — the page whose address the user pastes back. */
 export const APP_REDIRECT_URI = "https://qr.home-connect.com/authorize/prod/";
 
-/** The scopes the app client asks for — the set tried with this client (NG, app 12.6.0). */
+/** The scopes the app client asks for — the set tried with this client (NG). */
 export const APP_SCOPES: readonly string[] = [
   "Control",
   "DeleteAppliance",

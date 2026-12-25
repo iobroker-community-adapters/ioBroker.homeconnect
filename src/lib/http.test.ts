@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { postForm, getJson, putJson, deleteJson, rateLimitText, retryAfterMs } from "./http";
+import { postForm, getAccountJson, getJson, putJson, deleteJson, rateLimitText, retryAfterMs } from "./http";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -539,5 +539,43 @@ describe("the answer stamp (tooling round 170)", () => {
     const token = await postForm("https://api.home-connect.com", "/security/oauth/token", {});
     expect(token.status).toBe(0);
     expect(token).not.toHaveProperty("answeredAt");
+  });
+});
+
+describe("getAccountJson", () => {
+  it("GETs the whole address with the token and hands the bare body back", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify([{ favoriteId: "x" }]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await getAccountJson("https://eu.services.home-connect.com/api/favorites/v2/favorites", "TOK", "de");
+    expect(res.status).toBe(200);
+    expect(res.data).toEqual([{ favoriteId: "x" }]);
+    const [url, init] = fetchMock.mock.calls[0] as [URL | string, RequestInit];
+    expect(String(url)).toBe("https://eu.services.home-connect.com/api/favorites/v2/favorites");
+    expect(init.method).toBe("GET");
+    const headers = init.headers as Record<string, string>;
+    expect(headers.authorization).toBe("Bearer TOK");
+    expect(headers.accept).toBe("application/vnd.bsh.hca.v1+json, application/json");
+    expect(headers["accept-language"]).toBe("de");
+  });
+
+  it("keeps the query of the address and unwraps a body that has a data envelope", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { a: 1 } }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await getAccountJson(
+      "https://eu.services.home-connect.com/x?localTime=2026-12-17T12%3A00%3A00%2B01%3A00",
+      "T",
+    );
+    expect(res.data).toEqual({ a: 1 });
+    expect(String(fetchMock.mock.calls[0][0])).toContain("localTime=2026-12-17T12%3A00%3A00%2B01%3A00");
+  });
+
+  it("reports a transport failure as status 0", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
+    expect((await getAccountJson("https://eu.services.home-connect.com/x", "T")).status).toBe(0);
   });
 });

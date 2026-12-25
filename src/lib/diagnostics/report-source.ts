@@ -1,7 +1,9 @@
 // homeconnect's side of the fleet master `ReportJobs` (fleet standard "Diagnosebericht", krobi 2026-10-06; for homeconnect
 // krobi 2026-10-19 21:35): its appliances, the live read of a connected one and the report body. The live read asks a fixed
 // set of six resources through the adapter's own request budget and writes nothing — not the tree, not a cache, not the
-// sync's bookkeeping (DB-02); its first unanswered request ends it, so a silent cloud costs one timeout, not six. The
+// sync's bookkeeping (DB-02); its first unanswered request ends it, so a silent cloud costs one timeout, not six. With
+// the app access it then asks the account services what the appliance is unlocked for and, with a camera, which pictures
+// the account lists (`AccountServices.reportAnswers`) — never a picture. The
 // recorded traffic is taken BEFORE the live read, so the read never pushes the history out of the rings it stands beside.
 // Privacy (DB-04/DB-05): secrets are blanked first, then every appliance's haId and serial and every name a user gave —
 // of ALL appliances, since the account traffic and the log name the others too — become placeholders.
@@ -80,6 +82,8 @@ export interface ReportHost {
   liveReadBlocked(): string | undefined;
   /** GET one resource through the adapter's budget, without any side effect on the sync. */
   readRaw(path: string): Promise<LiveAnswer>;
+  /** What the account services answer about one appliance (app access only); absent or empty without them. */
+  readServices?(id: string): Promise<LiveAnswer[]>;
   /** Read one object. */
   getForeignObjectAsync(id: string): Promise<ioBroker.Object | null | undefined>;
   /** Read every state a pattern names. */
@@ -202,6 +206,9 @@ export class HomeConnectReportSource implements ReportSource<LiveAnswer[]> {
     if (!answers.some(answer => answer.status > 0)) {
       throw new Error(`Home Connect answered nothing (${answers[0]?.error ?? "no request went out"})`);
     }
+    if (answers.at(-1)?.status !== 0) {
+      answers.push(...((await this.host.readServices?.(id)) ?? []));
+    }
     return answers;
   }
 
@@ -254,8 +261,8 @@ export class HomeConnectReportSource implements ReportSource<LiveAnswer[]> {
   }
 
   /**
-   * The placeholders of one report: every appliance's haId and serial, every name a user gave (the appliances' names and
-   * the favourites' program names in the tree).
+   * The placeholders of one report: every appliance's haId and serial, every name a user gave (the appliances' names,
+   * the favourites' program names and the names of the favourites saved in the app, in the tree).
    *
    * @param appliances all appliances
    * @param tree the reported appliance's tree
@@ -274,7 +281,10 @@ export class HomeConnectReportSource implements ReportSource<LiveAnswer[]> {
       }
     }
     for (const entry of tree) {
-      if (/(?:^|\.)programName$/.test(entry.id) && typeof entry.val === "string") {
+      if (
+        (/(?:^|\.)programName$/.test(entry.id) || /^appFavorites\.f[0-9a-f]{8}\.name$/.test(entry.id)) &&
+        typeof entry.val === "string"
+      ) {
         places.name(entry.val);
       }
     }

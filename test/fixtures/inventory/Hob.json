@@ -49,6 +49,15 @@
       "constraints": {
         "access": "read"
       }
+    },
+    {
+      "key": "BSH.Common.Status.StopWatchTime",
+      "value": 0,
+      "unit": "seconds"
+    },
+    {
+      "key": "BSH.Common.Status.StopWatchState",
+      "value": "BSH.Common.EnumType.StopWatchState.Off"
     }
   ],
   "settings": [
@@ -396,6 +405,12 @@
     },
     {
       "key": "BSH.Common.Command.DeactivateWiFi"
+    },
+    {
+      "key": "BSH.Common.Command.StopWatchStartPauseResume"
+    },
+    {
+      "key": "BSH.Common.Command.StopWatchReset"
     }
   ],
   "selectedOptions": [

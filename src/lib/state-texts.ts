@@ -66,7 +66,7 @@ const CALC_N_CLEAN_ADVANCE: I18nKey = "evCalcNCleanAdvanceDesc";
  * since 2026-09-12 the own name beats the cloud's (the cloud
  * answers in whatever language it likes, ours reaches eleven).
  */
-const STATE_TEXTS: Readonly<Record<string, StateText>> = {
+export const STATE_TEXTS: Readonly<Record<string, StateText>> = {
   // ─── events: common ────────────────────────────────────────────────────────
   "BSH.Common.Event.ProgramFinished": { name: "evProgramFinished", desc: "evProgramFinishedDesc" },
   // Listed by the type source among the EVENT keys; it names only the value type.
@@ -115,8 +115,8 @@ const STATE_TEXTS: Readonly<Record<string, StateText>> = {
     name: "evDryingProcessFinished",
     desc: "evDryingProcessFinishedDesc",
   },
-  // Laundry events of a live washer-dryer (2026-09-30) that no reference lists: the meaning is the appliance's
-  // own cloud name (a single language) together with its key — nothing beyond what those two say.
+  // Laundry events of a live washer-dryer (2026-09-30) that the type source does not list: the meaning is the
+  // appliance's own cloud name (a single language) together with its key — nothing beyond what those two say.
   "BSH.Common.Event.AquaStopOccured": { name: "evAquaStop", desc: "evAquaStopDesc" },
   "BSH.Common.Event.LowWaterPressure": { name: "evLowWaterPressure", desc: "evLowWaterPressureDesc" },
   "LaundryCare.Common.Event.DelayedShutdown": { name: "evDelayedShutdown", desc: "evDelayedShutdownDesc" },
@@ -147,6 +147,337 @@ const STATE_TEXTS: Readonly<Record<string, StateText>> = {
   "LaundryCare.Washer.Event.WaterSupply.WarmWaterAbsent": {
     name: "evWarmWaterAbsent",
     desc: "evWarmWaterAbsentDesc",
+  },
+  // Events named by the descriptions of real appliances that the type source does not list (the sources per type:
+  // device-catalog.ts). The meaning comes from the manufacturer's own notification texts for the key; name and
+  // explanation are ours.
+  "BSH.Common.Event.ConfirmPermanentRemoteStart": {
+    name: "evConfirmPermanentRemoteStart",
+    desc: "evConfirmPermanentRemoteStartDesc",
+  },
+  "BSH.Common.Event.ConnectLocalWiFi": { name: "evConnectLocalWiFi", desc: "evConnectLocalWiFiDesc" },
+  "BSH.Common.Event.Content.DownloadError": { name: "evContentDownloadError", desc: "evContentDownloadErrorDesc" },
+  "BSH.Common.Event.HomeConnectApplianceDataMissing": {
+    name: "evApplianceDataMissing",
+    desc: "evApplianceDataMissingDesc",
+  },
+  "BSH.Common.Event.SoftwareDownloadAvailable": {
+    name: "evSoftwareDownloadAvailable",
+    desc: "evSoftwareDownloadAvailableDesc",
+  },
+  "BSH.Common.Event.SoftwareUpdateAvailable": {
+    name: "evSoftwareUpdateAvailable",
+    desc: "evSoftwareUpdateAvailableDesc",
+  },
+  "Cooking.Common.Event.ApplianceModuleError": { name: "evCookingModuleError", desc: "evCookingModuleErrorDesc" },
+  "Cooking.Common.Event.ApplianceOverheated": { name: "evApplianceOverheated", desc: "evApplianceOverheatedDesc" },
+  "Cooking.Common.Event.ConfirmActionAtAppliance": {
+    name: "evConfirmActionAtAppliance",
+    desc: "evConfirmActionAtApplianceDesc",
+  },
+  "ConsumerProducts.CookProcessor.Event.ResumingRecipe": { name: "evResumingRecipe", desc: "evResumingRecipeDesc" },
+  "ConsumerProducts.CookProcessor.Event.StepFinished": {
+    name: "evCookingStepFinished",
+    desc: "evCookingStepFinishedDesc",
+  },
+  "Cooking.Oven.Event.ApplianceModuleError": { name: "evOvenModuleError", desc: "evOvenModuleErrorDesc" },
+  "Cooking.Oven.Event.CavityHeatup": { name: "evCavityHeatup", desc: "evCavityHeatupDesc" },
+  "Cooking.Oven.Event.CavityTemperatureTooHigh": { name: "evCavityTooHot", desc: "evCavityTooHotDesc" },
+  "Cooking.Oven.Event.OperatingTimeLimitReached": {
+    name: "evOperatingTimeLimitReached",
+    desc: "evOperatingTimeLimitReachedDesc",
+  },
+  "Cooking.Oven.Event.SubsequentCookingRequest": {
+    name: "evSubsequentCookingRequest",
+    desc: "evSubsequentCookingRequestDesc",
+  },
+  "Cooking.Oven.Event.UserInteractionRequired": {
+    name: "evUserInteractionRequired",
+    desc: "evUserInteractionRequiredDesc",
+  },
+  "Refrigeration.FridgeFreezer.Event.ApplianceError": {
+    name: "evFridgeApplianceError",
+    desc: "evFridgeApplianceErrorDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.AdjustGrindSetting": {
+    name: "evAdjustGrindSetting",
+    desc: "evAdjustGrindSettingDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.BrewingUnitIsMissing": {
+    name: "evBrewingUnitMissing",
+    desc: "evBrewingUnitMissingDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CallHotline": { name: "evCallHotline", desc: "evCallHotlineDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnit": { name: "evCleanBrewingUnit", desc: "evCleanBrewingUnitDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.CleanFillWaterTank": {
+    name: "evCleanFillWaterTank",
+    desc: "evCleanFillWaterTankDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanMilkTank": { name: "evCleanMilkTank", desc: "evCleanMilkTankDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.CloseDoor": { name: "evCoffeeCloseDoor", desc: "evCoffeeCloseDoorDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.CoffeeOutletMissing": {
+    name: "evCoffeeOutletMissing",
+    desc: "evCoffeeOutletMissingDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.DeactivatePlaylist": {
+    name: "evDeactivatePlaylist",
+    desc: "evDeactivatePlaylistDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.DeviceIsToCold4C": {
+    name: "evApplianceHeatingUp",
+    desc: "evApplianceHeatingUpDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.DripTrayNotInserted": {
+    name: "evDripTrayNotInserted",
+    desc: "evDripTrayNotInsertedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.EmptyDripTray": { name: "evEmptyDripTray", desc: "evEmptyDripTrayDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.EmptyDripTrayRemoveContainer": {
+    name: "evEmptyDripTrayRemoveContainer",
+    desc: "evEmptyDripTrayRemoveContainerDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.EmptyMilkTank": { name: "evEmptyMilkTank", desc: "evEmptyMilkTankDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.EmptyWaterTank": { name: "evEmptyWaterTank", desc: "evEmptyWaterTankDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.Enjoy": { name: "evDrinkReady", desc: "evDrinkReadyDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.FillDescaler": { name: "evFillDescaler", desc: "evFillDescalerDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.InsertWaterFilter": {
+    name: "evInsertWaterFilter",
+    desc: "evInsertWaterFilterDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.MilkContainerConnected": {
+    name: "evMilkContainerConnected",
+    desc: "evMilkContainerConnectedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.MilkContainerRemoved": {
+    name: "evMilkContainerRemoved",
+    desc: "evMilkContainerRemovedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.MilkReminder": { name: "evMilkReminder", desc: "evMilkReminderDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.MilkStillOK": { name: "evMilkStillOk", desc: "evMilkStillOkDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.MilkTubeRemoved": { name: "evMilkTubeRemoved", desc: "evMilkTubeRemovedDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.NotEnoughPomaceCapacityForThisKindOfBeverage": {
+    name: "evGroundsContainerTooFull",
+    desc: "evGroundsContainerTooFullDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.NotEnoughWaterForThisKindOfBeverage": {
+    name: "evNotEnoughWaterForBeverage",
+    desc: "evNotEnoughWaterForBeverageDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.PlaceContainerUnderOutlet": {
+    name: "evPlaceContainerUnderOutlet",
+    desc: "evPlaceContainerUnderOutletDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.PlaceEmptyGlassUnderOutlet": {
+    name: "evPlaceEmptyVesselUnderOutlet",
+    desc: "evPlaceEmptyVesselUnderOutletDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.PowerSupplyError": { name: "evPowerSupplyError", desc: "evPowerSupplyErrorDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.PressOnOff": { name: "evFaultPressOnOff", desc: "evFaultPressOnOffDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.RefillEmptyBeanContainer": { name: "evRefillBeans", desc: "evRefillBeansDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.RefillEmptyWaterTank": {
+    name: "evRefillWaterTank",
+    desc: "evRefillWaterTankDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.RefillRemovedMilkContainer": {
+    name: "evReconnectMilkContainer",
+    desc: "evReconnectMilkContainerDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.RemoveContainerUnderOutlet": {
+    name: "evEmptyContainerUnderOutlet",
+    desc: "evEmptyContainerUnderOutletDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.RemoveMilkContainer": {
+    name: "evRemoveMilkContainer",
+    desc: "evRemoveMilkContainerDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.RemoveWaterFilter": {
+    name: "evRemoveWaterFilter",
+    desc: "evRemoveWaterFilterDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.RestartAppliance": {
+    name: "evFaultRestartAppliance",
+    desc: "evFaultRestartApplianceDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.ServiceProgramFinished": {
+    name: "evServiceProgramFinished",
+    desc: "evServiceProgramFinishedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.SpecialRinsing": { name: "evSpecialRinsing", desc: "evSpecialRinsingDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.SwitchOffPower30sekBackOn": {
+    name: "evFaultPowerCycle",
+    desc: "evFaultPowerCycleDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.SystemHasRunDry": {
+    name: "evWaterSystemRanDry",
+    desc: "evWaterSystemRanDryDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.ThrowCleaningDiscInTheDrawer": {
+    name: "evInsertCleaningTablet",
+    desc: "evInsertCleaningTabletDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.UnderOverVoltage": {
+    name: "evMainsVoltageOutOfRange",
+    desc: "evMainsVoltageOutOfRangeDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.WaterFilterShouldBeChanged": {
+    name: "evChangeWaterFilter",
+    desc: "evChangeWaterFilterDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.WaterTankNearlyEmpty": {
+    name: "evWaterTankNearlyEmpty",
+    desc: "evWaterTankNearlyEmptyDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.WaterTankNotInserted": {
+    name: "evWaterTankNotInserted",
+    desc: "evWaterTankNotInsertedDesc",
+  },
+  "Dishcare.Dishwasher.Event.CheckFilterSystem": { name: "evCheckFilterSystem", desc: "evCheckFilterSystemDesc" },
+  "Dishcare.Dishwasher.Event.DrainPumpBlocked": { name: "evDrainPumpBlocked", desc: "evDrainPumpBlockedDesc" },
+  "Dishcare.Dishwasher.Event.DrainingNotPossible": { name: "evDrainingNotPossible", desc: "evDrainingNotPossibleDesc" },
+  "Dishcare.Dishwasher.Event.InternalError": {
+    name: "evDishwasherInternalError",
+    desc: "evDishwasherInternalErrorDesc",
+  },
+  "Dishcare.Dishwasher.Event.LearningDishwasher.Feedback.NotPossible.BottleWashEnabledLastProgramRun": {
+    name: "evFeedbackNotPossibleBottleWash",
+    desc: "evFeedbackNotPossibleBottleWashDesc",
+  },
+  "Dishcare.Dishwasher.Event.LearningDishwasher.Feedback.NotPossible.CLSModeEnabledLastProgramRun": {
+    name: "evFeedbackNotPossiblePowerControl",
+    desc: "evFeedbackNotPossiblePowerControlDesc",
+  },
+  "Dishcare.Dishwasher.Event.LearningDishwasher.Feedback.NotPossible.PretreatmentEnabledLastProgramRun": {
+    name: "evFeedbackNotPossiblePretreatment",
+    desc: "evFeedbackNotPossiblePretreatmentDesc",
+  },
+  "Dishcare.Dishwasher.Event.LearningDishwasher.Feedback.NotPossible.SpeedModeEnabledLastProgramRun": {
+    name: "evFeedbackNotPossibleSpeed",
+    desc: "evFeedbackNotPossibleSpeedDesc",
+  },
+  "Dishcare.Dishwasher.Event.LearningDishwasher.Feedback.NotPossible.LastProgramRunNotFinishedSuccessfully": {
+    name: "evFeedbackNotPossibleInterrupted",
+    desc: "evFeedbackNotPossibleInterruptedDesc",
+  },
+  "Dishcare.Dishwasher.Event.LearningDishwasher.Feedback.Requested": {
+    name: "evFeedbackRequested",
+    desc: "evFeedbackRequestedDesc",
+  },
+  "Dishcare.Dishwasher.Event.LearningDishwasher.Feedback.RequestedStillSatisfied": {
+    name: "evFeedbackStillSatisfied",
+    desc: "evFeedbackStillSatisfiedDesc",
+  },
+  "Dishcare.Dishwasher.Event.LearningDishwasher.Feedback.WillNotBePossible.BottleWashEnabled": {
+    name: "evFeedbackRestrictedBottleWash",
+    desc: "evFeedbackRestrictedBottleWashDesc",
+  },
+  "Dishcare.Dishwasher.Event.LearningDishwasher.Feedback.WillNotBePossible.CLSModeEnabled": {
+    name: "evFeedbackRestrictedPowerControl",
+    desc: "evFeedbackRestrictedPowerControlDesc",
+  },
+  "Dishcare.Dishwasher.Event.LearningDishwasher.Feedback.WillNotBePossible.PretreatmentEnabled": {
+    name: "evFeedbackRestrictedPretreatment",
+    desc: "evFeedbackRestrictedPretreatmentDesc",
+  },
+  "Dishcare.Dishwasher.Event.LearningDishwasher.Feedback.WillNotBePossible.SpeedModeEnabled": {
+    name: "evFeedbackRestrictedSpeed",
+    desc: "evFeedbackRestrictedSpeedDesc",
+  },
+  "Dishcare.Dishwasher.Event.LowVoltage": { name: "evDishwasherLowVoltage", desc: "evDishwasherLowVoltageDesc" },
+  "Dishcare.Dishwasher.Event.WaterheaterCalcified": {
+    name: "evWaterheaterCalcified",
+    desc: "evWaterheaterCalcifiedDesc",
+  },
+  "LaundryCare.Common.Event.DoorLock.WaterLevelTooHigh": {
+    name: "evDoorLockWaterLevelTooHigh",
+    desc: "evDoorLockWaterLevelTooHighDesc",
+  },
+  "LaundryCare.Washer.Event.DrumCleanReminder": { name: "evDrumCleanReminder", desc: "evDrumCleanReminderDesc" },
+  "LaundryCare.Washer.Event.ReleaseRinseHoldPending": { name: "evRinseHoldPending", desc: "evRinseHoldPendingDesc" },
+  "LaundryCare.Washer.Event.Soak.PauseEntered": { name: "evSoakPauseEntered", desc: "evSoakPauseEnteredDesc" },
+  "LaundryCare.Washer.Event.Soak.PauseLeft": { name: "evSoakPauseLeft", desc: "evSoakPauseLeftDesc" },
+  "LaundryCare.Dryer.Event.CondensateContainerFull": {
+    name: "evCondensateContainerFull",
+    desc: "evCondensateContainerFullDesc",
+  },
+  "LaundryCare.Dryer.Event.CondensateTray.TrayOpen": { name: "evCondensateTrayOpen", desc: "evCondensateTrayOpenDesc" },
+  "LaundryCare.Dryer.Event.ConnectedDry.DontDry": { name: "evConnectedDryDontDry", desc: "evConnectedDryDontDryDesc" },
+  "LaundryCare.Dryer.Event.ConnectedDry.DontDrySilk": { name: "evConnectedDrySilk", desc: "evConnectedDrySilkDesc" },
+  "LaundryCare.Dryer.Event.ConnectedDry.LaundryTooMoist": {
+    name: "evConnectedDryTooMoist",
+    desc: "evConnectedDryTooMoistDesc",
+  },
+  "LaundryCare.Dryer.Event.ConnectedDry.NoDryingProgram": {
+    name: "evConnectedDryNoProgram",
+    desc: "evConnectedDryNoProgramDesc",
+  },
+  "LaundryCare.Dryer.Event.ConnectedDry.SingleDryLargeItems": {
+    name: "evConnectedDryLargeItems",
+    desc: "evConnectedDryLargeItemsDesc",
+  },
+  "LaundryCare.Dryer.Event.ConnectedDry.UseBasket": {
+    name: "evConnectedDryUseBasket",
+    desc: "evConnectedDryUseBasketDesc",
+  },
+  "LaundryCare.Dryer.Event.ConnectedDry.WasherTooLoaded": {
+    name: "evConnectedDryTooMuchLaundry",
+    desc: "evConnectedDryTooMuchLaundryDesc",
+  },
+  "LaundryCare.Dryer.Event.CoolDownPhaseRunning": {
+    name: "evCoolDownPhaseRunning",
+    desc: "evCoolDownPhaseRunningDesc",
+  },
+  "LaundryCare.Dryer.Event.DryerSelfCleaning.CleanLintFilter": {
+    name: "evSelfCleaningLintFilter",
+    desc: "evSelfCleaningLintFilterDesc",
+  },
+  "LaundryCare.Dryer.Event.DryerSelfCleaning.CleanSelfCleaningModule": {
+    name: "evSelfCleaningModule",
+    desc: "evSelfCleaningModuleDesc",
+  },
+  "LaundryCare.Dryer.Event.EvaporatorFrozen": { name: "evEvaporatorFrozen", desc: "evEvaporatorFrozenDesc" },
+  "LaundryCare.Dryer.Event.LintFilterFull": { name: "evLintFilterFull", desc: "evLintFilterFullDesc" },
+  "LaundryCare.Dryer.Event.Maintenance.DepthFillAgent": {
+    name: "evMaintenanceDepthFillAgent",
+    desc: "evMaintenanceDepthFillAgentDesc",
+  },
+  "LaundryCare.Dryer.Event.Maintenance.DepthFillWater": {
+    name: "evMaintenanceDepthFillWater",
+    desc: "evMaintenanceDepthFillWaterDesc",
+  },
+  "LaundryCare.Dryer.Event.Maintenance.DrainSet": { name: "evMaintenancePrepare", desc: "evMaintenancePrepareDesc" },
+  "LaundryCare.Dryer.Event.Maintenance.QuickFillWater": {
+    name: "evMaintenanceQuickFillWater",
+    desc: "evMaintenanceQuickFillWaterDesc",
+  },
+  "LaundryCare.Dryer.Event.Maintenance.Remind": { name: "evMaintenanceRemind", desc: "evMaintenanceRemindDesc" },
+  "LaundryCare.Dryer.Event.RefresherContainerEmpty": {
+    name: "evRefresherContainerEmpty",
+    desc: "evRefresherContainerEmptyDesc",
+  },
+  "LaundryCare.Washer.Event.Impregnation.ProgramStarted": {
+    name: "evImpregnationStarted",
+    desc: "evImpregnationStartedDesc",
+  },
+  "LaundryCare.Washer.Event.Impregnation.ResumePending": {
+    name: "evImpregnationResumePending",
+    desc: "evImpregnationResumePendingDesc",
+  },
+  // The app has no text for it: name and explanation say only what the key says.
+  "LaundryCare.WasherDryer.Event.MissingCoolingWaterFlow": {
+    name: "evMissingCoolingWaterFlow",
+    desc: "evMissingCoolingWaterFlowDesc",
+  },
+  "LaundryCare.Dryer.Event.ProgramFeedback.IronDry.Request": {
+    name: "evDryFeedbackIronDry",
+    desc: "evDryFeedbackIronDryDesc",
+  },
+  "LaundryCare.Dryer.Event.ProgramFeedback.CupboardDry.Request": {
+    name: "evDryFeedbackCupboardDry",
+    desc: "evDryFeedbackCupboardDryDesc",
+  },
+  "LaundryCare.Dryer.Event.ProgramFeedback.CupboardDryPlus.Request": {
+    name: "evDryFeedbackCupboardDryPlus",
+    desc: "evDryFeedbackCupboardDryPlusDesc",
   },
   // ─── events: cleaning robot ────────────────────────────────────────────────
   "ConsumerProducts.CleaningRobot.Event.EmptyDustBoxAndCleanFilter": {
@@ -549,6 +880,48 @@ const STATE_TEXTS: Readonly<Record<string, StateText>> = {
   "BSH.Common.Command.PartlyOpenDoor": { name: "cmdPartlyOpenDoor", desc: "cmdPartlyOpenDoorDesc" },
   "BSH.Common.Command.PauseProgram": { name: "cmdPauseProgram", desc: "cmdPauseProgramDesc" },
   "BSH.Common.Command.ResumeProgram": { name: "cmdResumeProgram", desc: "cmdResumeProgramDesc" },
+  // The manufacturer's customer service and its remote diagnosis (krobi 2026-12-17 11:38/11:39, in English: "isn't this
+  // about the customer service, like points 3 and 4" — "then implement everything and build it clearly into the tree").
+  // The Home Connect app's remote diagnosis screen sends AllowCustomerServiceConnectionLocalWiFi and
+  // DisallowCustomerServiceConnection, its notifications DisallowCustomerServiceConnection and DisconnectCustomerService.
+  // A button only exists where the appliance offers the command.
+  "BSH.Common.Status.CustomerServiceConnectionAllowed": {
+    name: "stCustomerServiceAllowed",
+    desc: "stCustomerServiceAllowedDesc",
+  },
+  "BSH.Common.Status.CustomerServiceConnected": {
+    name: "stCustomerServiceConnected",
+    desc: "stCustomerServiceConnectedDesc",
+  },
+  "BSH.Common.Event.CustomerServiceRequest": {
+    name: "evCustomerServiceRequest",
+    desc: "evCustomerServiceRequestDesc",
+  },
+  "BSH.Common.Command.AllowCustomerServiceConnectionLocalWiFi": {
+    name: "cmdAllowCustomerService",
+    desc: "cmdAllowCustomerServiceDesc",
+  },
+  "BSH.Common.Command.DisallowCustomerServiceConnection": {
+    name: "cmdDisallowCustomerService",
+    desc: "cmdDisallowCustomerServiceDesc",
+  },
+  "BSH.Common.Command.DisconnectCustomerService": {
+    name: "cmdDisconnectCustomerService",
+    desc: "cmdDisconnectCustomerServiceDesc",
+  },
+  "BSH.Common.Command.ConnectLocalCustomerService": {
+    name: "cmdConnectLocalCustomerService",
+    desc: "cmdConnectLocalCustomerServiceDesc",
+  },
+  // Pairings the user reads (krobi 2026-12-17 11:55, in English: "then I follow your recommendations", on "show it").
+  "BSH.Common.Status.CustomerEnergyManagerPaired": {
+    name: "stEnergyManagerPaired",
+    desc: "stEnergyManagerPairedDesc",
+  },
+  "Cooking.Hood.Status.BLECooktopConnection": {
+    name: "stHoodCooktopConnection",
+    desc: "stHoodCooktopConnectionDesc",
+  },
   "BSH.Common.Option.ElapsedProgramTime.AutoCounting": {
     name: "optElapsedAutoCounting",
     desc: "optElapsedAutoCountingDesc",
@@ -557,6 +930,11 @@ const STATE_TEXTS: Readonly<Record<string, StateText>> = {
     name: "optRemainingAutoCounting",
     desc: "optRemainingAutoCountingDesc",
   },
+  // The stopwatch of a hob: keys, states and commands as the Home Connect app has them; no public source names them.
+  "BSH.Common.Status.StopWatchTime": { name: "stStopWatchTime", desc: "stStopWatchTimeDesc" },
+  "BSH.Common.Status.StopWatchState": { name: "stStopWatchState", desc: "stStopWatchStateDesc" },
+  "BSH.Common.Command.StopWatchStartPauseResume": { name: "cmdStopWatchToggle", desc: "cmdStopWatchToggleDesc" },
+  "BSH.Common.Command.StopWatchReset": { name: "cmdStopWatchReset", desc: "cmdStopWatchResetDesc" },
   "BSH.Common.Setting.AlarmClock": { name: "setAlarmClock", desc: "setAlarmClockDesc" },
   "BSH.Common.Setting.AmbientLightBrightness": {
     name: "setAmbientLightBrightness",

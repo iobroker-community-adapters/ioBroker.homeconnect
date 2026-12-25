@@ -1,6 +1,6 @@
 // Run values that Home Connect delivers under an `.Option.` key (decision 49). They are not program
 // options — nobody chooses them before a start, the appliance reports them while a program is under way — so
-// they live under `status` (or, for the two that describe the program itself, under `programs`), always
+// they stand under `run` (`tree-layout.ts`; the two that describe the program itself under `programs`), always
 // read-only, never in the write gate or the start payload.
 //
 // Why a list and not "whatever no program definition names": a program definition
@@ -12,7 +12,7 @@
 // official "Program Progress Changes", refusals of the real API (Home Assistant core #167619, #168733),
 // real appliance data; the keys without evidence of behaviour were decided by krobi on 2026-09-30.
 
-/** Option keys that are run values, shown under `status`. */
+/** Option keys that are run values: channel kind `status`, which `tree-layout.ts` turns into `run`. */
 const STATUS_RUN_VALUES: ReadonlySet<string> = new Set([
   "BSH.Common.Option.CurrentStepRemainingTime",
   "BSH.Common.Option.ElapsedProgramTime",
@@ -51,7 +51,7 @@ const PROGRAM_RUN_VALUES: ReadonlySet<string> = new Set([
  * The channel a run value delivered under an `.Option.` key belongs to.
  *
  * @param key the fully-qualified BSH key
- * @returns `status` or `programs` for a run value, undefined for everything else
+ * @returns `status` (shown under `run`) or `programs` for a run value, undefined for everything else
  */
 export function runValueChannel(key: string): "status" | "programs" | undefined {
   if (STATUS_RUN_VALUES.has(key)) {

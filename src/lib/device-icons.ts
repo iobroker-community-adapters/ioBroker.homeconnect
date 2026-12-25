@@ -50,8 +50,8 @@ import { join } from "node:path";
 /**
  * Appliance type (the cloud's own `type` field) → file in `admin/icons`.
  *
- * All seventeen types the adapter knows are present; the inventory test holds
- * that, so a new appliance type can not arrive without its pictogram.
+ * Every type of the event catalogue is present (the inventory test holds that, so a new appliance type can not
+ * arrive without its pictogram), and the types only the Home Connect app lists.
  */
 export const ICON_BY_TYPE: Readonly<Record<string, string>> = {
   AirConditioner: "airconditioner.svg",
@@ -72,6 +72,13 @@ export const ICON_BY_TYPE: Readonly<Record<string, string>> = {
   Washer: "washer.svg",
   WasherDryer: "washerdryer.svg",
   WineCooler: "winecooler.svg",
+  // Types only the Home Connect app lists, no source of the official API —
+  // a pictogram only: no events, door or program rule without a measurement (plan Baustein 1, 2026-12-21). The app
+  // shows a steamer with its oven screens.
+  Steamer: "oven.svg",
+  RangeCooker: "rangecooker.svg",
+  VacuumCleanerHandstick: "vacuumcleanerhandstick.svg",
+  Waterbase: "waterbase.svg",
 };
 
 /** The prefix the Admin recognises as an inline SVG (`Icon.tsx`). */

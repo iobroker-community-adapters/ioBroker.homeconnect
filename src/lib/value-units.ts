@@ -41,6 +41,7 @@ const PRESENTATIONS: Record<string, Presentation> = {
   "BSH.Common.Option.ElapsedProgramTime": MINUTES,
   "BSH.Common.Option.CurrentStepRemainingTime": MINUTES,
   "BSH.Common.Setting.AlarmClock": MINUTES,
+  "BSH.Common.Status.StopWatchTime": MINUTES,
 };
 
 /** The energy of one run from the run summary (Wh on the wire): kWh, like the lifetime total. */

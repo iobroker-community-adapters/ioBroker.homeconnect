@@ -91,6 +91,26 @@ vi.mock("@iobroker/adapter-core", async () => {
       const obj = this.objects.get(this.key(id));
       return Promise.resolve(obj ? structuredClone(obj) : null);
     });
+    /** The instance's ioBroker file storage, by path below the instance. */
+    public files = new Map<string, Buffer>();
+    public writeFileAsync = vi.fn((_ns: string, name: string, data: Buffer) => {
+      this.files.set(name, Buffer.from(data));
+      return Promise.resolve();
+    });
+    // As js-controller 7.2.5 answers: `fileExists` is true for a file only, never for a folder (file database
+    // `objectsInMemFileDB.ts` `stat.isFile()`, Redis `objectsInRedisClient.ts` `exists` on the file's own key);
+    // `delFile` removes a folder with everything in it, and a missing one rejects "Not exists" in Redis (`_rm`).
+    public fileExistsAsync = vi.fn((_ns: string, name: string) => Promise.resolve(this.files.has(name)));
+    public delFileAsync = vi.fn((_ns: string, name: string) => {
+      const hit = [...this.files.keys()].filter(f => f === name || f.startsWith(`${name}/`));
+      if (hit.length === 0) {
+        return Promise.reject(new Error("Not exists"));
+      }
+      for (const f of hit) {
+        this.files.delete(f);
+      }
+      return Promise.resolve();
+    });
     public setObjectNotExistsAsync = vi.fn((id: string, obj: Record<string, unknown>) => {
       if (!this.objects.has(this.key(id))) {
         this.objects.set(this.key(id), obj);
@@ -186,6 +206,7 @@ vi.mock("@iobroker/adapter-core", async () => {
 });
 
 const httpMock = vi.hoisted(() => ({
+  getAccountJson: vi.fn(),
   getJson: vi.fn(),
   putJson: vi.fn(),
   deleteJson: vi.fn(),
@@ -4383,6 +4404,18 @@ describe("Homeconnect diagnostics report", () => {
     );
   });
 
+  it("asks the account services for the report only with the app access", async () => {
+    const ctx = await ready();
+    const host = (ctx.i as unknown as { reportHost(): { readServices(id: string): Promise<unknown[]> } }).reportHost();
+    expect(await host.readServices("wn54c2a40-3456")).toEqual([]);
+    const reportAnswers = vi.fn(() => Promise.resolve([{ path: "/account/assets/otherAssets", status: 200 }]));
+    (ctx.i as unknown as { accountServices: unknown }).accountServices = { reportAnswers, stop: vi.fn() };
+    expect(await host.readServices("wn54c2a40-3456")).toHaveLength(1);
+    expect(reportAnswers).toHaveBeenCalledWith(HA, undefined, undefined);
+    expect(await host.readServices("unknown")).toEqual([]);
+    expect(reportAnswers).toHaveBeenCalledTimes(1);
+  });
+
   it("records every REST answer and stream event for the report — never a token", async () => {
     const ctx = await ready();
     httpMock.getJson.mockResolvedValue(okResult({ status: [] }));
@@ -4588,6 +4621,68 @@ describe("Homeconnect app access (beta)", () => {
     expect(ctx.auths[0].start).toHaveBeenCalledTimes(1);
   });
 
+  describe("the account services of the app", () => {
+    type Calls = { favorites(): Promise<unknown> } | undefined;
+    const servicesOf = (ctx: Ctx): Calls => (ctx.syncs[0].port.services as () => Calls)();
+    const answer = (status: number, data?: unknown): JsonResult => ({
+      status,
+      ok: status >= 200 && status < 300,
+      data,
+      error: undefined,
+    });
+    beforeEach(() => {
+      httpMock.getAccountJson.mockReset();
+      httpMock.getAccountJson.mockResolvedValue(answer(200, []));
+    });
+
+    it("asks the services host with the app access's token", async () => {
+      const ctx = setup(APP_SETTINGS);
+      await ctx.i.onReady();
+      await expect(servicesOf(ctx)?.favorites()).resolves.toEqual([]);
+      expect(httpMock.getAccountJson.mock.calls[0].slice(0, 2)).toEqual([
+        "https://eu.services.home-connect.com/api/favorites/v2/favorites",
+        "AT",
+      ]);
+    });
+
+    it("hands the sync no services in the developer access", async () => {
+      const ctx = setup();
+      await ctx.i.onReady();
+      expect(servicesOf(ctx)).toBeUndefined();
+    });
+
+    it("asks once more when the token changed on the way", async () => {
+      const ctx = setup(APP_SETTINGS);
+      await ctx.i.onReady();
+      const auth = ctx.auths[0];
+      httpMock.getAccountJson.mockImplementationOnce(() => {
+        auth.accessToken = "AT2";
+        return Promise.resolve(answer(401));
+      });
+      await expect(servicesOf(ctx)?.favorites()).resolves.toEqual([]);
+      expect(httpMock.getAccountJson.mock.calls.map(c => c[1])).toEqual(["AT", "AT2"]);
+      expect(auth.refreshNow).not.toHaveBeenCalled();
+    });
+
+    it("spends no token refresh on a 401 of the services host", async () => {
+      httpMock.getAccountJson.mockResolvedValue(answer(401));
+      const ctx = setup(APP_SETTINGS);
+      await ctx.i.onReady();
+      await servicesOf(ctx)?.favorites();
+      await servicesOf(ctx)?.favorites();
+      expect(ctx.auths[0].refreshNow).not.toHaveBeenCalled();
+    });
+
+    it("sends nothing after the stop", async () => {
+      const ctx = setup(APP_SETTINGS);
+      await ctx.i.onReady();
+      const services = servicesOf(ctx);
+      await new Promise<void>(resolve => ctx.i.onUnload(resolve));
+      await expect(services?.favorites()).resolves.toBeUndefined();
+      expect(httpMock.getAccountJson).not.toHaveBeenCalled();
+    });
+  });
+
   it("takes any other access setting as the developer access", async () => {
     for (const accessMode of ["foo", 1, undefined, "API"]) {
       const ctx = setup({ accessMode });
@@ -4734,5 +4829,41 @@ describe("Homeconnect app access (beta)", () => {
       pastedForm: "handedOver",
     });
     expect(JSON.stringify(host.adapterState())).not.toContain('"AT"');
+  });
+});
+
+describe("Homeconnect files of the instance (camera pictures)", () => {
+  it("writes a picture into the file storage behind its meta object, once created, and removes an appliance's folder", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    const port = ctx.syncs[0].port as unknown as {
+      writeOwnFile(name: string, data: Uint8Array): Promise<boolean>;
+      removeOwnFiles(folder: string): Promise<void>;
+    };
+    const i = ctx.i as unknown as {
+      files: Map<string, Buffer>;
+      objects: Map<string, Record<string, unknown>>;
+      setObjectNotExistsAsync: ReturnType<typeof vi.fn>;
+      writeFileAsync: ReturnType<typeof vi.fn>;
+    };
+    expect(await port.writeOwnFile("ofen-o/camera/cavity001.jpg", new Uint8Array([1, 2]))).toBe(true);
+    expect(await port.writeOwnFile("ofen-o/camera/cavity001.jpg", new Uint8Array([3]))).toBe(true);
+    expect(i.files.get("ofen-o/camera/cavity001.jpg")).toEqual(Buffer.from([3]));
+    const metaCalls = i.setObjectNotExistsAsync.mock.calls.filter(c => c[0] === "homeconnect.0");
+    expect(metaCalls).toHaveLength(1);
+    expect(metaCalls[0][1]).toMatchObject({ type: "meta", common: { type: "meta.user" } });
+    await port.removeOwnFiles("ofen-o");
+    await port.removeOwnFiles("gone");
+    expect(i.files.size).toBe(0);
+  });
+
+  it("answers false when the file cannot be written", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    const port = ctx.syncs[0].port as unknown as { writeOwnFile(name: string, data: Uint8Array): Promise<boolean> };
+    (ctx.i as unknown as { writeFileAsync: ReturnType<typeof vi.fn> }).writeFileAsync.mockRejectedValueOnce(
+      new Error("full"),
+    );
+    expect(await port.writeOwnFile("a.jpg", new Uint8Array([1]))).toBe(false);
   });
 });

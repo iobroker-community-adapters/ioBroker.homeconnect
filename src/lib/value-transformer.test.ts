@@ -90,6 +90,18 @@ describe("stateIdForKey", () => {
 });
 
 describe("transformItem", () => {
+  it("keeps an event true once it was confirmed at the appliance — only Off ends it", () => {
+    // Confirmed = the message was acknowledged, its cause still stands (the salt is still missing).
+    const event = (state: string): unknown =>
+      transformItem({
+        key: "Dishcare.Dishwasher.Event.SaltNearlyEmpty",
+        value: `BSH.Common.EnumType.EventPresentState.${state}`,
+      }).value;
+    expect(event("Present")).toBe(true);
+    expect(event("Confirmed")).toBe(true);
+    expect(event("Off")).toBe(false);
+  });
+
   it("turns an event's EventPresentState into a boolean", () => {
     const present = transformItem({
       key: "BSH.Common.Event.ProgramFinished",
@@ -619,8 +631,7 @@ describe("expandBshItem — doors and the derived programRunning", () => {
     expect(locked[1]?.value).toBe(true);
   });
 
-  // An ajar door is not closed: the Home Connect app knows the value and names it "Ajar" (app 12.6.0, key catalogue
-  // BSH.Common.EnumType.DoorState.Ajar), a washer or dryer reports it locally.
+  // An ajar door is not closed: the Home Connect app knows the value and names it "Ajar"; a washer or dryer reports it locally.
   it("counts an ajar door as open and not locked", () => {
     const ajar = expandBshItem(
       { key: "BSH.Common.Status.DoorState", value: "BSH.Common.EnumType.DoorState.Ajar" },
@@ -667,6 +678,72 @@ describe("expandBshItem — doors and the derived programRunning", () => {
     expect(expandBshItem({ key: "LaundryCare.Common.Status.Version.Smm.HcFw", value: "2.2.0" }, false)).toEqual([]);
   });
 
+  it("shows the Wi-Fi reception under info in dBm, the appliance's and the robot camera's (krobi 2026-12-17)", () => {
+    const [wifi, ...rest] = expandBshItem({ key: "BSH.Common.Status.WiFiSignalStrength", value: -61 }, false);
+    expect(rest).toHaveLength(0);
+    expect(wifi).toMatchObject({ channel: "info", id: "wifiSignal", value: -61, nameSource: "i18n" });
+    expect(wifi?.common).toMatchObject({
+      name: tName("wifiSignal"),
+      desc: tName("wifiSignalDesc"),
+      type: "number",
+      role: "value.rssi",
+      unit: "dBm",
+      read: true,
+      write: false,
+    });
+    const [camera] = expandBshItem(
+      { key: "ConsumerProducts.CleaningRobot.Status.ZCam.WiFiSignalStrength", value: -70 },
+      false,
+    );
+    expect(camera).toMatchObject({ channel: "info", id: "cameraWifiSignal", value: -70 });
+    expect(camera?.common).toMatchObject({ name: tName("cameraWifiSignal"), role: "value.rssi", unit: "dBm" });
+    // No value in, no value out — and a value that is no number is none.
+    expect(expandBshItem({ key: "BSH.Common.Status.WiFiSignalStrength", value: undefined }, false)[0]?.value).toBe(
+      undefined,
+    );
+    expect(expandBshItem({ key: "BSH.Common.Status.WiFiSignalStrength", value: "-61" }, false)[0]?.value).toBe(
+      undefined,
+    );
+  });
+
+  it("creates no datapoint for the shop demo mode, not even its event (krobi 2026-12-17 12:01)", () => {
+    expect(
+      expandBshItem(
+        { key: "BSH.Common.Event.DemoModeRunning", value: "BSH.Common.EnumType.EventPresentState.Present" },
+        false,
+      ),
+    ).toEqual([]);
+    expect(expandBshItem({ key: "ConsumerProducts.CoffeeMaker.Status.DemoModeActive", value: true }, false)).toEqual(
+      [],
+    );
+  });
+
+  it("names the customer service values, its request and its commands (krobi 2026-12-17)", () => {
+    const named: [string, string, string][] = [
+      [
+        "BSH.Common.Status.CustomerServiceConnectionAllowed",
+        "stCustomerServiceAllowed",
+        "stCustomerServiceAllowedDesc",
+      ],
+      ["BSH.Common.Status.CustomerServiceConnected", "stCustomerServiceConnected", "stCustomerServiceConnectedDesc"],
+      ["BSH.Common.Event.CustomerServiceRequest", "evCustomerServiceRequest", "evCustomerServiceRequestDesc"],
+      ["BSH.Common.Status.CustomerEnergyManagerPaired", "stEnergyManagerPaired", "stEnergyManagerPairedDesc"],
+      ["Cooking.Hood.Status.BLECooktopConnection", "stHoodCooktopConnection", "stHoodCooktopConnectionDesc"],
+    ];
+    for (const [key, name, desc] of named) {
+      const [t] = expandBshItem({ key, value: undefined }, false);
+      expect(t?.common.name, key).toEqual(tName(name as Parameters<typeof tName>[0]));
+      expect(t?.common.desc, key).toEqual(tName(desc as Parameters<typeof tName>[0]));
+    }
+    const [allowed] = expandBshItem({ key: "BSH.Common.Status.CustomerServiceConnectionAllowed", value: true }, false);
+    expect(allowed).toMatchObject({ channel: "status", id: "customerServiceConnectionAllowed", value: true });
+    const [request] = expandBshItem(
+      { key: "BSH.Common.Event.CustomerServiceRequest", value: "BSH.Common.EnumType.EventPresentState.Present" },
+      false,
+    );
+    expect(request).toMatchObject({ channel: "events", id: "customerServiceRequest", value: true });
+  });
+
   it("shows a waiting firmware update as info.firmwareUpdateAvailable next to the event (krobi 2026-12-15)", () => {
     const key = "BSH.Common.Event.SoftwareUpdateAvailable";
     const [event, info, ...rest] = expandBshItem(
@@ -676,7 +753,7 @@ describe("expandBshItem — doors and the derived programRunning", () => {
     expect(rest).toHaveLength(0);
     expect(event).toMatchObject({ channel: "events", id: "softwareUpdateAvailable", value: true });
     expect(info).toMatchObject({ channel: "info", id: "firmwareUpdateAvailable", value: true });
-    expect(info?.common).toMatchObject({ type: "boolean", role: "state", read: true, write: false });
+    expect(info?.common).toMatchObject({ type: "boolean", role: "indicator", read: true, write: false });
     expect(expandBshItem({ key, value: "BSH.Common.EnumType.EventPresentState.Off" }, false)[1]?.value).toBe(false);
     // No value in, no value out.
     expect(expandBshItem({ key, value: undefined }, false)[1]?.value).toBeUndefined();

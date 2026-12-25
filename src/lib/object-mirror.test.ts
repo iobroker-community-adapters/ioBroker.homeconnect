@@ -147,6 +147,19 @@ describe("ObjectMirror.readOnly", () => {
 });
 
 describe("StateMirror", () => {
+  it("holds since when a value stands: the stored moment, a new one only with a new value", () => {
+    const mirror = new StateMirror();
+    mirror.load({ "a.0.x": { val: true, ack: true, ts: 9, lc: 5, from: "" } });
+    expect(mirror.held("a.0.x")?.lc).toBe(5);
+    mirror.remember("a.0.x", { val: true, ack: true });
+    expect(mirror.held("a.0.x")?.lc).toBe(5);
+    const before = Date.now();
+    mirror.remember("a.0.x", { val: false, ack: true });
+    expect(mirror.held("a.0.x")?.lc).toBeGreaterThanOrEqual(before);
+    mirror.remember("a.0.x", { val: true, ack: true, lc: 7 });
+    expect(mirror.held("a.0.x")?.lc).toBe(7);
+  });
+
   it("differs for an unknown state, and for another value, ack or quality", () => {
     const m = new StateMirror();
     m.load({ [`${NS}.a`]: { val: false, ack: true, q: 0 } as ioBroker.State, [`${NS}.b`]: null });

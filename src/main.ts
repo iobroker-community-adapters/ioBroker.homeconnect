@@ -9,7 +9,18 @@ import {
   type StoredToken,
   type TokenMode,
 } from "./lib/oauth";
-import { getJson, postForm, putJson, deleteJson, rateLimitText, spokenDuration, type JsonResult } from "./lib/http";
+import {
+  getAccountBytes,
+  getAccountJson,
+  getJson,
+  postForm,
+  putJson,
+  deleteJson,
+  rateLimitText,
+  spokenDuration,
+  type JsonResult,
+} from "./lib/http";
+import { AccountServices, type ServiceAnswer } from "./lib/account-services";
 import { ApplianceSync, type AdapterPort } from "./lib/appliance-sync";
 import { AppSignInError, AuthController, type AuthOptions, type AuthPort } from "./lib/auth-controller";
 import { APP_CLIENT_ID, NOTHING_PASTED } from "./lib/app-client";
@@ -29,7 +40,7 @@ import { LogOnce } from "./lib/log-once";
 import { counterparts, countsErrors, countsSeries, fits, limitFor, type LimitedCall } from "./lib/api-limits";
 import { heldPlacesOf, RequestBudget, type CountedWindow, type RequestPlace } from "./lib/request-budget";
 import { ObjectMirror, StateMirror } from "./lib/object-mirror";
-import { tText, type I18nKey } from "./lib/i18n";
+import { tName, tText, type I18nKey } from "./lib/i18n";
 import { LogRing } from "./lib/diagnostics/log-ring";
 import { ReportJobs } from "./lib/diagnostics/report-jobs";
 import { HomeConnectReportSource, type LiveAnswer, type ReportHost } from "./lib/diagnostics/report-source";
@@ -255,6 +266,11 @@ class Homeconnect extends utils.Adapter {
   private authCtl: AuthController | undefined;
   private eventStream: EventStream | undefined;
   private sync: ApplianceSync | undefined;
+  /**
+   * The services of the Home Connect account the app uses (recommended start, favourites, dryer recommendation) — only
+   * in the app access, whose token they accept.
+   */
+  private accountServices: AccountServices | undefined;
   /** Epoch-ms until which REST calls are paused after a 429 (honours Retry-After). */
   private restBlockedUntil = 0;
   /**
@@ -324,6 +340,8 @@ class Homeconnect extends utils.Adapter {
    * "setTimeout called, but adapter is shutting down".
    */
   private terminating = false;
+  /** Whether the instance's file storage has its `meta` object (written with the first picture). */
+  private filesReady = false;
   /** warn-once-per-category dedup for REST failures (keyed on the endpoint kind of the call, category from the status band). */
   /** REST failures: said once per endpoint kind and category, repeats on debug, the return once on info (fleet master). */
   private readonly restLog = new LogOnce({
@@ -453,6 +471,10 @@ class Homeconnect extends utils.Adapter {
         const auth = new HomeConnectAuth(
           { clientId: APP_CLIENT_ID, baseUrl: DEFAULT_BASE_URL, flow: "app" },
           (path, form) => this.sendForm(path, form),
+        );
+        this.accountServices = new AccountServices(
+          (url, binary) => this.serviceGet(url, binary),
+          ms => this.waitOutPause(ms),
         );
         this.authCtl = this.makeAuthController(auth, this.makeAuthPort(), { mode: "app", baseUrl: DEFAULT_BASE_URL });
         await this.authCtl.start();
@@ -857,9 +879,45 @@ class Homeconnect extends utils.Adapter {
       apiGet: path => this.apiGet(path),
       errorBudgetLeft: () => this.errorBudgetLeft(Date.now()),
       apiWrite: req => this.apiWrite(req),
+      services: () => this.accountServices,
+      writeOwnFile: (name, data) => this.writeOwnFile(name, data),
+      // `fileExists` answers for a file only, never for a folder (js-controller 7.2.5, both object databases), so the
+      // folder is deleted straight away; a missing one rejects "Not exists" in Redis and is no error.
+      removeOwnFiles: folder =>
+        this.delFileAsync(this.namespace, folder).catch((e: unknown) => {
+          if (errText(e) !== "Not exists") {
+            throw e;
+          }
+        }),
       setTimer: (cb, ms) => this.setTimeout(cb, ms),
       clearTimer: handle => this.clearTimeout(handle as ioBroker.Timeout),
     };
+  }
+
+  /**
+   * Write a file into the instance's ioBroker file storage — the pictures of an appliance's camera, which a dashboard
+   * shows from there. The storage needs the instance's `meta` object, created with the first file.
+   *
+   * @param name the file's path below the instance
+   * @param data the bytes
+   * @returns whether it was written
+   */
+  private async writeOwnFile(name: string, data: Uint8Array): Promise<boolean> {
+    try {
+      if (!this.filesReady) {
+        await this.setObjectNotExistsAsync(this.namespace, {
+          type: "meta",
+          common: { name: tName("instanceFiles"), type: "meta.user" },
+          native: {},
+        });
+        this.filesReady = true;
+      }
+      await this.writeFileAsync(this.namespace, name, Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+      return true;
+    } catch (e) {
+      this.log.debug(`writing ${name} failed: ${errText(e)}`);
+      return false;
+    }
   }
 
   /**
@@ -1617,6 +1675,12 @@ class Homeconnect extends utils.Adapter {
         return undefined;
       },
       readRaw: path => this.readRaw(path),
+      readServices: async id => {
+        const appliance = this.sync?.reportAppliances().find(a => a.id === id);
+        return appliance && this.accountServices
+          ? this.accountServices.reportAnswers(appliance.haId, appliance.type, appliance.camera)
+          : [];
+      },
       getForeignObjectAsync: id => this.getForeignObjectAsync(id),
       getForeignStatesAsync: pattern => this.getForeignStatesAsync(pattern),
       getObjectViewAsync: (design, search, params) => this.getObjectViewAsync(design, search, params),
@@ -1805,6 +1869,32 @@ class Homeconnect extends utils.Adapter {
       return current;
     }
     return (await this.authCtl?.refreshNow()) ? this.authCtl?.accessToken : undefined;
+  }
+  /**
+   * GET one address of the account services with the app access's token — a 401 is retried once when the token changed
+   * on the way, never with a refresh of its own.
+   * The services count in no window of src/lib/api-limits.json; their client keeps a second between two requests.
+   *
+   * @param url the full address
+   * @param binary whether the answer is bytes (an appliance's description)
+   * @returns the status and the body; status 0 when nothing went out or no answer came
+   */
+  private async serviceGet(url: string, binary = false): Promise<ServiceAnswer> {
+    const token = this.authCtl?.accessToken;
+    if (this.terminating || !token) {
+      return { status: 0 };
+    }
+    const once = (with_: string): Promise<{ status: number; data?: unknown }> =>
+      binary ? getAccountBytes(url, with_) : getAccountJson(url, with_, this.acceptLanguage());
+    let res = await once(token);
+    // Only a token that changed meanwhile is tried again: a 401 of the services host does not prove the token stale (the
+    // other region answers 401 too), and a refresh per request would spend the token endpoint's quota of the sign-in.
+    const current = this.authCtl?.accessToken;
+    if (res.status === 401 && current && current !== token && !this.terminating) {
+      res = await once(current);
+    }
+    this.log.debug(`account service ${new URL(url).pathname}: ${res.status}`);
+    return res.data !== undefined ? { status: res.status, body: res.data } : { status: res.status };
   }
 
   /**
@@ -2333,6 +2423,8 @@ class Homeconnect extends utils.Adapter {
   private onUnload(callback: () => void): void {
     try {
       this.terminating = true;
+      // Before the pause waits end below: an account-service request waiting for its gap sends nothing after it.
+      this.accountServices?.stop();
       // No request goes out from here on. The adapter's wait never ends during a stop (js-controller resolves no
       // `delay` then), so the requests waiting for a place hear "no" now and a token request waiting out a pause of
       // Home Connect stops waiting — either would hold `authCtl.settle()` below, and with it the callback. The day

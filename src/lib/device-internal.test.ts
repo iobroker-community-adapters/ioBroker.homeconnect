@@ -11,6 +11,16 @@ describe("appliance-internal keys (decision 48)", () => {
     expect(isDeviceInternalKey("BSH.Common.Status.SoftwareUpdateTransactionID")).toBe(true);
     expect(isDeviceInternalKey("BSH.Common.Setting.Timezone")).toBe(true);
     expect(isDeviceInternalKey("BSH.Common.Command.SetWaterHardness")).toBe(true);
+    // krobi 2026-12-17 11:55: no button that undoes the energy manager pairing, no Bluetooth presence check of the app.
+    expect(isDeviceInternalKey("BSH.Common.Command.DepairCustomerEnergyManager")).toBe(true);
+    expect(isDeviceInternalKey("BSH.Common.Status.BluetoothPresenceDetection")).toBe(true);
+    expect(isDeviceInternalKey("BSH.Common.Command.StartBluetoothPresenceDetection")).toBe(true);
+    expect(isDeviceInternalKey("BSH.Common.Option.BluetoothPresenceToken")).toBe(true);
+    // krobi 2026-12-17 12:01: the shop demo mode is left out completely.
+    expect(isDeviceInternalKey("Refrigeration.FridgeFreezer.Command.DemoModeActivation")).toBe(true);
+    expect(isDeviceInternalKey("Refrigeration.FridgeFreezer.Status.DemoMode")).toBe(true);
+    expect(isDeviceInternalKey("ConsumerProducts.CoffeeMaker.Status.DemoModeActive")).toBe(true);
+    expect(isDeviceInternalKey("BSH.Common.Event.DemoModeRunning")).toBe(true);
     expect(isDeviceInternalKey("Dishcare.Dishwasher.Setting.WaterHardness")).toBe(false);
     expect(isDeviceInternalKey("LaundryCare.Common.Status.Version.Smm.HcFw")).toBe(true);
     expect(isDeviceInternalKey("LaundryCare.Common.Status.Version.Smm.UiLogicFw")).toBe(true);
@@ -27,6 +37,9 @@ describe("appliance-internal keys (decision 48)", () => {
     expect(isDeviceInternalKey("BSH.Common.Command.AllowSoftwareDownload")).toBe(false);
     // The user's own control over the service access.
     expect(isDeviceInternalKey("BSH.Common.Status.CustomerServiceConnectionAllowed")).toBe(false);
+    // The pairings a user reads (krobi 2026-12-17 11:55).
+    expect(isDeviceInternalKey("BSH.Common.Status.CustomerEnergyManagerPaired")).toBe(false);
+    expect(isDeviceInternalKey("Cooking.Hood.Status.BLECooktopConnection")).toBe(false);
     // Its content is not documented anywhere — the rule does not guess.
     expect(isDeviceInternalKey("LaundryCare.Dryer.Status.ConnectedDry.Version")).toBe(false);
     expect(isDeviceInternalKey("BSH.Common.Status.OperationState")).toBe(false);

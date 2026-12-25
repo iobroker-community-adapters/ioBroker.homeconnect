@@ -7,7 +7,7 @@
 // string, so nothing is lost — the mapping is then extended device by device.
 
 import { cleanLabel, humanizeId, isRecord, numberOrUndef, stringArrayOrUndef } from "./pure-helpers";
-import { tName } from "./i18n";
+import { tName, type I18nKey } from "./i18n";
 import { stateText, DOOR_COMPARTMENT_NAMES } from "./state-texts";
 import { catalogValues, DEFAULT_LABEL_LANGUAGE, noProgramLabel, valueLabel } from "./value-labels";
 import { isProgramRecordKey } from "./program-records";
@@ -94,7 +94,14 @@ export interface TransformedState {
   seenValues?: string[];
 }
 
-const EVENT_PRESENT = "BSH.Common.EnumType.EventPresentState.Present";
+/**
+ * The states in which an event is there: reported, or confirmed at the appliance — the message was acknowledged, its
+ * cause still stands. The Home Connect documentation names three states, only `Off` ends an event.
+ */
+const EVENT_THERE: ReadonlySet<unknown> = new Set([
+  "BSH.Common.EnumType.EventPresentState.Present",
+  "BSH.Common.EnumType.EventPresentState.Confirmed",
+]);
 /**
  * An event key the type source lists among the EVENT values
  * (`upstream-refs/api-value-types.ts`, `EventEventValues`, collected from real
@@ -328,8 +335,7 @@ function itemLabel(
 const DOOR_STATE_KEY = "BSH.Common.Status.DoorState";
 
 /**
- * Whether a door value means the door is open. An ajar door is not closed (app 12.6.0 key catalogue:
- * `BSH.Common.EnumType.DoorState.Ajar`, "Ajar").
+ * Whether a door value means the door is open. An ajar door (`BSH.Common.EnumType.DoorState.Ajar`) is not closed.
  *
  * @param short the short door value (`open`, `ajar`, `closed`, `locked`)
  * @returns whether the door counts as open
@@ -352,13 +358,23 @@ export function isDoorStatusKey(key: string): boolean {
   return key === DOOR_STATE_KEY || key.includes(".Status.Door.");
 }
 
+/**
+ * The Wi-Fi reception values and their place under `info`: the appliance's own, and the camera's of a cleaning robot.
+ */
+const WIFI_SIGNAL_STATES: Readonly<Record<string, { id: "wifiSignal" | "cameraWifiSignal"; desc: I18nKey }>> = {
+  "BSH.Common.Status.WiFiSignalStrength": { id: "wifiSignal", desc: "wifiSignalDesc" },
+  "ConsumerProducts.CleaningRobot.Status.ZCam.WiFiSignalStrength": {
+    id: "cameraWifiSignal",
+    desc: "cameraWifiSignalDesc",
+  },
+};
+
 /** The event an appliance sends while a firmware update waits for its installation. */
 export const SOFTWARE_UPDATE_EVENT_KEY = "BSH.Common.Event.SoftwareUpdateAvailable";
 
 /**
  * `info.firmwareUpdateAvailable` — whether a firmware update waits for its installation, next to the firmware version
- * (krobi 2026-12-15 23:32, on the update function, in English: "we simply build it in the way I said";
- * form and role as shelly's `firmware`).
+ * (krobi 2026-12-15 23:32, on the update function, in English: "we simply build it in the way I said").
  *
  * @param value whether an update waits; undefined while the appliance has not said
  * @returns the datapoint
@@ -371,7 +387,7 @@ export function firmwareUpdateAvailableState(value: boolean | undefined): Transf
       name: tName("firmwareUpdateAvailable"),
       desc: tName("firmwareUpdateAvailableDesc"),
       type: "boolean",
-      role: "state",
+      role: "indicator",
       read: true,
       write: false,
     },
@@ -418,6 +434,31 @@ export function expandBshItem(item: BshItem, lockableDoor: boolean): Transformed
         },
         nameSource: "i18n",
         value: version === undefined || version.length === 0 ? undefined : version,
+      },
+    ];
+  }
+  // The Wi-Fi reception is shown read-only (krobi 2026-12-17 11:39, in English: "then implement everything and build it
+  // clearly into the tree", on the proposal "show it, read-only"); its place under `info`, next to the firmware, is the
+  // adapter's choice from the plan and is accepted through the sealed tree (G8), not by that answer. The value is dBm
+  // (`{"key":"BSH.Common.Status.WiFiSignalStrength","value":-55,"unit":"dBm"}`, home-connect-ng fixture), the role the
+  // ioBroker catalogue gives a radio signal (`value.rssi`, unit dBm).
+  const wifi = WIFI_SIGNAL_STATES[item.key];
+  if (wifi) {
+    return [
+      {
+        channel: "info",
+        id: wifi.id,
+        common: {
+          name: tName(wifi.id),
+          desc: tName(wifi.desc),
+          type: "number",
+          role: "value.rssi",
+          unit: "dBm",
+          read: true,
+          write: false,
+        },
+        nameSource: "i18n",
+        value: typeof item.value === "number" ? item.value : undefined,
       },
     ];
   }
@@ -624,7 +665,7 @@ function transformValue(item: BshItem): {
     return {
       common: { ...booleanCommon(name, "indicator.alarm", false), desc },
       nameSource,
-      value: value === undefined || value === null ? undefined : value === EVENT_PRESENT,
+      value: value === undefined || value === null ? undefined : EVENT_THERE.has(value),
     };
   }
 

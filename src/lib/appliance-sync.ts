@@ -21,6 +21,7 @@ import {
   type BshOptionDefinition,
   type NameSource,
   type TransformedState,
+  UNNAMED_EVENT_KEY,
 } from "./value-transformer";
 import { eventKeysForType, LOCKABLE_DOOR_TYPES, PROGRAMLESS_TYPES } from "./device-catalog";
 import { deviceIcon } from "./device-icons";
@@ -48,7 +49,15 @@ import { tName, type I18nKey } from "./i18n";
 import { stateText } from "./state-texts";
 import { FORMER_PROGRAM_UIDS, PROGRAM_UIDS } from "./program-uids";
 import { isSwitchKey, POWER_STATE_KEY, switchRole, switchState } from "./switch-values";
-import { boundShown, presentationFor, RUN_ENERGY, toShown, type Presentation } from "./value-units";
+import {
+  boundShown,
+  fromShown,
+  presentationFor,
+  RUN_ENERGY,
+  shownPresentation,
+  toShown,
+  type Presentation,
+} from "./value-units";
 import {
   catalogValues,
   DEFAULT_LABEL_LANGUAGE,
@@ -77,7 +86,26 @@ import {
   type SessionSummary,
 } from "./program-records";
 import { isDeviceInternalKey } from "./device-internal";
+import { countedTimeOf, RunClock, STOPWATCH_STATE, STOPWATCH_TIME } from "./run-clock";
 import { isRunValueKey } from "./run-values";
+import {
+  bareId,
+  favoriteSegment,
+  OWN_SMART_START_KEY,
+  type AppFavorite,
+  type ServiceNotification,
+  type ShiftRange,
+} from "./account-services";
+import {
+  type CameraKind,
+  cameraKind,
+  type MediaItem,
+  newestPerCamera,
+  SNAPSHOT_COMMAND,
+  SNAPSHOT_READS_MS,
+  UPLOAD_STATUS_KEY,
+} from "./camera";
+import { announcedEventKeys, type ApplianceDescription, cloudEventKey } from "./device-description";
 import { runSegment } from "./run-ordinal";
 import type { SseEvent } from "./sse-parser";
 import type { JsonResult } from "./http";
@@ -150,6 +178,38 @@ export interface AdapterPort {
   setTimer(cb: () => void, ms: number): unknown;
   /** Cancel a timeout armed through {@link setTimer}. */
   clearTimer(handle: unknown): void;
+  /**
+   * The Home Connect app's own account services — there only in the app access (their token is the app's); undefined
+   * in the developer access, which leaves out the three datapoints they feed.
+   */
+  services?(): AccountServiceCalls | undefined;
+  /**
+   * Write a file of the instance (its ioBroker file storage, where a dashboard shows it). Optional like
+   * {@link services}: only the camera of the app access writes one.
+   *
+   * @returns whether it was written
+   */
+  writeOwnFile?(name: string, data: Uint8Array): Promise<boolean>;
+  /** Remove a folder of the instance's files with everything in it; a missing one is no error. */
+  removeOwnFiles?(folder: string): Promise<void>;
+}
+
+/** What the sync asks of the account services (`account-services.ts`). */
+export interface AccountServiceCalls {
+  /** The favourites saved in the app only; undefined when the list did not come. */
+  favorites(): Promise<AppFavorite[] | undefined>;
+  /** Which events of the appliances stand and which are over; undefined when the list did not come. */
+  notifications(): Promise<ServiceNotification[] | undefined>;
+  /** The recommended start in ms; null without a recommendation, undefined when no usable answer came. */
+  recommendedStart(haId: string, durationS: number, range?: ShiftRange): Promise<number | null | undefined>;
+  /** The program recommended for the dryer after the last wash; null without one, undefined without an answer. */
+  dryRecommendation(haId: string): Promise<string | null | undefined>;
+  /** The appliance's own description (H-08): its events and feature keys; undefined when no readable one came. */
+  description(haId: string): Promise<ApplianceDescription | undefined>;
+  /** The pictures the account holds for an appliance's camera; undefined when no usable answer came. */
+  pictures(haId: string, type: string, kind: CameraKind): Promise<MediaItem[] | undefined>;
+  /** One picture's bytes; undefined when they did not come. */
+  picture(haId: string, identifier: string): Promise<Uint8Array | undefined>;
 }
 
 /** The BSH parts of a state's `native`: key, write candidates, and the values its list keeps. */
@@ -388,6 +448,20 @@ const START_VALUE_KEYS: ReadonlySet<string> = new Set([
   "BSH.Common.Option.FinishInRelative",
 ]);
 /**
+ * The start-time recommendation is asked with the remaining time of the selected program, else its estimated total
+ * (as the Home Connect app does), and with the range of the start
+ * delay — StartInRelative, else FinishInRelative, where the appliance lets it be set.
+ */
+const REMAINING_TIME_KEY = "BSH.Common.Option.RemainingProgramTime";
+const ESTIMATED_TIME_KEY = "BSH.Common.Option.EstimatedTotalProgramTime";
+const START_DELAY_KEYS = ["BSH.Common.Option.StartInRelative", "BSH.Common.Option.FinishInRelative"] as const;
+/** How long a selection must stay before the recommendation is asked — a program change brings its options after it. */
+const SMART_START_SETTLE_MS = 2000;
+/** The longest a timer can wait (a 32-bit signed count of ms). */
+const MAX_TIMER_MS = 2_147_483_647;
+/** The appliance types whose finished run gives the dryer a recommendation (ConnectedDry pairs a washer and a dryer). */
+const WASHING_TYPES: ReadonlySet<string> = new Set(["Washer", "WasherDryer"]);
+/**
  * A stand-in value of a stored value type — it gives a value-less datapoint its shape when it moves (decision 49).
  *
  * @param type the stored `common.type`
@@ -402,6 +476,29 @@ const STATISTICS_NAMES: ReadonlyArray<[string, I18nKey]> = [
   ["started", "statStarted"],
   ["runtime", "statRuntime"],
 ];
+/**
+ * How long the operation state may take to follow a program that runs. Measured at two starts: 1.1 s after the
+ * program and 2.2 s before it; the fault this answers is that it never comes (decision 55).
+ */
+const STATE_FOLLOWS_WITHIN_MS = 10_000;
+/** How long after its beginning an event may reach the datapoint over the stream, clocks apart included. */
+const EVENT_ARRIVES_WITHIN_MS = 300_000;
+
+/** How many options a refused start leaves out one after the other — Home Connect takes five starts in a minute. */
+const MAX_OPTIONS_LEFT_OUT = 3;
+
+/**
+ * Whether a start option delays the start.
+ *
+ * @param option the option as it is sent
+ * @param option.key its key
+ * @param option.value its value
+ * @returns whether it is a start or finish time ahead
+ */
+function isSetDelay(option: { key: string; value: ioBroker.StateValue }): boolean {
+  return START_VALUE_KEYS.has(option.key) && typeof option.value === "number" && option.value > 0;
+}
+
 /** The run values that only mean something while a program is under way (under `run`, tree-layout.ts). */
 const RUN_VALUE_KEYS: ReadonlyMap<string, string> = new Map([
   ["BSH.Common.Option.RemainingProgramTime", "run.remainingProgramTime"],
@@ -422,6 +519,7 @@ const CHANNEL_KEYS: Record<string, I18nKey> = {
   options: "channelOptions",
   commands: "channelCommands",
   history: "channelHistory",
+  camera: "channelCamera",
 };
 
 /**
@@ -685,6 +783,17 @@ export class ApplianceSync {
    * issued before the stream's newer value must not overwrite it.
    */
   private readonly lastStreamAt = new Map<string, number>();
+  /** Counts the run times on that an appliance leaves to the receiver (oven, hob, hood). */
+  private readonly runClock = new RunClock({
+    now: () => Date.now(),
+    setTimer: (cb, ms) => this.port.setTimer(cb, ms),
+    clearTimer: handle => {
+      if (handle !== undefined) {
+        this.port.clearTimer(handle);
+      }
+    },
+    show: (deviceId, key, seconds) => void this.guarded(() => this.showCounted(deviceId, key, seconds)),
+  });
   /** device id → its last written reachable value, the single source for the instance summary. */
   private readonly reachableByDeviceId = new Map<string, boolean>();
   /** device id → its appliance type ("WasherDryer", …) — drives the catalog (events, door form, programs). */
@@ -757,6 +866,8 @@ export class ApplianceSync {
   private readonly statisticsFolders = new Set<string>();
   /** Appliances whose last operation state says no program is under way (decision 48). */
   private readonly atRest = new Set<string>();
+  /** device id → the armed question for the operation state of a program that runs (at most one per appliance). */
+  private readonly stateQuestions = new Map<string, unknown>();
   /** Each appliance's operation state as last noted (short value, lower case) — a start value goes by it. */
   private readonly operationStateByDeviceId = new Map<string, string>();
   /**
@@ -766,6 +877,35 @@ export class ApplianceSync {
   private readonly startWishes = new Map<string, Map<string, ioBroker.StateValue>>();
   /** Appliances whose `history` folder was written in this run. */
   private readonly historyFolders = new Set<string>();
+  /** Per appliance, what the start-time recommendation is asked with: the selected program and its durations (s). */
+  private readonly smartStartInput = new Map<string, { program?: string; remaining?: number; estimated?: number }>();
+  /** Per appliance, the program and duration the shown recommendation was asked for — asked once per change. */
+  private readonly smartStartAsked = new Map<string, string>();
+  /**
+   * The appliances that offer the Smart Start option themselves — seen in a program definition or a reported value; it
+   * counts as a run value (decision 49), so no option datapoint shows it.
+   */
+  private readonly ownSmartStart = new Set<string>();
+  /** Per appliance, the timer that asks the recommendation once the selection settled. */
+  private readonly smartStartTimers = new Map<string, unknown>();
+  /** The appliances whose history is drawn once the stream message at hand is applied (drawHistorySoon). */
+  private readonly historyDrawPending = new Set<string>();
+  /** The appliances whose own description is being asked for, or was read, in this run (app access, H-08). */
+  private readonly describedAsked = new Set<string>();
+  /** The event keys an appliance's own description names, as it names them — the diagnostics report shows them. */
+  private readonly describedEvents = new Map<string, readonly string[]>();
+  /** The camera of each appliance that has one, by its own description (`camera.ts`). */
+  private readonly cameraByDeviceId = new Map<string, CameraKind>();
+  /** Per picture datapoint (`<device>.camera.<camera>PictureTime`) the time of the picture in the files, ms. */
+  private readonly pictureTimes = new Map<string, number>();
+  /** Appliances whose pictures are being read: a second ask meanwhile is dropped. */
+  private readonly picturesReading = new Set<string>();
+  /** The re-read after a snapshot, per appliance. */
+  private readonly snapshotTimers = new Map<string, unknown>();
+  /** The favourites saved in the app, by their channel below the device (`<device>.appFavorites.<segment>`). */
+  private readonly appFavorites = new Map<string, AppFavorite>();
+  /** Appliances whose `appFavorites` folder was written in this run. */
+  private readonly appFavoriteFolders = new Set<string>();
   /** Appliances whose setting cache has unsaved entries — persisted once per sync, not per setting. */
   private readonly settingDefsDirty = new Set<string>();
   /**
@@ -829,8 +969,15 @@ export class ApplianceSync {
    */
   stop(): void {
     this.stopped = true;
+    this.runClock.stop();
     for (const deviceId of [...this.retryTimers.keys()]) {
       this.cancelNotReadyRetry(deviceId);
+    }
+    for (const deviceId of [...this.stateQuestions.keys()]) {
+      this.cancelStateQuestion(deviceId);
+    }
+    for (const deviceId of new Set([...this.smartStartTimers.keys(), ...this.snapshotTimers.keys()])) {
+      this.forgetAccountServices(deviceId);
     }
   }
 
@@ -917,14 +1064,23 @@ export class ApplianceSync {
   /**
    * The appliances this run knows, for the diagnostics report — read only.
    *
-   * @returns device id, haId, app name and last reachable value of each
+   * @returns device id, haId, app name, last reachable value, type and camera of each
    */
-  reportAppliances(): Array<{ id: string; haId: string; name?: string; reachable: boolean }> {
+  reportAppliances(): Array<{
+    id: string;
+    haId: string;
+    name?: string;
+    reachable: boolean;
+    type?: string;
+    camera?: CameraKind;
+  }> {
     return [...this.haIdByDeviceId].map(([id, haId]) => ({
       id,
       haId,
       name: this.nameByDeviceId.get(id),
       reachable: this.reachableByDeviceId.get(id) === true,
+      type: this.typeByDeviceId.get(id),
+      camera: this.cameraByDeviceId.get(id),
     }));
   }
 
@@ -952,6 +1108,7 @@ export class ApplianceSync {
       },
       runningProgram: this.runningProgram.get(deviceId),
       atRest: this.atRest.has(deviceId),
+      describedEvents: this.describedEvents.get(deviceId),
     };
   }
 
@@ -1243,13 +1400,94 @@ export class ApplianceSync {
    * @returns whether the appliance is at rest now
    */
   private noteOperationState(deviceId: string, value: string): boolean {
-    this.operationStateByDeviceId.set(deviceId, shortEnum(value).toLowerCase());
-    if (PROGRAM_UNDER_WAY.has(shortEnum(value).toLowerCase())) {
+    const state = shortEnum(value).toLowerCase();
+    const underWay = PROGRAM_UNDER_WAY.has(state);
+    this.operationStateByDeviceId.set(deviceId, state);
+    this.runClock.state(deviceId, this.typeByDeviceId.get(deviceId), state, !underWay);
+    if (underWay) {
       this.atRest.delete(deviceId);
       return false;
     }
     this.atRest.add(deviceId);
     return true;
+  }
+
+  /**
+   * Whether the noted operation state leaves no room for a running program.
+   *
+   * @param deviceId the id-safe device path segment
+   * @returns true at rest and after a finished run
+   */
+  private stateDeniesRun(deviceId: string): boolean {
+    return this.atRest.has(deviceId) || this.operationStateByDeviceId.get(deviceId) === "finished";
+  }
+
+  /**
+   * The stream named the running program. Home Connect sometimes never sends the operation state that belongs to it
+   * (home-assistant/core #173600: program, progress and remaining time arrive, "Run" does not, while `GET /status`
+   * names it) — the run would show neither its progress nor its remaining time. When the state has not followed
+   * after {@link STATE_FOLLOWS_WITHIN_MS}, it is read once (decision 55).
+   *
+   * @param deviceId the id-safe device path segment
+   * @param program the full key of the running program, "" when none runs
+   */
+  private questionState(deviceId: string, program: string): void {
+    if (program.length === 0) {
+      this.cancelStateQuestion(deviceId);
+      return;
+    }
+    if (this.stopped || this.stateQuestions.has(deviceId) || !this.stateDeniesRun(deviceId)) {
+      return;
+    }
+    this.stateQuestions.set(
+      deviceId,
+      this.port.setTimer(() => {
+        this.stateQuestions.delete(deviceId);
+        if (this.stateDeniesRun(deviceId)) {
+          void this.guarded(() => this.readOperationState(deviceId));
+        }
+      }, STATE_FOLLOWS_WITHIN_MS),
+    );
+  }
+
+  /**
+   * Drop an appliance's pending question for its operation state.
+   *
+   * @param deviceId the id-safe device path segment
+   */
+  private cancelStateQuestion(deviceId: string): void {
+    const handle = this.stateQuestions.get(deviceId);
+    if (handle !== undefined) {
+      this.port.clearTimer(handle);
+      this.stateQuestions.delete(deviceId);
+    }
+  }
+
+  /**
+   * Read the operation state once; a state the stream brings meanwhile wins.
+   *
+   * @param deviceId the id-safe device path segment
+   */
+  private async readOperationState(deviceId: string): Promise<void> {
+    const haId = this.haIdByDeviceId.get(deviceId);
+    if (this.stopped || haId === undefined) {
+      return;
+    }
+    this.port.log.debug(`${this.label(deviceId)} runs a program, but its operation state did not follow — reading it.`);
+    const askedAt = Date.now();
+    const data = await this.port.apiGet(appliancePath(haId, "/status"));
+    if (
+      !isRecord(data) ||
+      !Array.isArray(data.status) ||
+      this.haIdByDeviceId.get(deviceId) !== haId ||
+      (this.lastStreamAt.get(`${deviceId}|${OPERATION_STATE_KEY}`) ?? -1) >= askedAt
+    ) {
+      return;
+    }
+    const item = data.status.find(raw => isRecord(raw) && raw.key === OPERATION_STATE_KEY);
+    if (isRecord(item)) {
+      await this.applyBshItem(deviceId, item, "values");
+    }
   }
 
   /**
@@ -2197,6 +2435,13 @@ export class ApplianceSync {
               common.max = t.common.max;
               common.step = t.common.step;
             }
+            if (t.channel === "info") {
+              // A value under `info` has the adapter's own fixed shape (the Wi-Fi reception: `value.rssi` in dBm,
+              // krobi 2026-12-17) — the generic role an older version gave it under `status` does not come along.
+              common.role = t.common.role;
+              common.unit = t.common.unit;
+              common.write = false;
+            }
           }
           // Name and desc are the adapter's — the new place gets the current
           // label whatever stood on the old object (the adapter owns its
@@ -2386,7 +2631,8 @@ export class ApplianceSync {
       for (const raw of items) {
         if (isRecord(raw)) {
           if (typeof raw.key === "string") {
-            this.lastStreamAt.set(`${deviceId}|${raw.key}`, now);
+            this.lastStreamAt.set(`${deviceId}|${cloudEventKey(raw.key)}`, now);
+            this.runClock.announce(deviceId, raw.key);
           }
           void this.guarded(() => this.applyBshItem(deviceId, raw, "values"));
         }
@@ -2509,6 +2755,10 @@ export class ApplianceSync {
         await this.removeAppliance(deviceId, haId);
       }
     }
+    // The favourites saved in the app are one list for the whole account — read once per pass, after the appliances.
+    // off the pass: a slow services host holds no subscription and no live update
+    void this.guarded(() => this.syncAppFavorites());
+    void this.guarded(() => this.settleEvents());
     return true;
   }
 
@@ -2661,9 +2911,9 @@ export class ApplianceSync {
     if (typeof a.type === "string") {
       this.typeByDeviceId.set(deviceId, a.type);
     }
-    // The catalog events exist from the first sync on — even for an appliance
-    // that is currently switched off (they need no cloud data, only the type).
-    await this.ensureEventStates(deviceId);
+    // The events exist from the first sync on — even for an appliance that is
+    // currently switched off (they need no data from the appliance itself).
+    await this.ensureEventStates(deviceId, haId);
     await this.setReachable(deviceId, a.connected === true);
     if (a.connected === true) {
       await this.syncApplianceData(deviceId, haId);
@@ -2671,15 +2921,49 @@ export class ApplianceSync {
   }
 
   /**
-   * Create the catalog events of the appliance's type upfront (value `false`),
-   * so no event datapoint first appears only when it first fires. Events can not
-   * be enumerated over REST — the catalog (device-catalog.ts) is the only source.
-   * An unknown type simply gets none; its events still appear via the stream.
+   * Create the appliance's events upfront (value `false`), so no event datapoint first appears only when it first
+   * fires (H-08). The developer access cannot list them: there the catalog of the appliance's type is the source
+   * (device-catalog.ts), and an unknown type gets none. The app access reads the appliance's own description instead,
+   * off the pass, and creates nothing ahead when none comes. Either way an event still gets its datapoint when it
+   * first comes.
    *
    * @param deviceId the id-safe device path segment
+   * @param haId the appliance's Home Connect id
    */
-  private async ensureEventStates(deviceId: string): Promise<void> {
-    for (const key of eventKeysForType(this.typeByDeviceId.get(deviceId))) {
+  private async ensureEventStates(deviceId: string, haId: string): Promise<void> {
+    const services = this.port.services?.();
+    if (!services) {
+      await this.createEventStates(deviceId, eventKeysForType(this.typeByDeviceId.get(deviceId)));
+      return;
+    }
+    if (this.describedAsked.has(deviceId)) {
+      return;
+    }
+    this.describedAsked.add(deviceId);
+    void this.guarded(async () => {
+      const described = await services.description(haId);
+      if (described === undefined) {
+        // No readable description: asked again on the appliance's next pass.
+        this.describedAsked.delete(deviceId);
+        return;
+      }
+      this.describedEvents.set(deviceId, described.events);
+      await this.createEventStates(deviceId, announcedEventKeys(described.events));
+      await this.ensureCamera(deviceId, cameraKind(this.typeByDeviceId.get(deviceId), described.keys));
+    });
+  }
+
+  /**
+   * Create the given events of an appliance with the value `false`; a known one only gets its label refreshed.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param keys the event keys
+   */
+  private async createEventStates(deviceId: string, keys: readonly string[]): Promise<void> {
+    for (const key of keys) {
+      if (this.stopped) {
+        return;
+      }
       const t = transformItem({ key, value: undefined });
       const fullId = `${deviceId}.${t.channel}.${t.id}`;
       const known = this.knownStates.get(fullId);
@@ -2843,6 +3127,11 @@ export class ApplianceSync {
       // the appliance green while the adapter is off. Offline stays allowed.
       return;
     }
+    if (!reachable) {
+      // Nobody can say how its run goes on: the times stand until it reports again.
+      this.runClock.forget(deviceId);
+      this.cancelStateQuestion(deviceId);
+    }
     const fullId = `${deviceId}.info.reachable`;
     const common: ioBroker.StateCommon = {
       name: tName("reachable"),
@@ -2937,6 +3226,12 @@ export class ApplianceSync {
     } catch (e) {
       this.port.log.debug(`removing the object tree of ${deviceId} failed: ${errText(e)}`);
     }
+    if (this.cameraByDeviceId.has(deviceId)) {
+      // The pictures go with the appliance.
+      await this.port.removeOwnFiles?.(deviceId).catch((e: unknown) => {
+        this.port.log.debug(`removing the pictures of ${deviceId} failed: ${errText(e)}`);
+      });
+    }
     this.deviceIdByHaId.delete(haId);
     this.haIdByDeviceId.delete(deviceId);
     this.optionKeys.delete(deviceId);
@@ -2947,6 +3242,9 @@ export class ApplianceSync {
     this.startWishes.delete(deviceId);
     this.nameByDeviceId.delete(deviceId);
     this.programDefs.delete(deviceId);
+    this.forgetAccountServices(deviceId);
+    this.runClock.forget(deviceId);
+    this.cancelStateQuestion(deviceId);
     this.unsupportedPrograms.delete(haId);
     this.cancelNotReadyRetry(deviceId);
     this.notReady.delete(deviceId);
@@ -3046,7 +3344,7 @@ export class ApplianceSync {
         // The status came before the program list: the history and last-run
         // datapoints that name a program by its number are drawn again against the
         // list now complete (a favourite program is drawn again on the next pass).
-        () => this.drawProgramNames(deviceId),
+        () => this.drawHistory(deviceId),
         () => this.ensureCommands(deviceId, haId),
       ];
       for (const step of steps) {
@@ -3071,6 +3369,9 @@ export class ApplianceSync {
       // Every datapoint the appliance has exists now — the tree the previous adapter
       // generation built for it can hand over what the user attached to it.
       await this.adoptLegacyTree(deviceId, haId);
+      // A dryer's recommendation after the last wash — once per pass, and again when a washer of the account finishes;
+      // off the pass, so a slow services host holds no subscription and no live update.
+      void this.guarded(() => this.refreshDryRecommendation(deviceId));
     } finally {
       this.syncing.delete(deviceId);
       if (this.resyncPending.delete(deviceId) && !this.stopped && this.haIdByDeviceId.get(deviceId) === haId) {
@@ -3283,6 +3584,21 @@ export class ApplianceSync {
     if (this.stopped || typeof raw.key !== "string") {
       return;
     }
+    // An event under the name the newer refrigerators use lands on the datapoint of its documented name.
+    const cloudKey = cloudEventKey(raw.key);
+    if (cloudKey !== raw.key) {
+      await this.applyBshItem(deviceId, { ...raw, key: cloudKey }, source);
+      return;
+    }
+    if (
+      source === "values" &&
+      UPLOAD_STATUS_KEY.test(raw.key) &&
+      typeof raw.value === "string" &&
+      raw.value.endsWith(".Successful")
+    ) {
+      // A cooling appliance reports its pictures uploaded: they are read once.
+      this.readPicturesSoon(deviceId);
+    }
     // The type source declares both program roots as `ProgramKey | null`: for
     // them `null` IS the value "no program" and becomes the idle "" — resolved
     // ONCE here, so the datapoint below and the gate branch further down see the
@@ -3318,10 +3634,17 @@ export class ApplianceSync {
     }
     if (raw.key === ACTIVE_PROGRAM_KEY && typeof value === "string" && !staleRead) {
       this.noteRunningProgram(deviceId, value);
+      if (source === "values") {
+        this.questionState(deviceId, value);
+      }
     }
     if (raw.key === POWER_STATE_KEY && typeof value === "string" && !staleRead && switchState(value) === false) {
       this.reportedPowerOff.set(deviceId, value);
     }
+    if (!staleRead) {
+      this.noteForAccountServices(deviceId, raw.key, value);
+    }
+    const shownValue = staleRead ? value : this.countedOn(deviceId, raw.key, value, raw.unit);
     const { channel: itemChannel, id: itemId } = statePathForKey(raw.key);
     const programRoot = raw.key === SELECTED_PROGRAM_KEY || raw.key === ACTIVE_PROGRAM_KEY;
     let constraints = parseConstraints(raw.constraints);
@@ -3360,7 +3683,7 @@ export class ApplianceSync {
       {
         key: raw.key,
         name: typeof raw.name === "string" ? raw.name : undefined,
-        value: notOffered ? undefined : value,
+        value: notOffered ? undefined : shownValue,
         unit: typeof raw.unit === "string" ? raw.unit : undefined,
         constraints,
         lang: this.port.language,
@@ -3454,6 +3777,49 @@ export class ApplianceSync {
   }
 
   /**
+   * Hand an incoming run time to the clock that counts it on where the appliance leaves that to the receiver
+   * (`run-clock.ts`), and what the appliance says about counting.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param key the BSH key
+   * @param value the value that came
+   * @param unit its unit
+   * @returns the value to show — the counted one where Home Connect only repeated the last it had
+   */
+  private countedOn(deviceId: string, key: string, value: unknown, unit: unknown): unknown {
+    if (key === STOPWATCH_STATE && typeof value === "string") {
+      this.runClock.flag(deviceId, STOPWATCH_TIME, shortEnum(value) === "running");
+      return value;
+    }
+    const flagged = countedTimeOf(key);
+    if (flagged !== undefined && typeof value === "boolean") {
+      this.runClock.flag(deviceId, flagged, value);
+      return value;
+    }
+    if (typeof value !== "number" || (unit !== "seconds" && unit !== "s")) {
+      return value;
+    }
+    return this.runClock.value(deviceId, key, value);
+  }
+
+  /**
+   * Show a run time the clock counted on.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param key the BSH key
+   * @param seconds the time
+   */
+  private async showCounted(deviceId: string, key: string, seconds: number): Promise<void> {
+    const { channel, id } = statePathForKey(key);
+    const rel = `${deviceId}.${channel}.${id}`;
+    if (this.stopped || !this.knownStates.has(rel)) {
+      return;
+    }
+    const p = presentationFor(key, "seconds");
+    await this.port.setStateChanged(rel, { val: p ? toShown(seconds, p) : seconds, ack: true });
+  }
+
+  /**
    * Whether a written value names a program the appliance only RAN — one in the
    * list, but not among the programs the cloud offers for selection.
    *
@@ -3525,12 +3891,10 @@ export class ApplianceSync {
       }
       rec.uids = uids;
       // Inside a device pass the program list is read AFTER the status: the pass
-      // draws the program names once it is complete (drawProgramNames) — drawing
-      // here as well cost every first start one extra object write per datapoint.
+      // draws the history once it is complete (drawHistory) — drawing here as
+      // well cost every first start one extra object write per datapoint.
       if (!this.syncing.has(deviceId)) {
-        await this.drawHistoryPrograms(deviceId);
-        // a summary that came before the list waited for it (summaryIsLatest) — it draws the newest run now
-        await this.drawLastRun(deviceId);
+        await this.drawHistorySoon(deviceId);
       }
     } else if (key === HISTORY_TIME_KEY) {
       const minutes = decodeHistoryMinutes(value);
@@ -3538,7 +3902,10 @@ export class ApplianceSync {
         return this.reportUnreadable(deviceId, key, value);
       }
       rec.minutes = minutes;
-      await this.drawHistoryDurations(deviceId);
+      // The minutes decide which runs are finished (finishedRuns), so the programs are drawn again with them.
+      if (!this.syncing.has(deviceId)) {
+        await this.drawHistorySoon(deviceId);
+      }
     } else if (PROGRAM_DETAILS_RE.test(key)) {
       const details = decodeProgramDetails(value);
       if (!details) {
@@ -3554,7 +3921,7 @@ export class ApplianceSync {
       rec.summary = summary;
       await this.learnProgramUid(deviceId, summary);
       if (!this.syncing.has(deviceId)) {
-        await this.drawLastRun(deviceId);
+        await this.drawHistorySoon(deviceId);
       }
     } else if (FAVORITE_PROGRAM_RE.test(key)) {
       // The appliance's own form names the program by its number, the cloud's by its key.
@@ -3786,7 +4153,7 @@ export class ApplianceSync {
    * @param deviceId the id-safe device path segment
    */
   private async drawHistoryPrograms(deviceId: string): Promise<void> {
-    const uids = this.records.get(deviceId)?.uids ?? [];
+    const { uids } = this.finishedRuns(deviceId);
     if (uids.length === 0) {
       return;
     }
@@ -3815,16 +4182,57 @@ export class ApplianceSync {
   }
 
   /**
-   * Draw the datapoints that name a program by its number again (history, last run).
+   * Draw the history: the programs and durations of the last runs and the newest run's summary. Program list,
+   * minutes and summary come in one after the other, and each decides what the others show (finishedRuns,
+   * summaryIsLatest) — whichever comes, the whole history is drawn again.
    *
    * @param deviceId the id-safe device path segment
    */
-  private async drawProgramNames(deviceId: string): Promise<void> {
+  private async drawHistory(deviceId: string): Promise<void> {
     if (!this.records.has(deviceId)) {
       return;
     }
     await this.drawHistoryPrograms(deviceId);
+    await this.drawHistoryDurations(deviceId);
     await this.drawLastRun(deviceId);
+  }
+
+  /**
+   * Draw the history once the stream message at hand is applied. The items of one message are applied side by side,
+   * each up to its first wait before the next one starts (handleStreamEvent): a run's start brings both lists in one
+   * message, and drawn after the first of them, the older runs would show the new program list beside the old
+   * minutes. Waiting one turn lets every record of the message in first; the draws it asks for become one.
+   *
+   * @param deviceId the id-safe device path segment
+   */
+  private async drawHistorySoon(deviceId: string): Promise<void> {
+    if (this.historyDrawPending.has(deviceId)) {
+      return;
+    }
+    this.historyDrawPending.add(deviceId);
+    try {
+      await Promise.resolve();
+    } finally {
+      this.historyDrawPending.delete(deviceId);
+    }
+    await this.drawHistory(deviceId);
+  }
+
+  /**
+   * The runs of the history list that are finished, newest first. Home Connect lists a run from its start on, with
+   * 0 minutes until it ends (measured 2026-12-17 on a washer-dryer) — that run is the present (`run`, H-07), not
+   * the history, and its summary does not exist yet. The two lists come in one after the other: until both name the
+   * new run, a run may show for a moment under the wrong place; once both are in, each run is in its place.
+   *
+   * @param deviceId the id-safe device path segment
+   * @returns the program numbers and minutes of the finished runs
+   */
+  private finishedRuns(deviceId: string): { uids: number[]; minutes: number[] } {
+    const rec = this.records.get(deviceId);
+    const uids = rec?.uids ?? [];
+    const minutes = rec?.minutes ?? [];
+    const running = minutes[0] === 0 ? 1 : 0;
+    return { uids: uids.slice(running), minutes: minutes.slice(running) };
   }
 
   /**
@@ -3833,8 +4241,10 @@ export class ApplianceSync {
    * @param deviceId the id-safe device path segment
    */
   private async drawHistoryDurations(deviceId: string): Promise<void> {
-    // Called right after a history that decoded to at least one run — the decoder never returns an empty list.
-    const minutesList = this.records.get(deviceId)?.minutes ?? [];
+    const minutesList = this.finishedRuns(deviceId).minutes;
+    if (minutesList.length === 0) {
+      return;
+    }
     await this.ensureHistoryFolder(deviceId);
     const summaryDraws = this.summaryIsLatest(deviceId);
     for (const [i, minutes] of minutesList.entries()) {
@@ -3943,7 +4353,8 @@ export class ApplianceSync {
     if (!rec?.summary) {
       return false;
     }
-    return !rec.uids?.length || rec.uids[0] === rec.summary.programUid;
+    const { uids } = this.finishedRuns(deviceId);
+    return uids.length === 0 || uids[0] === rec.summary.programUid;
   }
 
   /**
@@ -4779,7 +5190,11 @@ export class ApplianceSync {
   private async applyOptionDefinition(deviceId: string, raw: Record<string, unknown>): Promise<string | undefined> {
     // A run value a definition happens to name is still no option (decision 49): its datapoint comes from the
     // program's values under `status`, it never enters the write gate.
-    if (this.stopped || typeof raw.key !== "string" || isRunValueKey(raw.key)) {
+    // An appliance-internal option (the app's Bluetooth presence token) never becomes a datapoint (decision 48).
+    if (raw.key === OWN_SMART_START_KEY) {
+      this.ownSmartStart.add(deviceId);
+    }
+    if (this.stopped || typeof raw.key !== "string" || isRunValueKey(raw.key) || isDeviceInternalKey(raw.key)) {
       return undefined;
     }
     const opt: BshOptionDefinition = {
@@ -5076,6 +5491,21 @@ export class ApplianceSync {
       if (!haId) {
         return;
       }
+      if (channel === "camera" && stateId === "fetchPicture") {
+        // The button reads the newest pictures; it goes back to false only once the account answered (a command is
+        // confirmed by its counterpart alone).
+        if ((await this.readPictures(deviceId, haId)) !== undefined) {
+          await this.port.setStateChanged(rel, { val: false, ack: true });
+        }
+        return;
+      }
+      if (channel === "appFavorites" && this.isMomentaryButton(channel, stateId)) {
+        // A favourite saved in the app: its button goes back to false once Home Connect answered the press.
+        if (await this.startAppFavorite(deviceId, haId, rel, value)) {
+          await this.port.setStateChanged(rel, { val: false, ack: true });
+        }
+        return;
+      }
       // Only options from the selected program's definition are writable — a
       // script write to a read-only display option (RemainingProgramTime, …)
       // would only produce a server-side error, so it is not sent at all.
@@ -5131,8 +5561,12 @@ export class ApplianceSync {
       // pressed and unconfirmed.
       let answered = false;
       if (req) {
+        const sentAt = Date.now();
         const res = await this.port.apiWrite(req);
         answered = res !== undefined && res.status !== 0;
+        if (res?.ok && channel === "commands" && SNAPSHOT_COMMAND.test(meta?.bshKey ?? "")) {
+          this.readAfterSnapshot(deviceId, haId, sentAt, 0);
+        }
         await this.postWrite(channel, stateId, deviceId, haId, req, res);
         // An accepted write is not confirmed here: Home Connect accepting the request
         // is not the appliance taking the value. The appliance confirms it with a
@@ -5199,6 +5633,616 @@ export class ApplianceSync {
     return key ?? fallback;
   }
 
+  // ── The app's account services (app access only): Smart Start, the app's favourites, ConnectedDry ──────────────
+
+  /**
+   * What an incoming value means for the account services: the selection, its durations and the operation state
+   * decide the start-time recommendation; a finished wash asks the dryers of the account for theirs.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param key the BSH key
+   * @param value the value
+   */
+  private noteForAccountServices(deviceId: string, key: string, value: unknown): void {
+    if (!this.port.services?.()) {
+      return;
+    }
+    if (key === OWN_SMART_START_KEY) {
+      this.ownSmartStart.add(deviceId);
+      return;
+    }
+    const input = this.smartStartInput.get(deviceId) ?? {};
+    if (key === SELECTED_PROGRAM_KEY && typeof value === "string") {
+      if (input.program !== value) {
+        // another program brings its own durations
+        this.smartStartInput.set(deviceId, { program: value });
+      }
+    } else if (key === REMAINING_TIME_KEY && typeof value === "number") {
+      this.smartStartInput.set(deviceId, { ...input, remaining: value });
+    } else if (key === ESTIMATED_TIME_KEY && typeof value === "number") {
+      this.smartStartInput.set(deviceId, { ...input, estimated: value });
+    } else if (key === OPERATION_STATE_KEY && typeof value === "string") {
+      if (shortEnum(value).toLowerCase() === "finished" && WASHING_TYPES.has(this.typeByDeviceId.get(deviceId) ?? "")) {
+        for (const [dryer, type] of this.typeByDeviceId) {
+          if (type === "Dryer") {
+            void this.guarded(() => this.refreshDryRecommendation(dryer));
+          }
+        }
+      }
+    } else {
+      return;
+    }
+    this.scheduleSmartStart(deviceId);
+  }
+
+  /**
+   * Ask the start-time recommendation once the selection settled — a program change brings its options after it.
+   *
+   * @param deviceId the id-safe device path segment
+   */
+  private scheduleSmartStart(deviceId: string): void {
+    this.armSmartStartTimer(deviceId, SMART_START_SETTLE_MS);
+  }
+
+  /**
+   * The one timer per appliance that asks the start-time recommendation; a new one replaces the armed one.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param ms when
+   * @param before what to do first when it fires
+   */
+  private armSmartStartTimer(deviceId: string, ms: number, before?: () => void): void {
+    if (this.stopped) {
+      return;
+    }
+    const armed = this.smartStartTimers.get(deviceId);
+    if (armed !== undefined) {
+      this.port.clearTimer(armed);
+    }
+    this.smartStartTimers.set(
+      deviceId,
+      this.port.setTimer(() => {
+        this.smartStartTimers.delete(deviceId);
+        before?.();
+        void this.guarded(() => this.refreshRecommendedStart(deviceId));
+      }, ms),
+    );
+  }
+
+  /**
+   * The range by which the appliance lets the start move, in seconds: the bounds of its StartInRelative, else its
+   * FinishInRelative — only where the appliance lets it be set, as the app asks.
+   *
+   * @param deviceId the id-safe device path segment
+   * @returns the range, or undefined when the appliance has no start delay to set
+   */
+  private async startShiftRange(deviceId: string): Promise<ShiftRange | undefined> {
+    for (const key of START_DELAY_KEYS) {
+      const id = [...this.knownStates.entries()].find(
+        ([fullId, meta]) => fullId.startsWith(`${deviceId}.options.`) && meta.bshKey === key && meta.write === true,
+      )?.[0];
+      if (id === undefined) {
+        continue;
+      }
+      const common = (await this.port.getObject(id))?.common as { min?: unknown; max?: unknown } | undefined;
+      const p = shownPresentation(key);
+      const seconds = (v: unknown): number | undefined => (typeof v !== "number" ? undefined : p ? fromShown(v, p) : v);
+      const min = seconds(common?.min);
+      const max = seconds(common?.max);
+      return { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) };
+    }
+    return undefined;
+  }
+
+  /**
+   * Whether the appliance plans its start itself — it offers the Smart Start option, and the app then asks no
+   * recommendation.
+   *
+   * @param deviceId the id-safe device path segment
+   * @returns whether it does
+   */
+  private plansOwnStart(deviceId: string): boolean {
+    if (this.ownSmartStart.has(deviceId)) {
+      return true;
+    }
+    for (const [fullId, meta] of this.knownStates) {
+      if (meta.bshKey === OWN_SMART_START_KEY && fullId.startsWith(`${deviceId}.`)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * `programs.recommendedStart`: the start the account recommends for the selected program, by the share of
+   * renewable power in the grid — asked like the app asks it, only while the appliance is ready, once per program and
+   * duration; empty without a program, while a program runs, and when the account recommends nothing.
+   *
+   * @param deviceId the id-safe device path segment
+   */
+  private async refreshRecommendedStart(deviceId: string): Promise<void> {
+    const services = this.port.services?.();
+    const haId = this.haIdByDeviceId.get(deviceId);
+    if (this.stopped || !services || !haId || this.plansOwnStart(deviceId)) {
+      return;
+    }
+    const range = await this.startShiftRange(deviceId);
+    if (range === undefined) {
+      return;
+    }
+    const id = `${deviceId}.programs.recommendedStart`;
+    if (!this.knownStates.has(id)) {
+      await this.createState(
+        deviceId,
+        "programs",
+        "recommendedStart",
+        {
+          name: tName("recommendedStart"),
+          desc: tName("recommendedStartDesc"),
+          type: "number",
+          role: "date",
+          read: true,
+          write: false,
+        },
+        {},
+        "i18n",
+      );
+    }
+    const input = this.smartStartInput.get(deviceId);
+    const duration = input?.remaining ?? input?.estimated;
+    if (!input?.program || duration === undefined || this.operationStateByDeviceId.get(deviceId) !== "ready") {
+      this.smartStartAsked.delete(deviceId);
+      await this.port.setStateChanged(id, { val: null, ack: true });
+      return;
+    }
+    const asked = `${input.program}|${duration}`;
+    if (this.smartStartAsked.get(deviceId) === asked) {
+      return;
+    }
+    this.smartStartAsked.set(deviceId, asked);
+    const at = await services.recommendedStart(haId, duration, range);
+    if (at === undefined || this.stopped || this.smartStartAsked.get(deviceId) !== asked) {
+      if (at === undefined && this.smartStartAsked.get(deviceId) === asked) {
+        // no usable answer — the next change asks again
+        this.smartStartAsked.delete(deviceId);
+      }
+      return;
+    }
+    // a moment already past is no recommendation (and asking again at once would ask in a loop)
+    const now = Date.now();
+    const shown = at !== null && at > now ? at : null;
+    await this.port.setStateChanged(id, { val: shown, ack: true });
+    if (shown !== null) {
+      // a recommended start counts until it has passed — then the account is asked again
+      const wait = Math.min(shown - now + SMART_START_SETTLE_MS, MAX_TIMER_MS);
+      this.armSmartStartTimer(deviceId, wait, () => this.smartStartAsked.delete(deviceId));
+    }
+  }
+
+  /**
+   * `programs.dryRecommendation` of a dryer: the program the account recommends after the last wash in a washer of
+   * the same account (ConnectedDry) — read, never bound. Empty when there is none.
+   *
+   * @param deviceId the dryer's id-safe device path segment
+   */
+  private async refreshDryRecommendation(deviceId: string): Promise<void> {
+    const services = this.port.services?.();
+    const haId = this.haIdByDeviceId.get(deviceId);
+    if (this.stopped || !services || !haId || this.typeByDeviceId.get(deviceId) !== "Dryer") {
+      return;
+    }
+    const program = await services.dryRecommendation(haId);
+    if (program === undefined || this.stopped || this.haIdByDeviceId.get(deviceId) !== haId) {
+      return;
+    }
+    const id = `${deviceId}.programs.dryRecommendation`;
+    const offered = this.knownStates.get(`${deviceId}.programs.selectedProgram`)?.bshValues;
+    const states = (
+      (await this.port.getObject(`${deviceId}.programs.selectedProgram`))?.common as { states?: unknown } | undefined
+    )?.states;
+    const common: ioBroker.StateCommon = {
+      name: tName("dryRecommendation"),
+      desc: tName("dryRecommendationDesc"),
+      type: "string",
+      role: "text",
+      read: true,
+      write: false,
+      ...(isRecord(states) ? { states: states as Record<string, string> } : {}),
+    };
+    const known = this.knownStates.get(id);
+    if (!known) {
+      await this.createState(deviceId, "programs", "dryRecommendation", common, {}, "i18n");
+    } else if (isRecord(states)) {
+      await this.port.extendObject(id, { common: { states: states as Record<string, string> } });
+    }
+    await this.port.setStateChanged(id, { val: program === null ? null : shortEnumIn(program, offered), ack: true });
+  }
+
+  /**
+   * Put the events right after a time nobody listened (start, gap of the stream): Home Connect has no way to read an
+   * event, so one whose end fell into the gap stood for good (#66). The app's message center lists every occurrence
+   * with its state; the newest one decides — unless the datapoint changed after it, or the stream spoke meanwhile.
+   * No entry says nothing, and an entry creates no datapoint.
+   */
+  private async settleEvents(): Promise<void> {
+    const services = this.port.services?.();
+    if (this.stopped || !services) {
+      return;
+    }
+    const askedAt = Date.now();
+    const list = await services.notifications();
+    const newest = new Map<string, ServiceNotification & { deviceId: string }>();
+    for (const entry of list ?? []) {
+      const deviceId = [...this.deviceIdByHaId].find(([id]) => id === entry.haId || bareId(id) === entry.haId)?.[1];
+      const key = cloudEventKey(entry.key);
+      const place = `${deviceId}|${key}`;
+      if (deviceId && entry.at > (newest.get(place)?.at ?? Number.NEGATIVE_INFINITY)) {
+        newest.set(place, { ...entry, key, deviceId });
+      }
+    }
+    for (const [place, { deviceId, key, at, standing }] of newest) {
+      const { channel, id } = statePathForKey(key);
+      const rel = `${deviceId}.${channel}.${id}`;
+      if (standing === undefined || channel !== "events" || !this.knownStates.has(rel)) {
+        continue;
+      }
+      const held = await this.port.getState(rel);
+      // a start value (quality 0x20) is no reading: it changed at no moment
+      const read = held && typeof held.val === "boolean" && !held.q ? held : undefined;
+      const changed = read?.lc ?? 0;
+      if (
+        this.stopped ||
+        (this.lastStreamAt.get(place) ?? -1) >= askedAt ||
+        read?.val === standing ||
+        // the datapoint turned true with the stream, a moment after the event began
+        changed > (standing ? at : at + EVENT_ARRIVES_WITHIN_MS)
+      ) {
+        continue;
+      }
+      this.port.log.debug(
+        `${rel}: the message center of the account says the event ${standing ? "stands" : "is over"}.`,
+      );
+      const value = `${UNNAMED_EVENT_KEY}.${standing ? "Present" : "Off"}`;
+      for (const t of expandBshItem({ key, value }, false)) {
+        const target = `${deviceId}.${t.channel}.${t.id}`;
+        if (this.knownStates.has(target) && t.value !== undefined) {
+          // an event stands since it began, not since the adapter learned of it — its end is judged by that moment
+          await this.port.setStateChanged(target, { val: t.value, ack: true, ...(standing ? { lc: at } : {}) });
+        }
+      }
+    }
+  }
+
+  /**
+   * `<device>.appFavorites.<segment>`: one channel per favourite saved in the app only, with its name and a button
+   * that starts its program with its options. A favourite the complete list no longer names is removed (through the
+   * user's deletion options), as is one whose appliance left the account.
+   */
+  private async syncAppFavorites(): Promise<void> {
+    const services = this.port.services?.();
+    if (this.stopped || !services) {
+      return;
+    }
+    const list = await services.favorites();
+    if (list === undefined || this.stopped) {
+      return;
+    }
+    const keep = new Set<string>();
+    for (const favorite of list) {
+      const deviceId = this.deviceIdByHaId.get(favorite.haId);
+      const segment = favoriteSegment(favorite.id);
+      if (!deviceId || !segment || PROGRAMLESS_TYPES.has(this.typeByDeviceId.get(deviceId) ?? "")) {
+        continue;
+      }
+      const base = `${deviceId}.appFavorites.${segment}`;
+      keep.add(base);
+      this.appFavorites.set(base, favorite);
+      const label = cleanLabel(favorite.name);
+      if (!this.appFavoriteFolders.has(deviceId)) {
+        await this.port.extendObject(`${deviceId}.appFavorites`, {
+          type: "folder",
+          common: { name: tName("appFavorites") },
+          native: {},
+        });
+        this.appFavoriteFolders.add(deviceId);
+      }
+      // the channel carries what the button starts, so a press after a restart starts it before the list came again
+      await this.port.extendObject(base, {
+        type: "channel",
+        common: { name: label },
+        // the options as one text: a merge keeps the rest of a longer stored list, a favourite that lost an option would
+        // start with it after a restart
+        native: { favoriteId: favorite.id, program: favorite.program, options: JSON.stringify(favorite.options) },
+      });
+      this.writtenChannels.add(base);
+      if (!this.knownStates.has(`${base}.name`)) {
+        await this.createState(
+          deviceId,
+          `appFavorites.${segment}`,
+          "name",
+          {
+            name: tName("appFavoriteName"),
+            desc: tName("appFavoriteNameDesc"),
+            type: "string",
+            role: "text",
+            read: true,
+            write: false,
+          },
+          {},
+          "i18n",
+        );
+      }
+      await this.port.setStateChanged(`${base}.name`, { val: label, ack: true });
+      await this.ensureButton(
+        deviceId,
+        `appFavorites.${segment}`,
+        "start",
+        tName("appFavoriteStart"),
+        "i18n",
+        undefined,
+        tName("appFavoriteStartDesc"),
+      );
+    }
+    const shown = new Set<string>();
+    for (const fullId of this.knownStates.keys()) {
+      const m = /^([^.]+\.appFavorites\.f[0-9a-f]{8})\./.exec(fullId);
+      if (m) {
+        shown.add(m[1]);
+      }
+    }
+    for (const base of shown) {
+      if (!keep.has(base) && !this.stopped) {
+        await this.port.delObjectRecursive(base);
+        this.forgetBelow(base);
+        this.appFavorites.delete(base);
+      }
+    }
+  }
+
+  /**
+   * `<device>.camera.fetchPicture`: the button that reads the newest pictures of an appliance whose own description
+   * lists a camera (`camera.ts`). Nothing is created for an appliance without one.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param kind the camera the description lists
+   */
+  private async ensureCamera(deviceId: string, kind: CameraKind | undefined): Promise<void> {
+    if (!kind || this.stopped) {
+      return;
+    }
+    this.cameraByDeviceId.set(deviceId, kind);
+    await this.ensureButton(
+      deviceId,
+      "camera",
+      "fetchPicture",
+      tName("cameraFetchPicture"),
+      "i18n",
+      undefined,
+      tName("cameraFetchPictureDesc"),
+    );
+  }
+
+  /**
+   * Read an appliance's pictures once, off the caller (a stream event).
+   *
+   * @param deviceId the id-safe device path segment
+   */
+  private readPicturesSoon(deviceId: string): void {
+    const haId = this.haIdByDeviceId.get(deviceId);
+    if (haId && this.cameraByDeviceId.has(deviceId)) {
+      void this.guarded(async () => {
+        await this.readPictures(deviceId, haId);
+      });
+    }
+  }
+
+  /**
+   * After a snapshot was taken: read the newest pictures, and again after {@link SNAPSHOT_READS_MS} while the
+   * account holds none taken since — the picture is uploaded after the command. Never on a cycle.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param haId the appliance id
+   * @param since when the snapshot was sent, ms
+   * @param round how many reads were made already
+   */
+  private readAfterSnapshot(deviceId: string, haId: string, since: number, round: number): void {
+    const wait = SNAPSHOT_READS_MS[round];
+    if (this.stopped || wait === undefined || !this.cameraByDeviceId.has(deviceId)) {
+      return;
+    }
+    const armed = this.snapshotTimers.get(deviceId);
+    if (armed !== undefined) {
+      this.port.clearTimer(armed);
+    }
+    this.snapshotTimers.set(
+      deviceId,
+      this.port.setTimer(() => {
+        this.snapshotTimers.delete(deviceId);
+        void this.guarded(async () => {
+          const newest = await this.readPictures(deviceId, haId);
+          if ((newest ?? 0) < since) {
+            this.readAfterSnapshot(deviceId, haId, since, round + 1);
+          }
+        });
+      }, wait),
+    );
+  }
+
+  /**
+   * Read the newest picture of each camera of an appliance: a picture newer than the one in the files is loaded,
+   * written as `<device>/camera/<camera>.jpg` into the instance's files, and its time goes into
+   * `<device>.camera.<camera>PictureTime`. A datapoint exists only once a picture came.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param haId the appliance id
+   * @returns the time of the newest picture the account holds; null when the account answered without a picture,
+   *   undefined when it did not answer (or a read is already running)
+   */
+  private async readPictures(deviceId: string, haId: string): Promise<number | null | undefined> {
+    const services = this.port.services?.();
+    const kind = this.cameraByDeviceId.get(deviceId);
+    const type = this.typeByDeviceId.get(deviceId);
+    if (this.stopped || !services || !kind || !type || this.picturesReading.has(deviceId)) {
+      return undefined;
+    }
+    this.picturesReading.add(deviceId);
+    try {
+      const items: MediaItem[] | undefined = await services.pictures(haId, type, kind);
+      if (!items || this.stopped) {
+        return undefined;
+      }
+      let newest: number | null = null;
+      for (const [camera, item] of newestPerCamera(items)) {
+        newest = Math.max(newest ?? item.timestamp, item.timestamp);
+        const id = `${/^[a-z]/.test(camera) ? camera : `camera${camera}`}PictureTime`;
+        const fullId = `${deviceId}.camera.${id}`;
+        const shown = this.pictureTimes.get(fullId);
+        if ((shown !== undefined && item.timestamp <= shown) || this.stopped) {
+          continue;
+        }
+        const bytes = await services.picture(haId, item.identifier);
+        if (!bytes || this.stopped || !(await this.port.writeOwnFile?.(`${deviceId}/camera/${camera}.jpg`, bytes))) {
+          continue;
+        }
+        if (!this.knownStates.has(fullId)) {
+          await this.createState(
+            deviceId,
+            "camera",
+            id,
+            {
+              name: tName("cameraPictureTime", item.position || camera),
+              desc: tName("cameraPictureTimeDesc"),
+              type: "number",
+              role: "date",
+              read: true,
+              write: false,
+            },
+            {},
+            "i18n",
+          );
+        }
+        await this.port.setStateChanged(fullId, { val: item.timestamp, ack: true });
+        this.pictureTimes.set(fullId, item.timestamp);
+      }
+      return newest;
+    } finally {
+      this.picturesReading.delete(deviceId);
+    }
+  }
+
+  /**
+   * Forget what the account services hold for an appliance (removed, or the adapter stops).
+   *
+   * @param deviceId the id-safe device path segment
+   */
+  private forgetAccountServices(deviceId: string): void {
+    const armed = this.smartStartTimers.get(deviceId);
+    if (armed !== undefined) {
+      this.port.clearTimer(armed);
+    }
+    this.smartStartTimers.delete(deviceId);
+    this.smartStartInput.delete(deviceId);
+    this.smartStartAsked.delete(deviceId);
+    this.ownSmartStart.delete(deviceId);
+    this.describedAsked.delete(deviceId);
+    this.describedEvents.delete(deviceId);
+    this.appFavoriteFolders.delete(deviceId);
+    const snapshot = this.snapshotTimers.get(deviceId);
+    if (snapshot !== undefined) {
+      this.port.clearTimer(snapshot);
+    }
+    this.snapshotTimers.delete(deviceId);
+    this.cameraByDeviceId.delete(deviceId);
+    this.picturesReading.delete(deviceId);
+    for (const fullId of [...this.pictureTimes.keys()]) {
+      if (fullId.startsWith(`${deviceId}.`)) {
+        this.pictureTimes.delete(fullId);
+      }
+    }
+    for (const base of [...this.appFavorites.keys()]) {
+      if (base.startsWith(`${deviceId}.`)) {
+        this.appFavorites.delete(base);
+      }
+    }
+  }
+
+  /**
+   * Forget every remembered state below a removed channel.
+   *
+   * @param base the channel's namespace-relative id
+   */
+  private forgetBelow(base: string): void {
+    for (const fullId of [...this.knownStates.keys()]) {
+      if (fullId.startsWith(`${base}.`)) {
+        this.knownStates.delete(fullId);
+      }
+    }
+    this.writtenChannels.delete(base);
+  }
+
+  /**
+   * Start a favourite saved in the app: its program with its options, through the same request as the start button —
+   * an option the program does not describe is left out, the appliance would refuse the start for it.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param haId the appliance's haId
+   * @param rel the button's namespace-relative id
+   * @param value the written value — only `true` starts
+   * @returns whether Home Connect answered the press
+   */
+  private async startAppFavorite(
+    deviceId: string,
+    haId: string,
+    rel: string,
+    value: ioBroker.StateValue,
+  ): Promise<boolean> {
+    if (value !== true) {
+      return false;
+    }
+    const base = rel.slice(0, -".start".length);
+    let favorite: Pick<AppFavorite, "program" | "options"> | undefined = this.appFavorites.get(base);
+    if (!favorite) {
+      const native = (await this.port.getObject(base))?.native as { program?: unknown; options?: unknown } | undefined;
+      let stored: unknown;
+      try {
+        stored = typeof native?.options === "string" ? JSON.parse(native.options) : undefined;
+      } catch {
+        stored = undefined;
+      }
+      if (typeof native?.program === "string" && Array.isArray(stored)) {
+        favorite = {
+          program: native.program,
+          options: stored.filter(
+            (o): o is { key: string; value: unknown } => isRecord(o) && typeof o.key === "string" && "value" in o,
+          ),
+        };
+      }
+    }
+    if (!favorite) {
+      this.port.log.debug(`Write to ${rel} ignored (the favourite is not known).`);
+      return false;
+    }
+    const keys = this.programDefs.get(deviceId)?.[favorite.program]?.keys;
+    const described = keys ? new Set(Object.values(keys)) : undefined;
+    const options = favorite.options
+      .filter(o => described === undefined || described.has(o.key))
+      .filter(
+        (o): o is { key: string; value: string | number | boolean } =>
+          typeof o.value === "string" || typeof o.value === "number" || typeof o.value === "boolean",
+      )
+      .map(o => ({ key: o.key, value: o.value }));
+    const req: WriteRequest = {
+      method: "PUT",
+      path: `/api/homeappliances/${encodeURIComponent(haId)}/programs/active`,
+      body: { key: favorite.program, ...(options.length > 0 ? { options } : {}) },
+    };
+    const { res } = await this.retryWithoutRefused(req, await this.port.apiWrite(req));
+    if (res && !res.ok && res.status !== 0) {
+      this.port.log.info(`Starting the app favourite ${rel}: Home Connect refused it (${res.error ?? res.status}).`);
+    }
+    return res !== undefined && res.status !== 0;
+  }
+
   /**
    * Whether a state is a momentary button (a press carrying no lasting value).
    *
@@ -5210,7 +6254,8 @@ export class ApplianceSync {
     return (
       channel === "commands" ||
       (channel === "programs" && (stateId === "start" || stateId === "stop")) ||
-      (channel === "info" && stateId === "firmwareUpdate")
+      (channel === "info" && stateId === "firmwareUpdate") ||
+      (channel === "appFavorites" && /^f[0-9a-f]{8}\.start$/.test(stateId))
     );
   }
 
@@ -5271,8 +6316,8 @@ export class ApplianceSync {
 
   /**
    * Follow-up after a write was sent: a program change re-arms the option write
-   * gate (from the cache; a definition is fetched only when missing); a program start the appliance rejected (409) is retried once
-   * with defaults.
+   * gate (from the cache; a definition is fetched only when missing); a program start the appliance rejected (409) is
+   * retried without the option the refusal names, else once with defaults.
    *
    * @param channel the written state's channel
    * @param stateId the within-channel id
@@ -5300,15 +6345,17 @@ export class ApplianceSync {
       await this.activateProgramOptions(deviceId, haId, req.body.key);
       return;
     }
-    if (channel === "programs" && stateId === "start" && res.ok) {
-      this.startWishes.delete(deviceId);
-      return;
-    }
-    if (channel === "programs" && stateId === "start" && res.status === 409 && req.body?.options) {
-      const delay = req.body.options.find(
-        o => START_VALUE_KEYS.has(o.key) && typeof o.value === "number" && o.value > 0,
-      );
-      if (delay) {
+    if (channel === "programs" && stateId === "start") {
+      const last = await this.retryWithoutRefused(req, res);
+      if (last.res?.ok) {
+        this.startWishes.delete(deviceId);
+        return;
+      }
+      const options = last.req.body?.options;
+      if (last.res?.status !== 409 || !last.req.body || !options) {
+        return;
+      }
+      if (options.some(isSetDelay)) {
         // The program's defaults carry no delay: a retry without the options would start it at once.
         this.port.log.info(
           "Program did not start with the selected options — not retried without them, because a delayed start is set. Check the options and start again.",
@@ -5316,11 +6363,45 @@ export class ApplianceSync {
         return;
       }
       this.port.log.info("Program did not start with the selected options — retrying with defaults.");
-      const retry = await this.port.apiWrite({ method: "PUT", path: req.path, body: { key: req.body.key } });
+      const retry = await this.port.apiWrite({ method: "PUT", path: req.path, body: { key: last.req.body.key } });
       if (retry?.ok) {
         this.startWishes.delete(deviceId);
       }
     }
+  }
+
+  /**
+   * A program start refused for one option (#373, "… currently not available or writable"): which options the appliance
+   * takes depends on its state right now, and only the refusal names the one it does not take. The start goes out again
+   * without exactly that one — the user's other options stay. A set delay is never left out: the program would start at
+   * once.
+   *
+   * @param req the refused start
+   * @param res its answer
+   * @returns the last start sent and its answer
+   */
+  private async retryWithoutRefused(
+    req: WriteRequest,
+    res: JsonResult | undefined,
+  ): Promise<{ req: WriteRequest; res: JsonResult | undefined }> {
+    const left: string[] = [];
+    while (res?.status === 409 && req.body?.options && left.length < MAX_OPTIONS_LEFT_OUT) {
+      const named = new Set((res.description ?? "").split(/[^\w.]+/).map(word => word.replace(/\.+$/, "")));
+      const refused = req.body.options.filter(o => named.has(o.key));
+      if (refused.length === 0 || refused.some(isSetDelay)) {
+        break;
+      }
+      const options = req.body.options.filter(o => !named.has(o.key));
+      left.push(...refused.map(o => o.key));
+      req = { ...req, body: { key: req.body.key, ...(options.length > 0 ? { options } : {}) } };
+      res = await this.port.apiWrite(req);
+    }
+    if (left.length > 0 && res?.ok) {
+      this.port.log.info(
+        `The program started without ${left.join(", ")} — the appliance does not accept ${left.length > 1 ? "them" : "it"} right now.`,
+      );
+    }
+    return { req, res };
   }
 
   /**

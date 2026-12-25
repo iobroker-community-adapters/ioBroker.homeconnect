@@ -35,7 +35,7 @@ describe("valueLabel", () => {
   });
 });
 
-// The values of the hob options, as the Home Connect app names them (app 12.6.0, key catalogue and resources):
+// The values of the hob options, as Home Connect names them:
 // zones by position, levels in tenths up to 12.0, two boosts, frying levels 1–5.
 describe("hob values", () => {
   it("labels the cooking zones by their position", () => {

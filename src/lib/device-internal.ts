@@ -37,6 +37,24 @@ const DEVICE_INTERNAL_KEYS: ReadonlySet<string> = new Set([
   // the dishwasher, `ConsumerProducts.CoffeeMaker.Setting.WaterHardness` on the coffee machine TI9555X1DE (krobi
   // 2026-12-16 12:48, in English: "according to your analysis the button has no reason to exist, so away").
   "BSH.Common.Command.SetWaterHardness",
+  // One press undoes the appliance's pairing with a home energy manager, and no command pairs it again — the pairing
+  // stays visible as `status.customerEnergyManagerPaired` (krobi 2026-12-17 11:55, in English: "then I follow your
+  // recommendations", on "leave it out: pairing again is not possible from ioBroker").
+  "BSH.Common.Command.DepairCustomerEnergyManager",
+  // The Home Connect app's check whether a phone lies next to the hob or oven: a status, the command that starts the
+  // check and the token option the app sends with it — a tool of the app, ioBroker has no phone at the appliance
+  // (krobi 2026-12-17 11:55, the same answer, on "leave it out").
+  "BSH.Common.Status.BluetoothPresenceDetection",
+  "BSH.Common.Command.StartBluetoothPresenceDetection",
+  "BSH.Common.Option.BluetoothPresenceToken",
+  // The shop demo mode, every part of it: the command that switches a fridge into it (it then lights but does not
+  // cool), its status on fridge and coffee machine, and the event that it runs. The Home Connect app uses none of them;
+  // the dealer sets the mode at the appliance
+  // (krobi 2026-12-17 12:01, in English: "demo we leave out completely").
+  "Refrigeration.FridgeFreezer.Command.DemoModeActivation",
+  "Refrigeration.FridgeFreezer.Status.DemoMode",
+  "ConsumerProducts.CoffeeMaker.Status.DemoModeActive",
+  "BSH.Common.Event.DemoModeRunning",
 ]);
 
 /** Firmware identifiers: `LaundryCare.Common.Status.Version.Smm.HcFw`, `…Version.E2e.Scope` … */

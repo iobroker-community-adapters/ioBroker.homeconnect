@@ -176,6 +176,24 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: program options an appliance described while it was switched off are read again once it is on — a washer-dryer read while off had only its finish time
 - (krobipd) Fixed: a program's options are read while it is the selected program — a washer-dryer describes every program by the selected one, so the temperature stayed read-only
 - (krobipd) New: info shows whether a software update waits and offers a button that installs it, where the appliance offers the install command — not yet tested with a real update
+- (krobipd) New: info shows the appliance's Wi-Fi signal strength in dBm (and the camera's of a cleaning robot), where the appliance reports it; an existing status.wiFiSignalStrength moves there
+- (krobipd) Improved: the customer service values, its access request and the buttons to allow, disallow or end its access get readable names and explanations, as do the energy manager pairing and the hood's connection to the hob
+- (krobipd) Changed: the button that undoes the pairing with an energy manager, the app's Bluetooth presence check and the shop demo mode get no datapoint; existing ones are removed
+- (krobipd) New: with the app access (beta), programs.recommendedStart shows the start time the account recommends for the selected program — not yet tested with a recommendation
+- (krobipd) New: with the app access (beta), the favourites saved in the Home Connect app appear under appFavorites with their name and a start button — not yet tested
+- (krobipd) New: with the app access (beta), a dryer shows the program the account recommends after the last wash — not yet tested with a recommendation
+- (krobipd) New: with the app access, the events are created from the appliance's own description instead of the catalogue of its type; a refrigerator event under its newer name lands on the same data point
+- (krobipd) New: with the app access, an oven or cooling appliance with a camera gets a button that loads the newest picture of each camera into the files of the instance, with the time it was taken; the picture is also fetched after a snapshot and when a cooling appliance reports its pictures uploaded
+- (krobipd) Improved: with the app access, the diagnostics report also names the events of the appliance's own description, the app features the account is unlocked for and the camera's picture list — never a picture
+- (krobipd) New: a steamer, a range cooker, a handstick vacuum cleaner and a water station show a pictogram of their type in the object tree
+- (krobipd) Fixed: 131 known events of washers, dryers, washer-dryers, dishwashers, ovens, hobs, coffee makers, cook processors and fridge-freezers (spin aborted, Aqua-Stop, lint filter full, drain pump blocked, water tank nearly empty, software update offered …) were created only when they first happened, now they exist from the first start, each with its own name and explanation in all languages
+- (krobipd) Fixed: a run in progress no longer shows in the program history — history.latest kept the program of the running run beside the start, end and consumption of the run before it
+- (krobipd) Fixed: an event stays on when its message was confirmed at the appliance, until the appliance ends it
+- (krobipd) Fixed: a program start the appliance refuses for one option goes out again without only that option, and the log names it — before, all chosen options were dropped
+- (krobipd) Fixed: the run times of an oven, a hob and a hood no longer stand still — the adapter counts them on between two reports, as the Home Connect app does; not yet tested with such an appliance
+- (krobipd) Fixed: with the app access, an event that ended while the adapter was not connected no longer stands forever
+- (krobipd) New: the stopwatch of a hob gets readable names, explanations and buttons — not yet tested with such an appliance
+- (krobipd) Fixed: progress and remaining time no longer stay empty during a run whose start Home Connect did not report — the adapter reads the operation state once when a program runs without it
 
 <!--
     Placeholder for the next version (at the beginning of the line): 
