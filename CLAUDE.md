@@ -160,7 +160,7 @@ _Die Nummern stehen fest, Code und Verlauf verweisen auf sie._
     - Die Nummer steht in `native.<teil>`, die Lage in `native.<teil>Selector`; sie benennt den Ordner und ist kein Datenpunkt, ebenso wenig Form, Größe und Platz einer Kochzone. Ein Teil mit eigenem Namen (Favorit, Gruppe, Voreinstellung, Aufgabe) heißt wie dieser, ohne ihn „Favorit 1“.
     - Ob ein Wert eine Einstellung ist, sagt der Schlüssel (`isSettingKey`), nie der Kanal — ein Favorit ist stellbar, obwohl er nicht unter `settings` steht.
     - Zeiten eines Teils zählen und leeren sich nach dem Betriebszustand des Teils (Nr. 53, C-01); ruht das ganze Gerät, zählt auch kein Teil.
-    - Texte, Einheiten und Listen gelten je Teilart (`<n>` in den Tabellen), sonst die des gleichen Werts am ganzen Gerät.
+    - Texte, Einheiten und Listen gelten je Teilart (`<n>` in den Tabellen), sonst die des gleichen Werts am ganzen Gerät. Jede Teilart hat Name und Erklärung in `state-texts.ts`; ein neuer Schlüssel kommt dort und in `FIELDS` (`value-transformer.test.ts`) dazu, ein reines Zeichenmaß des Kochfelds in `DRAWING_FIELDS`.
 
 ## Wertekonvertierung (value-transformer)
 
