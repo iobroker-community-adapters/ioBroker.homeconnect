@@ -68,12 +68,11 @@
   "settings": [
     {
       "key": "BSH.Common.Setting.AmbientLightBrightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
-        "min": 0,
+        "min": 10,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -257,12 +256,11 @@
     },
     {
       "key": "Refrigeration.Common.Setting.Light.External.Brightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
         "min": 0,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -275,12 +273,11 @@
     },
     {
       "key": "Refrigeration.Common.Setting.Light.Internal.Brightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
         "min": 0,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -307,34 +304,31 @@
     },
     {
       "key": "Refrigeration.Common.Setting.WineCompartment.SetpointTemperature",
-      "value": 0,
+      "value": 11,
       "unit": "°C",
       "constraints": {
-        "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "min": 5,
+        "max": 20,
         "access": "readWrite"
       }
     },
     {
       "key": "Refrigeration.Common.Setting.WineCompartment2.SetpointTemperature",
-      "value": 0,
+      "value": 11,
       "unit": "°C",
       "constraints": {
-        "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "min": 5,
+        "max": 20,
         "access": "readWrite"
       }
     },
     {
       "key": "Refrigeration.Common.Setting.WineCompartment3.SetpointTemperature",
-      "value": 0,
+      "value": 11,
       "unit": "°C",
       "constraints": {
-        "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "min": 5,
+        "max": 20,
         "access": "readWrite"
       }
     },

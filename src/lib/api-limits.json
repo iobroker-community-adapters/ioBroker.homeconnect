@@ -117,6 +117,20 @@
           "source": "https://api-docs.home-connect.com/general/#rate-limiting (10 event monitoring channels per client and Home Connect user account at any time)"
         }
       ]
+    },
+    {
+      "name": "Home Connect app services",
+      "match": {
+        "hostPattern": "^(?:eu|na)\\.services\\.home-connect\\.com$"
+      },
+      "limits": [
+        {
+          "max": 1,
+          "seconds": 1,
+          "per": "account",
+          "source": "own cap of the adapter — Home Connect documents none for the services of its app: one request at a time, the next a second after the answer; every request waits in the adapter's request queue (request-budget.ts) until it fits"
+        }
+      ]
     }
   ]
 }

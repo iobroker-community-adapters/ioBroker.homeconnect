@@ -205,6 +205,13 @@ export class StateMirror {
   }
 
   /**
+   * @returns the full ids of every held state that is `true`
+   */
+  on(): string[] {
+    return [...this.states].filter(([, state]) => state.val === true).map(([id]) => id);
+  }
+
+  /**
    * Hold what was written.
    *
    * @param id the full id

@@ -24,7 +24,7 @@
     },
     {
       "key": "BSH.Common.Status.OperationState",
-      "value": "BSH.Common.EnumType.OperationState.Inactive",
+      "value": "BSH.Common.EnumType.OperationState.Pause",
       "constraints": {
         "access": "read"
       }
@@ -45,49 +45,49 @@
     },
     {
       "key": "BSH.Common.Status.Program.All.Count.Started",
-      "value": 730
+      "value": 374
     },
     {
       "key": "BSH.Common.Status.Program.All.Count.Completed",
-      "value": 727
+      "value": 354
     },
     {
       "key": "BSH.Common.Status.Program.All.Time.Effective",
-      "value": 4762800,
+      "value": 2096520,
       "unit": "seconds"
     },
     {
       "key": "BSH.Common.Status.Program.All.Energy.Consumed",
-      "value": 612000,
+      "value": 140320,
       "unit": "Wh"
     },
     {
       "key": "BSH.Common.Status.Program.All.Water.Consumed",
-      "value": 29800,
+      "value": 12340000,
       "unit": "l"
     },
     {
       "key": "BSH.Common.Status.RemoteControlStartAllowedSince",
-      "value": 0,
+      "value": 7565,
       "unit": "seconds"
     },
     {
       "key": "LaundryCare.Washer.Status.Detergent.All.Consumed",
-      "value": 21400,
+      "value": 7372,
       "unit": "ml"
     },
     {
       "key": "LaundryCare.Washer.Status.Softener.All.Consumed",
-      "value": 9100,
+      "value": 5609,
       "unit": "ml"
     },
     {
       "key": "LaundryCare.Common.Status.Program.History.Uid",
-      "value": "ewN7B3u2e7Y"
+      "value": "ewd7tnu2ewM"
     },
     {
       "key": "LaundryCare.Common.Status.Program.History.EffectiveTime",
-      "value": "AL0A-QAMAAw"
+      "value": "APkADAAMAGk"
     },
     {
       "key": "LaundryCare.Common.Status.Program.Details.Program01",
@@ -124,19 +124,39 @@
     {
       "key": "BSH.Common.Status.ProgramSessionSummary.Latest",
       "value": {
-        "counter": 359,
-        "end": "2026-09-27T14:47:59.859Z",
+        "counter": 374,
+        "end": "2026-10-10T07:53:53.882Z",
         "sequence": [
           {
             "configuration": {
               "options": [
                 {
-                  "uid": 24585,
+                  "uid": 27143,
+                  "value": false
+                },
+                {
+                  "uid": 24833,
+                  "value": true
+                },
+                {
+                  "uid": 24834,
+                  "value": true
+                },
+                {
+                  "uid": 24584,
                   "value": false
                 },
                 {
                   "uid": 24578,
-                  "value": 140
+                  "value": 254
+                },
+                {
+                  "uid": 24581,
+                  "value": 8
+                },
+                {
+                  "uid": 24577,
+                  "value": 254
                 },
                 {
                   "uid": 27395,
@@ -144,43 +164,47 @@
                 },
                 {
                   "uid": 531,
-                  "value": 780
+                  "value": 4680
                 },
                 {
                   "uid": 551,
-                  "value": 780
+                  "value": 4680
+                },
+                {
+                  "uid": 12289,
+                  "value": 1
                 }
               ],
-              "program": 31670
+              "program": 31491
             },
             "details": [
               {
                 "uid": 616,
-                "value": 339
+                "value": 354
               },
               {
                 "uid": 627,
-                "value": 139193
+                "value": 140320
               },
               {
                 "uid": 617,
-                "value": 1998540
+                "value": 2096520
               },
               {
                 "uid": 622,
-                "value": 12171000
+                "value": 12340000
               },
               {
                 "uid": 628,
-                "value": 40
+                "value": 462
               },
               {
                 "uid": 630,
-                "value": 720
+                "value": 6300
               },
               {
                 "uid": 623,
-                "value": 0
+                "value": 84000
               },
               {
                 "uid": 626,
@@ -188,24 +212,24 @@
               },
               {
                 "uid": 8197,
-                "value": 7258
+                "value": 7372
               },
               {
                 "uid": 8198,
-                "value": 0
+                "value": 59
               },
               {
                 "uid": 8199,
-                "value": 5546
+                "value": 5609
               },
               {
                 "uid": 8200,
-                "value": 0
+                "value": 35
               }
             ]
           }
         ],
-        "start": "2026-09-27T14:35:55.271Z"
+        "start": "2026-10-10T06:08:20.480Z"
       }
     },
     {
@@ -240,12 +264,11 @@
   "settings": [
     {
       "key": "BSH.Common.Setting.AmbientLightBrightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
-        "min": 0,
+        "min": 10,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -415,22 +438,22 @@
     },
     {
       "key": "LaundryCare.Washer.Setting.IDos1BaseLevel",
-      "value": 0,
+      "value": 97,
       "unit": "ml",
       "constraints": {
-        "min": 0,
-        "max": 100,
+        "min": 5,
+        "max": 200,
         "stepsize": 1,
         "access": "readWrite"
       }
     },
     {
       "key": "LaundryCare.Washer.Setting.IDos2BaseLevel",
-      "value": 0,
+      "value": 97,
       "unit": "ml",
       "constraints": {
-        "min": 0,
-        "max": 100,
+        "min": 5,
+        "max": 200,
         "stepsize": 1,
         "access": "readWrite"
       }
@@ -655,9 +678,8 @@
       "key": "BSH.Common.Option.Duration",
       "type": "Int",
       "constraints": {
-        "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "min": 1,
+        "max": 86340,
         "access": "readWrite"
       },
       "unit": "seconds"
@@ -667,8 +689,8 @@
       "type": "Int",
       "constraints": {
         "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "max": 86400,
+        "stepsize": 60,
         "access": "readWrite"
       },
       "unit": "seconds"
@@ -678,8 +700,7 @@
       "type": "Int",
       "constraints": {
         "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "max": 86340,
         "access": "readWrite"
       },
       "unit": "seconds"
@@ -1076,26 +1097,26 @@
     },
     {
       "key": "BSH.Common.Option.CurrentStepRemainingTime",
-      "value": 300,
-      "unit": "seconds"
-    },
-    {
-      "key": "BSH.Common.Option.ElapsedProgramTime",
       "value": 0,
       "unit": "seconds"
     },
     {
+      "key": "BSH.Common.Option.ElapsedProgramTime",
+      "value": 299,
+      "unit": "seconds"
+    },
+    {
       "key": "BSH.Common.Option.ElapsedProgramTime.AutoCounting",
-      "value": true
+      "value": false
     },
     {
       "key": "BSH.Common.Option.EnergyForecast",
-      "value": 60,
+      "value": 58,
       "unit": "%"
     },
     {
       "key": "BSH.Common.Option.EstimatedTotalProgramTime",
-      "value": 5400,
+      "value": 3060,
       "unit": "seconds"
     },
     {
@@ -1104,17 +1125,17 @@
     },
     {
       "key": "BSH.Common.Option.ProgramProgress",
-      "value": 0,
+      "value": 87,
       "unit": "%"
     },
     {
       "key": "BSH.Common.Option.RemainingProgramTime",
-      "value": 3600,
+      "value": 2940,
       "unit": "seconds"
     },
     {
       "key": "BSH.Common.Option.RemainingProgramTime.AutoCounting",
-      "value": true
+      "value": false
     },
     {
       "key": "BSH.Common.Option.RemainingProgramTimeEstimationState",
@@ -1130,12 +1151,12 @@
     },
     {
       "key": "BSH.Common.Option.WaterForecast",
-      "value": 40,
+      "value": 49,
       "unit": "%"
     },
     {
       "key": "LaundryCare.Common.Option.LoadRecommendation",
-      "value": 8000,
+      "value": 9000,
       "unit": "gram"
     },
     {
@@ -1144,7 +1165,7 @@
     },
     {
       "key": "LaundryCare.Dryer.Option.ConnectedDry.OriginalProgramTime",
-      "value": 5400,
+      "value": 13200,
       "unit": "seconds"
     },
     {
@@ -1154,6 +1175,21 @@
     {
       "key": "LaundryCare.Washer.Option.ProcessPhase",
       "value": "LaundryCare.Common.EnumType.ProcessPhase.AdditionalCoolingDown"
+    },
+    {
+      "key": "BSH.Common.Option.Duration",
+      "value": 1200,
+      "unit": "seconds"
+    },
+    {
+      "key": "BSH.Common.Option.FinishInRelative",
+      "value": 13200,
+      "unit": "seconds"
+    },
+    {
+      "key": "BSH.Common.Option.StartInRelative",
+      "value": 1800,
+      "unit": "seconds"
     }
   ]
 }

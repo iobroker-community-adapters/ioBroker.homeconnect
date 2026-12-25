@@ -7,7 +7,9 @@
 import {
   transformItem,
   expandBshItem,
+  FIRMWARE_UPDATE_COMMANDS,
   firmwareUpdateAvailableState,
+  firmwareUpdateButton,
   SOFTWARE_UPDATE_EVENT_KEY,
   isDoorStatusKey,
   transformOptionDefinition,
@@ -59,6 +61,7 @@ import {
   unknownProgramLabel,
   valueLabel,
 } from "./value-labels";
+import { PendingWork } from "./pending-work";
 import {
   decodeErrorCodes,
   decodeHistoryMinutes,
@@ -99,7 +102,7 @@ import {
   UPLOAD_STATUS_KEY,
 } from "./camera";
 import { announcedEventKeys, type ApplianceDescription, cloudEventKey } from "./device-description";
-import { runSegment } from "./run-ordinal";
+import { runNumber, runSegment } from "./run-ordinal";
 import type { SseEvent } from "./sse-parser";
 import type { JsonResult } from "./http";
 
@@ -379,6 +382,16 @@ const FAILED_DEF_RETRY_MS = 6 * 60 * 60_000;
 const PROGRAM_DEF_GENERATION = 7;
 
 /**
+ * The generation of the cached setting definitions, as for the programs. A definition is read once and kept, so a range
+ * Home Connect changes (a firmware update of the appliance) never reached an existing installation; an entry of an older
+ * generation is read once more after an update and serves until then. 1: the first with a number.
+ */
+const SETTING_DEF_GENERATION = 1;
+
+/** The fields of a number's range: a definition that does not name one of them says there is none. */
+const RANGE_KEYS = ["min", "max", "step"] as const;
+
+/**
  * The candidates of one option that belong to the value family of its key:
  * `LaundryCare.WasherDryer.Option.DryingTarget` takes the `LaundryCare.WasherDryer.…`
  * values of a union that also holds the `LaundryCare.Dryer.…` ones. A key without
@@ -425,6 +438,8 @@ const NOT_READY_RETRY_MS = [30_000, 60_000, 120_000] as const;
 interface SettingDef {
   constraints?: Record<string, unknown>;
   type?: string;
+  /** The generation it was read in (see {@link SETTING_DEF_GENERATION}); absent on an entry of an older version. */
+  v?: number;
 }
 
 /** The BSH key carrying the program that is selected on the appliance right now. */
@@ -436,12 +451,6 @@ const OPERATION_STATE_KEY = "BSH.Common.Status.OperationState";
  * progress are left over from the last run (a washer-dryer at rest: 1 min, 100 %) — Home Assistant empties
  * both there too ("Otherwise, some sensors report erroneous values", `sensor.py`), decision 48.
  */
-/** The commands that install a waiting firmware update, the one over the cloud first (see ensureFirmwareUpdate). */
-const FIRMWARE_UPDATE_COMMANDS = [
-  "BSH.Common.Command.AllowSoftwareUpdate",
-  "BSH.Common.Command.AllowSoftwareUpdateLocalWiFi",
-] as const;
-
 const PROGRAM_UNDER_WAY = new Set(["delayedstart", "run", "pause", "finished"]);
 /**
  * The start values (krobi 2026-11-05 18:50, "Als Startwerte"): Home Connect takes them only with the program start
@@ -933,6 +942,8 @@ export class ApplianceSync {
    * adapter left half its appliances green (measured 2026-09-15: two of four).
    */
   private stopped = false;
+  /** The fire-and-forget tasks still running. */
+  private readonly underway = new PendingWork();
   /**
    * device id → signature of the device object as it stands in the database.
    * Primed from the stored object, so a start that changes nothing writes nothing
@@ -969,6 +980,15 @@ export class ApplianceSync {
    * @param port the injected adapter capabilities
    */
   constructor(private readonly port: AdapterPort) {}
+
+  /**
+   * The event stream went or came back: without it no time is counted on (decision 53).
+   *
+   * @param up whether it is up
+   */
+  noteStream(up: boolean): void {
+    this.runClock.hold(!up);
+  }
 
   /**
    * Stop all further tree work: no appliance is marked online, no item is
@@ -1261,6 +1281,7 @@ export class ApplianceSync {
                 defs[key] = {
                   constraints: isRecord(entry.constraints) ? entry.constraints : undefined,
                   type: typeof entry.type === "string" ? entry.type : undefined,
+                  v: typeof entry.v === "number" ? entry.v : undefined,
                 };
               }
             }
@@ -1598,7 +1619,7 @@ export class ApplianceSync {
             ? { type: "boolean", role: switchRole(known.bshKey ?? "", common.write === true), def: false }
             : shownBounds(common, form.p);
         if (form.kind === "switch") {
-          await this.replaceWithoutList(rel, patch);
+          await this.replaceWithout(rel, ["states"], patch);
         } else {
           await this.port.extendObject(rel, { common: patch });
         }
@@ -1628,21 +1649,31 @@ export class ApplianceSync {
   }
 
   /**
-   * Write an object once more, whole, with the given `common` fields and without a value list. A merge can only null
-   * `common.states`, and js-controller 7.2.2 keeps the `null` — an updated switch would then differ from the one a fresh
-   * installation creates (the upgrade suite of the inventory run compares every field). Everything else on the object
-   * stays, what hangs on it (`custom`) included.
+   * Write an object once more, whole, without some of its `common` fields. A merge can only null a field, and
+   * js-controller 7.2.2 keeps the `null` — an updated datapoint would then differ from the one a fresh installation
+   * creates (the upgrade suite of the inventory run compares every field). Everything else on the object stays, what
+   * hangs on it (`custom`) included; an object that carries none of them is not written.
    *
    * @param rel the namespace-relative state id
-   * @param patch the `common` fields to set
+   * @param drop the `common` fields to take away
+   * @param patch `common` fields to set in the same write
    */
-  private async replaceWithoutList(rel: string, patch: Partial<ioBroker.StateCommon>): Promise<void> {
+  private async replaceWithout(
+    rel: string,
+    drop: readonly ("states" | (typeof RANGE_KEYS)[number])[],
+    patch: Partial<ioBroker.StateCommon> = {},
+  ): Promise<void> {
     const obj = await this.port.getObject(rel);
     if (!obj) {
       return;
     }
     const common: Partial<ioBroker.StateCommon> = { ...(obj.common as Partial<ioBroker.StateCommon>), ...patch };
-    delete common.states;
+    if (Object.keys(patch).length === 0 && drop.every(field => common[field] === undefined)) {
+      return;
+    }
+    for (const field of drop) {
+      delete common[field];
+    }
     await this.port.setForeignObject(`${this.port.namespace}.${rel}`, {
       ...obj,
       common,
@@ -1828,7 +1859,8 @@ export class ApplianceSync {
   /**
    * Give the appliance channels their translated names — the channels of a tree
    * built by an older version still carry the bare id ("events", "status"), and
-   * nothing else ever revisits a channel object that exists.
+   * nothing else ever revisits a channel object that exists. The channels of the runs
+   * and of the programs' statistics too: the appliance reports them only after a run.
    */
   private async refreshChannelNames(): Promise<void> {
     try {
@@ -1839,11 +1871,16 @@ export class ApplianceSync {
         // Only the per-appliance channels: the instance's own (auth, info) come
         // from the manifest and are named there, and a tree that is no appliance
         // of this run (a legacy tree, the old half of a move) is not ours to name.
-        if (parts.length !== 2 || !this.haIdByDeviceId.has(parts[0] ?? "")) {
+        if (!this.haIdByDeviceId.has(parts[0] ?? "")) {
           continue;
         }
-        const fresh = channelName(parts[1]);
-        if (sameName(obj.common?.name, fresh)) {
+        const fresh =
+          parts.length === 2
+            ? channelName(parts[1])
+            : parts.length === 3
+              ? this.nestedChannelName(parts[0], parts[1], parts[2])
+              : undefined;
+        if (fresh === undefined || sameName(obj.common?.name, fresh)) {
           continue;
         }
         await this.port.extendObject(rel, { type: "channel", common: { name: fresh }, native: {} });
@@ -1851,6 +1888,41 @@ export class ApplianceSync {
     } catch (e) {
       this.port.log.debug(`refreshing the channel names failed: ${errText(e)}`);
     }
+  }
+
+  /**
+   * The name of a channel inside another one: a run of the history, or a program's statistics.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param parent the channel it stands in
+   * @param segment its own id segment
+   * @returns its name, or undefined where the segment names no run and no program the adapter knows
+   */
+  private nestedChannelName(
+    deviceId: string,
+    parent: string,
+    segment: string,
+  ): ioBroker.StringOrTranslated | undefined {
+    if (parent === "history") {
+      const n = runNumber(segment);
+      return n === undefined ? undefined : this.historyRun(n).label;
+    }
+    if (parent !== "statistics") {
+      return undefined;
+    }
+    const uids = [
+      ...Object.keys(this.programUids.get(deviceId) ?? {}),
+      ...Object.keys(PROGRAM_UIDS[this.typeByDeviceId.get(deviceId) ?? ""] ?? {}),
+    ].map(Number);
+    for (const uid of uids) {
+      const key = this.programKeyFor(deviceId, uid);
+      // `<tail><number>` where two programs of the appliance end alike (statisticsSegment)
+      if (key !== undefined && (segment === shortEnum(key) || segment === `${shortEnum(key)}${uid}`)) {
+        return programLabels(key);
+      }
+    }
+    const numbered = /^program(\d+)$/.exec(segment);
+    return numbered ? tName("unknownProgram", Number(numbered[1])) : undefined;
   }
 
   /**
@@ -2258,6 +2330,8 @@ export class ApplianceSync {
       const drainedCandidates = new Set<string>();
       /** The datapoints this pass made, so a second old one with the same successor writes nothing over them. */
       const made = new Set<string>();
+      /** The places an old datapoint of this pass already lives on in. */
+      const movedTo = new Set<string>();
       let migrated = 0;
 
       for (const [fullId, obj] of Object.entries(states)) {
@@ -2291,12 +2365,6 @@ export class ApplianceSync {
         ) {
           continue; // already in its current place
         }
-        // The firmware update button carries the install command's key, but its place is `info` (decision 48,
-        // ensureFirmwareUpdate), not the key's own `commands` — moving it there on every start, while the next pass
-        // created it again, was measured 2026-12-16 on the app path.
-        if (current === "info.firmwareUpdate" && FIRMWARE_UPDATE_COMMANDS.some(k => k === native.bshKey)) {
-          continue;
-        }
         const oldValue = (await this.port.getState(rel))?.val;
         // For a door the old short text ("open"/"locked") is folded back into a
         // synthetic enum value, so the expansion derives the right booleans. The
@@ -2328,8 +2396,13 @@ export class ApplianceSync {
         }
         const targets = expanded.map(t => `${deviceId}.${t.channel}.${t.id}`);
         const oldCommon = (obj.common ?? {}) as Partial<ioBroker.StateCommon>;
-        // Same shape, new place: the same datapoint, which moves with all that hangs on it. Anything else is replaced.
-        const same = expanded.length === 1 && expanded[0].common.type === oldCommon.type;
+        // Same shape, new place: the same datapoint, which moves with all that hangs on it. Anything else is replaced —
+        // so is the second of two old datapoints with one place (the two install commands of a firmware update; the list
+        // is sorted by id, so the one over the cloud comes first): one datapoint lives on, not two.
+        const same = expanded.length === 1 && expanded[0].common.type === oldCommon.type && !movedTo.has(targets[0]);
+        if (same) {
+          movedTo.add(targets[0]);
+        }
         for (const t of expanded) {
           const newRel = `${deviceId}.${t.channel}.${t.id}`;
           if (states[`${this.port.namespace}.${newRel}`] !== undefined || made.has(newRel)) {
@@ -2360,10 +2433,11 @@ export class ApplianceSync {
             }
             if (t.channel === "info") {
               // A value under `info` has the adapter's own fixed shape (the Wi-Fi reception: `value.rssi` in dBm,
-              // krobi 2026-12-17) — the generic role an older version gave it under `status` does not come along.
+              // krobi 2026-12-17; the button of the firmware update) — what an older version gave it does not come along.
               common.role = t.common.role;
               common.unit = t.common.unit;
-              common.write = false;
+              common.read = t.common.read;
+              common.write = t.common.write;
             }
           }
           // Name and desc are the adapter's — the new place gets the current
@@ -2566,12 +2640,20 @@ export class ApplianceSync {
    *
    * @param fn the async unit to run
    */
-  private async guarded(fn: () => Promise<unknown>): Promise<void> {
-    try {
-      await fn();
-    } catch (e) {
-      this.port.log.warn(`appliance sync task failed: ${errText(e)}`);
-    }
+  private guarded(fn: () => Promise<unknown>): Promise<void> {
+    const run = async (): Promise<void> => {
+      try {
+        await fn();
+      } catch (e) {
+        this.port.log.warn(`appliance sync task failed: ${errText(e)}`);
+      }
+    };
+    return this.underway.follow(run());
+  }
+
+  /** Wait until no task of {@link guarded} is underway — the stop calls back only then. */
+  settled(): Promise<void> {
+    return this.underway.settled();
   }
 
   /**
@@ -3420,8 +3502,8 @@ export class ApplianceSync {
    * `off` could not be turned on), and a numeric setting reaches Admin/VIS with
    * no range at all.
    *
-   * One request per setting per appliance, then never again — the cache lives in
-   * the device object's native. **Strictly sequential**, like
+   * One request per setting per appliance and generation ({@link SETTING_DEF_GENERATION}), then never again — the
+   * cache lives in the device object's native. **Strictly sequential**, like
    * {@link syncProgramDefs}; the transport's 100 ms minimum gap keeps the burst
    * limit (10/s, whose 429 arrives with no `Retry-After`) out of reach, and a 429
    * would still land in the transport's existing rate pause. A transient failure
@@ -3443,23 +3525,28 @@ export class ApplianceSync {
     }
     const cached = this.settingDefs.get(deviceId) ?? {};
     this.settingDefs.set(deviceId, cached);
-    let def = cached[raw.key];
-    if (!def) {
-      if (!this.mayFetchDef(deviceId, raw.key) || !this.port.errorBudgetLeft()) {
-        return raw;
-      }
+    if (
+      (cached[raw.key]?.v ?? 0) < SETTING_DEF_GENERATION &&
+      this.mayFetchDef(deviceId, raw.key) &&
+      this.port.errorBudgetLeft()
+    ) {
       const path = appliancePath(haId, `/settings/${encodeURIComponent(raw.key)}`);
       const single = await this.port.apiGet(path);
-      if (!isRecord(single)) {
+      if (isRecord(single)) {
+        cached[raw.key] = {
+          constraints: isRecord(single.constraints) ? single.constraints : undefined,
+          type: typeof single.type === "string" ? single.type : undefined,
+          v: SETTING_DEF_GENERATION,
+        };
+        this.settingDefsDirty.add(deviceId);
+      } else {
         this.noteDefMiss(deviceId, raw.key, path);
-        return raw;
       }
-      def = {
-        constraints: isRecord(single.constraints) ? single.constraints : undefined,
-        type: typeof single.type === "string" ? single.type : undefined,
-      };
-      cached[raw.key] = def;
-      this.settingDefsDirty.add(deviceId);
+    }
+    // An entry of an older version serves until the new reading is in.
+    const def = cached[raw.key];
+    if (!def) {
+      return raw;
     }
     // The list owns the value; the cache owns only the static fields.
     return { ...raw, ...(def.type === undefined ? {} : { type: def.type }), constraints: def.constraints };
@@ -4607,6 +4694,8 @@ export class ApplianceSync {
             { bshKey, bshValues: t.bshValues, ...(t.seenValues ? { seenValues: t.seenValues } : {}) },
             known,
             t.nameSource,
+            // The settings list names no bounds: they are gone only when the setting's own definition says so.
+            t.channel !== "settings" || this.settingDefs.get(deviceId)?.[bshKey ?? ""] !== undefined,
           ))
         ) {
           known.bshKey = bshKey;
@@ -4644,9 +4733,9 @@ export class ApplianceSync {
    * `native.bshValues` element by element (js-controller 7.2.2 → `node.extend(true, …)`),
    * so a program the appliance no longer offers would linger in the dropdown and
    * stay resolvable on write. Those two are therefore cleared first (`null`) and
-   * written fresh in the second pass. The remaining owned fields (unit, min, max,
-   * step, def) are overwritten but never cleared — as in shelly, a leftover there
-   * is cosmetic.
+   * written fresh in the second pass. A bound the full definition no longer names
+   * goes too ({@link RANGE_KEYS}) — it would offer a range the appliance does not
+   * have. The remaining owned fields (unit, def) are overwritten but never cleared.
    *
    * @param fullId the namespace-relative state id
    * @param common the fresh `common` from the transformer
@@ -4655,6 +4744,7 @@ export class ApplianceSync {
    * @param native.bshValues the full BSH candidate values of a writable enum
    * @param known the state's in-memory record (updated in place)
    * @param nameSource where the fresh name came from
+   * @param defined whether `common` comes from the datapoint's full definition — only that says a bound is gone
    * @returns whether the object now carries the fresh metadata — a caller must
    *   not remember the new signature for a refresh that failed halfway
    */
@@ -4664,6 +4754,7 @@ export class ApplianceSync {
     native: BshNative,
     known: KnownState,
     nameSource: NameSource,
+    defined: boolean,
   ): Promise<boolean> {
     const fresh: ioBroker.StateCommon = { ...common };
     // WHICH of the two merge-proof fields the clearing pass actually removed. It
@@ -4689,7 +4780,7 @@ export class ApplianceSync {
         fresh.states === undefined
       ) {
         // An on/off text that became a switch (decision 47): its list goes with the key, not as a stored null.
-        await this.replaceWithoutList(fullId, {});
+        await this.replaceWithout(fullId, ["states"]);
         clearedStates = true;
       }
       if (clearCommon || clearNative) {
@@ -4703,6 +4794,10 @@ export class ApplianceSync {
         });
         clearedStates = clearCommon;
         clearedValues = clearNative;
+      }
+      const unnamed = defined ? RANGE_KEYS.filter(field => fresh[field] === undefined) : [];
+      if (unnamed.length > 0) {
+        await this.replaceWithout(fullId, unnamed);
       }
       await this.port.extendObject(fullId, { type: "state", common: fresh, native: { ...native, nameSource } });
       known.name = fresh.name;
@@ -5170,6 +5265,7 @@ export class ApplianceSync {
         },
         known,
         t.nameSource,
+        true,
       ));
     if (refreshed) {
       known.bshKey = objectKey;
@@ -5283,8 +5379,14 @@ export class ApplianceSync {
       commands.filter(isRecord).map(raw => raw.key),
     );
     for (const raw of commands) {
-      // A command of the appliance's own connection (switching its Wi-Fi off) is never offered (decision 48).
-      if (isRecord(raw) && typeof raw.key === "string" && !isDeviceInternalKey(raw.key)) {
+      // A command of the appliance's own connection (switching its Wi-Fi off) is never offered (decision 48); the
+      // install commands of a firmware update are the button under `info`.
+      if (
+        isRecord(raw) &&
+        typeof raw.key === "string" &&
+        !isDeviceInternalKey(raw.key) &&
+        !FIRMWARE_UPDATE_COMMANDS.includes(raw.key)
+      ) {
         const id = stateIdForKey(raw.key).id;
         const texts = stateText(raw.key);
         // The explanation belongs to the BSH key, not to the path the NAME took:
@@ -5323,15 +5425,8 @@ export class ApplianceSync {
     if (!key || this.stopped) {
       return;
     }
-    await this.ensureButton(
-      deviceId,
-      "info",
-      "firmwareUpdate",
-      tName("firmwareUpdate"),
-      "i18n",
-      key,
-      tName("firmwareUpdateDesc"),
-    );
+    const { channel, id, common, nameSource } = firmwareUpdateButton();
+    await this.ensureButton(deviceId, channel, id, common.name, nameSource, key, common.desc);
     const button = this.knownStates.get(`${deviceId}.info.firmwareUpdate`);
     if (button && button.bshKey !== key) {
       // The appliance now offers the preferred command (or only the other one): the button sends that.

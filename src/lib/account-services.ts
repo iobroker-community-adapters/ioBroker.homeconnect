@@ -12,9 +12,6 @@ import { isRecord } from "./pure-helpers";
 /** The two regions of the services host. */
 export type ServiceRegion = "eu" | "na";
 
-/** The least time between two requests to the services host — one at a time, no documented limit to lean on. */
-export const SERVICE_GAP_MS = 1000;
-
 /** The key the app reads to know that the appliance plans its start itself (it then asks no recommendation). */
 export const OWN_SMART_START_KEY = "BSH.Common.Option.SmartEnergyService.SmartStartEnabled";
 
@@ -318,7 +315,7 @@ export interface ServiceAnswer {
   body?: unknown;
 }
 
-/** How the client reaches the services host: GET one address, as JSON or — `binary` — as bytes. */
+/** How the client reaches the services host: GET one address, as JSON or — `binary` — as bytes, once its place is free. */
 export type ServiceGet = (url: string, binary?: boolean) => Promise<ServiceAnswer>;
 
 /**
@@ -333,25 +330,25 @@ export function bareId(haId: string): string | undefined {
   return short !== haId ? short : undefined;
 }
 
-/** The client of the account services: one request at a time, at least {@link SERVICE_GAP_MS} apart. */
+/**
+ * The client of the account services: one request at a time, because the first ones find the region. How far apart they
+ * are says src/lib/api-limits.json, held by the caller's {@link ServiceGet}.
+ */
 export class AccountServices {
   private region: ServiceRegion = "eu";
   /** Whether the region was proved by an answer. */
   private regionKnown = false;
   private queue: Promise<unknown> = Promise.resolve();
-  private lastAt = Number.NEGATIVE_INFINITY;
   private stopped = false;
   /** The id an appliance is filed under where it is not the account's own. */
   private readonly filedAs = new Map<string, string>();
 
   /**
    * @param get GET one address
-   * @param pause wait so many ms (a managed timer of the adapter)
    * @param now the clock
    */
   public constructor(
     private readonly get: ServiceGet,
-    private readonly pause: (ms: number) => Promise<void>,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -371,18 +368,10 @@ export class AccountServices {
   private request(path: string, binary = false): Promise<ServiceAnswer | undefined> {
     const run = async (): Promise<ServiceAnswer | undefined> => {
       const once = async (region: ServiceRegion): Promise<ServiceAnswer | undefined> => {
-        const wait = this.lastAt + SERVICE_GAP_MS - this.now();
-        if (wait > 0) {
-          await this.pause(wait);
-        }
         if (this.stopped) {
           return undefined;
         }
-        const answer = await this.get(`${servicesBase(region)}${path}`, binary).catch((): ServiceAnswer => ({
-          status: 0,
-        }));
-        this.lastAt = this.now();
-        return answer;
+        return this.get(`${servicesBase(region)}${path}`, binary).catch((): ServiceAnswer => ({ status: 0 }));
       };
       const first = await once(this.region);
       if (first === undefined || this.regionKnown || ![401, 403, 404].includes(first.status)) {

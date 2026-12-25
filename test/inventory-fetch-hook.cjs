@@ -8,6 +8,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const BASE = "https://api.home-connect.com";
+// The services of the Home Connect app, asked in the app access only (native.accessMode "app").
+const SERVICES = "https://eu.services.home-connect.com";
 const DIR = path.join(__dirname, "fixtures", "inventory");
 // Round 123 (INVENTORY_COUNTED, set by adapterEnv in test/inventory.js): an installation the limit tests judge gets a
 // smaller account — at Home Connect's own 50 per minute the full one needs over a thousand requests, more than a day allows.
@@ -25,6 +27,8 @@ const TYPES = fs
 const RENAMED = process.env.INVENTORY_RENAME === "1";
 const DROPPED = process.env.INVENTORY_DROP_DEVICE === "1";
 const REJECTED = process.env.INVENTORY_REJECT_LOGIN === "1";
+
+const OPERATION_STATE = "BSH.Common.Status.OperationState";
 
 /** type → fixture, and the appliance record the account lists for it. */
 const FIXTURES = new Map();
@@ -44,6 +48,9 @@ for (const type of TYPES) {
     connected: !(DROPPED && APPLIANCES.length === 0),
   });
 }
+
+/** What the app's services answer: descriptions, cameras, favourites and pictures. */
+const APP = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "app-services.json"), "utf8"));
 
 // test/inventory.js `feedReservedNames`: while this flag stands, the account lists one more appliance whose model is
 // `info` and whose haId carries no letter or digit — without the adapter's guard its id would be exactly `info`. The
@@ -210,7 +217,7 @@ function route(url, init) {
       return bshError("SDK.Error.NoProgramSelected", 404);
     }
     // The run values come with the selected program, as the real cloud sends them (decision 49) — never in a
-    // program definition.
+    // program definition — and with them the value of every option the program is set to.
     return json({ key: fixture.programs[0], options: fixture.selectedOptions || [] });
   }
   if (method === "PUT" || method === "DELETE") {
@@ -219,17 +226,141 @@ function route(url, init) {
     return new Response(null, { status: 204 });
   }
   if (sub === "/programs/active") {
+    // An appliance with a program stands in Pause: only a program under way shows its remaining time and progress
+    // (C-01), and in Pause no time counts by the appliance's type. Where a fixture says `<time>.AutoCounting`, that alone
+    // decides (decision 53): there the adapter counts on in Pause too. Washer, washer-dryer, dryer and dishwasher send
+    // their times themselves, their fixtures say false.
+    if (fixture.status.some(s => s.key === OPERATION_STATE && s.value.endsWith(".Pause"))) {
+      return json({ key: fixture.programs[0], options: fixture.selectedOptions || [] });
+    }
     return bshError("SDK.Error.NoProgramActive", 404);
   }
   return undefined;
 }
 
+/**
+ * A ZIP archive with its members stored, as far as the adapter's reader needs one (no checksums).
+ *
+ * @param {[string, string][]} members name and text of each member
+ * @returns {Buffer} the archive
+ */
+function zipOf(members) {
+  const locals = [];
+  const entries = [];
+  let offset = 0;
+  for (const [name, text] of members) {
+    const data = Buffer.from(text, "utf8");
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt32LE(data.length, 20);
+    entry.writeUInt32LE(data.length, 24);
+    entry.writeUInt16LE(name.length, 28);
+    entry.writeUInt32LE(offset, 42);
+    locals.push(local, Buffer.from(name), data);
+    entries.push(entry, Buffer.from(name));
+    offset += local.length + name.length + data.length;
+  }
+  const directory = Buffer.concat(entries);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(members.length, 8);
+  end.writeUInt16LE(members.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, end]);
+}
+
+/**
+ * An appliance's own description: every event of its type and, where the fixture gives it one, its camera.
+ *
+ * @param {string} type the appliance type
+ * @returns {Buffer} the archive
+ */
+function descriptionOf(type) {
+  const events = APP.events[type] || [];
+  const uid = i => (0x2000 + i).toString(16);
+  const features = [...events, ...(APP.cameras[type] || [])];
+  return zipOf([
+    [
+      `${type}_FeatureMapping.xml`,
+      `<featureMappingFile><featureDescription>${features
+        .map((key, i) => `<feature refUID="${uid(i)}">${key}</feature>`)
+        .join("")}</featureDescription></featureMappingFile>`,
+    ],
+    [
+      `${type}_DeviceDescription.xml`,
+      `<device>${features
+        .map((_key, i) => `<${i < events.length ? "event" : "status"} uid="${uid(i)}"/>`)
+        .join("")}</device>`,
+    ],
+  ]);
+}
+
+/**
+ * Answer one request to the app's services from the fixtures.
+ *
+ * @param {string} url the full request URL
+ * @returns {Response|undefined} the answer, or undefined for an unknown route
+ */
+function serviceRoute(url) {
+  const { pathname } = new URL(url);
+  const plain = body =>
+    new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  const bytes = data =>
+    new Response(new Uint8Array(data), { status: 200, headers: { "content-type": "application/octet-stream" } });
+  const haIdOf = type => listed().find(a => a.type === type)?.haId;
+
+  if (pathname === "/api/favorites/v2/favorites") {
+    return plain(
+      APP.favorites.map(({ type, command, ...favorite }) => ({
+        ...favorite,
+        haId: haIdOf(type),
+        commandString: JSON.stringify(command),
+      })),
+    );
+  }
+  if (pathname === "/accounts/self/notifications") {
+    return plain([]);
+  }
+  if (pathname === "/account/assets/otherAssets") {
+    return plain([{ key: "Feature.Fixture.Enabled", data: "true" }]);
+  }
+  const m =
+    /^\/(api\/iddf\/v1\/iddf|services\/connectedDry|energy-scheduling-webapp\/api\/v1\/recommendation|api\/media\/v1|ui\/app\/v1\/appliances)\/([^/]+)(\/.*)?$/.exec(
+      pathname,
+    );
+  const appliance = m && listed().find(a => a.haId === decodeURIComponent(m[2]));
+  if (!m || !appliance) {
+    return undefined;
+  }
+  switch (m[1]) {
+    case "api/iddf/v1/iddf":
+      return bytes(descriptionOf(appliance.type));
+    case "services/connectedDry":
+      return plain({ recommendedProgram: APP.dryRecommendation });
+    case "energy-scheduling-webapp/api/v1/recommendation":
+      // As measured: an account the service has nothing to recommend to. A moment would change with every run.
+      return plain({ recommendedStartTime: null });
+    case "api/media/v1":
+      // The start and the end marker of a JPEG: the adapter writes the bytes as they come.
+      return bytes([0xff, 0xd8, 0xff, 0xd9]);
+    default:
+      return plain({ items: APP.pictures[appliance.type] || [] });
+  }
+}
+
 globalThis.fetch = function fixtureFetch(input, init) {
   const url = typeof input === "string" ? input : input && input.url ? input.url : String(input);
-  if (!url.startsWith(BASE)) {
+  const service = url.startsWith(`${SERVICES}/`);
+  if (!service && !url.startsWith(`${BASE}/`)) {
     return Promise.reject(new Error(`inventory fixture: refusing a call outside the fixtures: ${url}`));
   }
-  const res = route(url, init);
+  const res = service ? serviceRoute(url) : route(url, init);
   if (!res) {
     return Promise.reject(new Error(`inventory fixture: no route for ${url}`));
   }

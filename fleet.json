@@ -107,15 +107,13 @@
       "state": "hcfixhood-0001.settings.colorTemperaturePercent",
       "file": "test/fixtures/inventory/Hood.json",
       "min": "/settings/11/constraints/min",
-      "max": "/settings/11/constraints/max",
-      "step": "/settings/11/constraints/stepsize"
+      "max": "/settings/11/constraints/max"
     },
     {
       "state": "hcfixoven-0001.options.setpointTemperature",
       "file": "test/fixtures/inventory/Oven.json",
       "min": "/programOptions/13/constraints/min",
-      "max": "/programOptions/13/constraints/max",
-      "step": "/programOptions/13/constraints/stepsize"
+      "max": "/programOptions/13/constraints/max"
     },
     {
       "state": "hcfixwasher-0001.settings.iDos1BaseLevel",

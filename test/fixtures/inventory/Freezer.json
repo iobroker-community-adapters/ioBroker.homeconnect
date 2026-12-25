@@ -61,12 +61,11 @@
   "settings": [
     {
       "key": "BSH.Common.Setting.AmbientLightBrightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
-        "min": 0,
+        "min": 10,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -255,11 +254,11 @@
     },
     {
       "key": "Refrigeration.Common.Setting.Door.AssistantTimeoutFreezer",
-      "value": 0,
+      "value": 1,
       "unit": "seconds",
       "constraints": {
-        "min": 0,
-        "max": 200,
+        "min": 1,
+        "max": 10,
         "stepsize": 1,
         "access": "readWrite"
       }
@@ -292,12 +291,11 @@
     },
     {
       "key": "Refrigeration.Common.Setting.Light.External.Brightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
         "min": 0,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -310,12 +308,11 @@
     },
     {
       "key": "Refrigeration.Common.Setting.Light.Internal.Brightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
         "min": 0,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -342,11 +339,11 @@
     },
     {
       "key": "Refrigeration.FridgeFreezer.Setting.SetpointTemperatureFreezer",
-      "value": 0,
+      "value": -20,
       "unit": "°C",
       "constraints": {
-        "min": 0,
-        "max": 200,
+        "min": -24,
+        "max": -16,
         "stepsize": 1,
         "access": "readWrite"
       }

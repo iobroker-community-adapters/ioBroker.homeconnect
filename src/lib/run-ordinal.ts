@@ -75,3 +75,22 @@ export function runSegment(n: number): string {
   }
   return `run${n}Latest`;
 }
+
+/**
+ * The run a channel id stands for — the inverse of {@link runSegment}.
+ *
+ * @param segment the channel id
+ * @returns 1 for the newest run, or undefined for an id that names no run
+ */
+export function runNumber(segment: string): number | undefined {
+  const far = /^run(\d{3,})Latest$/.exec(segment);
+  if (far) {
+    return Number(far[1]);
+  }
+  for (let n = 1; n <= 99; n++) {
+    if (runSegment(n) === segment) {
+      return n;
+    }
+  }
+  return undefined;
+}

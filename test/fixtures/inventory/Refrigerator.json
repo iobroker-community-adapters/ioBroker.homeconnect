@@ -117,12 +117,11 @@
   "settings": [
     {
       "key": "BSH.Common.Setting.AmbientLightBrightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
-        "min": 0,
+        "min": 10,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -292,45 +291,41 @@
     },
     {
       "key": "Refrigeration.Common.Setting.BottleCooler.SetpointTemperature",
-      "value": 0,
+      "value": 2,
       "unit": "°C",
       "constraints": {
-        "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "min": -1,
+        "max": 3,
         "access": "readWrite"
       }
     },
     {
       "key": "Refrigeration.Common.Setting.ChillerCommon.SetpointTemperature",
-      "value": 0,
+      "value": 2,
       "unit": "°C",
       "constraints": {
-        "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "min": -1,
+        "max": 3,
         "access": "readWrite"
       }
     },
     {
       "key": "Refrigeration.Common.Setting.ChillerLeft.SetpointTemperature",
-      "value": 0,
+      "value": 2,
       "unit": "°C",
       "constraints": {
-        "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "min": -1,
+        "max": 3,
         "access": "readWrite"
       }
     },
     {
       "key": "Refrigeration.Common.Setting.ChillerRight.SetpointTemperature",
-      "value": 0,
+      "value": 2,
       "unit": "°C",
       "constraints": {
-        "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "min": -1,
+        "max": 3,
         "access": "readWrite"
       }
     },
@@ -362,11 +357,11 @@
     },
     {
       "key": "Refrigeration.Common.Setting.Door.AssistantTimeoutFridge",
-      "value": 0,
+      "value": 1,
       "unit": "seconds",
       "constraints": {
-        "min": 0,
-        "max": 200,
+        "min": 1,
+        "max": 10,
         "stepsize": 1,
         "access": "readWrite"
       }
@@ -399,12 +394,11 @@
     },
     {
       "key": "Refrigeration.Common.Setting.Light.External.Brightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
         "min": 0,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -417,12 +411,11 @@
     },
     {
       "key": "Refrigeration.Common.Setting.Light.Internal.Brightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
         "min": 0,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -449,11 +442,11 @@
     },
     {
       "key": "Refrigeration.FridgeFreezer.Setting.SetpointTemperatureRefrigerator",
-      "value": 0,
+      "value": 4,
       "unit": "°C",
       "constraints": {
-        "min": 0,
-        "max": 200,
+        "min": 2,
+        "max": 8,
         "stepsize": 1,
         "access": "readWrite"
       }

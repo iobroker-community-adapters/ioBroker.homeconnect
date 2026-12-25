@@ -1,0 +1,491 @@
+{
+  "homeconnect.0.hcfixdishwasher-0001.appFavorites": {
+    "type": "folder",
+    "common": {
+      "name": {
+        "de": "App-Favoriten",
+        "en": "App favourites",
+        "es": "Favoritos de la app",
+        "fr": "Favoris de l'application",
+        "it": "Preferiti dell'app",
+        "nl": "App-favorieten",
+        "pl": "Ulubione aplikacji",
+        "pt": "Favoritos da aplicação",
+        "ru": "Избранное приложения",
+        "uk": "Обране застосунку",
+        "zh-cn": "应用收藏"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixdishwasher-0001.appFavorites"
+  },
+  "homeconnect.0.hcfixdishwasher-0001.appFavorites.f5f0c1a2b": {
+    "type": "channel",
+    "common": {
+      "name": "Fixture favourite"
+    },
+    "native": {
+      "favoriteId": "5f0c1a2b-0000-4000-8000-000000000001",
+      "program": "Dishcare.Dishwasher.Program.Eco50",
+      "options": "[{\"key\":\"Dishcare.Dishwasher.Option.HalfLoad\",\"value\":true}]"
+    },
+    "_id": "homeconnect.0.hcfixdishwasher-0001.appFavorites.f5f0c1a2b"
+  },
+  "homeconnect.0.hcfixdishwasher-0001.appFavorites.f5f0c1a2b.name": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Name",
+        "en": "Name",
+        "es": "Nombre",
+        "fr": "Nom",
+        "it": "Nome",
+        "nl": "Naam",
+        "pl": "Nazwa",
+        "pt": "Nome",
+        "ru": "Название",
+        "uk": "Назва",
+        "zh-cn": "名称"
+      },
+      "desc": {
+        "de": "Der Name, den der Favorit in der Home-Connect-App hat.",
+        "en": "The name the favourite has in the Home Connect app.",
+        "es": "El nombre del favorito en la app Home Connect.",
+        "fr": "Le nom du favori dans l'application Home Connect.",
+        "it": "Il nome del preferito nell'app Home Connect.",
+        "nl": "De naam van de favoriet in de Home Connect-app.",
+        "pl": "Nazwa ulubionego w aplikacji Home Connect.",
+        "pt": "O nome que o favorito tem na aplicação Home Connect.",
+        "ru": "Название избранного в приложении Home Connect.",
+        "uk": "Назва обраного в застосунку Home Connect.",
+        "zh-cn": "该收藏在 Home Connect 应用中的名称。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixdishwasher-0001.appFavorites.f5f0c1a2b.name"
+  },
+  "homeconnect.0.hcfixdishwasher-0001.appFavorites.f5f0c1a2b.start": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Starten",
+        "en": "Start",
+        "es": "Iniciar",
+        "fr": "Démarrer",
+        "it": "Avvia",
+        "nl": "Starten",
+        "pl": "Uruchom",
+        "pt": "Iniciar",
+        "ru": "Запустить",
+        "uk": "Запустити",
+        "zh-cn": "启动"
+      },
+      "type": "boolean",
+      "role": "button",
+      "read": false,
+      "write": true,
+      "desc": {
+        "de": "Startet das Programm des Favoriten mit seinen Optionen.",
+        "en": "Starts the favourite's program with its options.",
+        "es": "Inicia el programa del favorito con sus opciones.",
+        "fr": "Démarre le programme du favori avec ses options.",
+        "it": "Avvia il programma del preferito con le sue opzioni.",
+        "nl": "Start het programma van de favoriet met zijn opties.",
+        "pl": "Uruchamia program ulubionego z jego opcjami.",
+        "pt": "Inicia o programa do favorito com as suas opções.",
+        "ru": "Запускает программу избранного с её параметрами.",
+        "uk": "Запускає програму обраного з її параметрами.",
+        "zh-cn": "以其选项启动该收藏的程序。"
+      }
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixdishwasher-0001.appFavorites.f5f0c1a2b.start"
+  },
+  "homeconnect.0.hcfixdryer-0001.programs.dryRecommendation": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Empfohlenes Trocknerprogramm",
+        "en": "Recommended dryer program",
+        "es": "Programa de secado recomendado",
+        "fr": "Programme de séchage recommandé",
+        "it": "Programma di asciugatura consigliato",
+        "nl": "Aanbevolen droogprogramma",
+        "pl": "Zalecany program suszenia",
+        "pt": "Programa de secagem recomendado",
+        "ru": "Рекомендуемая программа сушки",
+        "uk": "Рекомендована програма сушіння",
+        "zh-cn": "推荐的烘干程序"
+      },
+      "desc": {
+        "de": "Das Programm, das das Home-Connect-Konto für diesen Trockner nach der letzten Wäsche in einer Waschmaschine desselben Kontos empfiehlt. Leer, wenn es keines gibt.",
+        "en": "The program the Home Connect account recommends for this dryer after the last wash in a washing machine of the same account. Empty when there is none.",
+        "es": "El programa que la cuenta Home Connect recomienda para esta secadora tras el último lavado en una lavadora de la misma cuenta. Vacío si no hay ninguno.",
+        "fr": "Le programme que le compte Home Connect recommande pour ce sèche-linge après le dernier lavage dans un lave-linge du même compte. Vide s'il n'y en a pas.",
+        "it": "Il programma che l'account Home Connect consiglia per questa asciugatrice dopo l'ultimo lavaggio in una lavatrice dello stesso account. Vuoto se non ce n'è.",
+        "nl": "Het programma dat het Home Connect-account voor deze droger aanbeveelt na de laatste was in een wasmachine van hetzelfde account. Leeg als er geen is.",
+        "pl": "Program, który konto Home Connect zaleca dla tej suszarki po ostatnim praniu w pralce z tego samego konta. Puste, gdy go nie ma.",
+        "pt": "O programa que a conta Home Connect recomenda para esta máquina de secar após a última lavagem numa máquina de lavar da mesma conta. Vazio quando não há nenhum.",
+        "ru": "Программа, которую учётная запись Home Connect рекомендует для этой сушильной машины после последней стирки в стиральной машине той же учётной записи. Пусто, если её нет.",
+        "uk": "Програма, яку обліковий запис Home Connect рекомендує для цієї сушильної машини після останнього прання в пральній машині того самого облікового запису. Порожньо, якщо її немає.",
+        "zh-cn": "Home Connect 账户在同一账户洗衣机最近一次洗涤后为此干衣机推荐的程序。没有时为空。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "": "No program",
+        "001": "Favourite 1",
+        "002": "Favourite 2",
+        "003": "Favourite 3",
+        "004": "Favourite 4",
+        "005": "Favourite 5",
+        "006": "Favourite 6",
+        "007": "Favourite 7",
+        "008": "Favourite 8",
+        "009": "Favourite 9",
+        "010": "Favourite 10",
+        "011": "Favourite 11",
+        "012": "Favourite 12",
+        "013": "Favourite 13",
+        "014": "Favourite 14",
+        "015": "Favourite 15",
+        "016": "Favourite 16",
+        "017": "Favourite 17",
+        "018": "Favourite 18",
+        "019": "Favourite 19",
+        "020": "Favourite 20",
+        "antishrink": "Anti-shrink",
+        "bedlinens": "Bed linen",
+        "blankets": "Blankets",
+        "businessshirts": "Business shirts",
+        "easyiron": "Easy iron",
+        "1piece": "1 piece",
+        "5piece": "5 pieces",
+        "business": "Business",
+        "coldrefresh": "Cold refresh",
+        "connecteddry": "Connected dry",
+        "cotton": "Cotton",
+        "cottoneco": "Cotton eco",
+        "eco4060": "Eco 40-60",
+        "delicates": "Delicates",
+        "dessous": "Lingerie",
+        "downfeathers": "Down / feathers",
+        "easycare": "Easy care",
+        "hygiene": "Hygiene",
+        "inbasket": "In basket",
+        "woolbasket": "Wool basket",
+        "jeans": "Jeans",
+        "quickcare": "Quick care",
+        "depthcare": "Deep care",
+        "mix": "Mix",
+        "mydryingtime": "My drying time",
+        "outdoor": "Outdoor",
+        "sportswear": "Sportswear",
+        "pillow": "Pillow",
+        "shirts15": "Shirts 15'",
+        "super40": "Super 40'",
+        "synthetic": "Synthetics",
+        "syntheticrefresh": "Synthetics refresh",
+        "timecold": "Time, cold",
+        "airfluff": "Air fluff",
+        "timecold20": "Cold 20'",
+        "timecold30": "Cold 30'",
+        "timecold60": "Cold 60'",
+        "timewarm": "Time, warm",
+        "timewarm30": "Warm 30'",
+        "timewarm40": "Warm 40'",
+        "timewarm60": "Warm 60'",
+        "towels": "Towels",
+        "woolfinish": "Wool finish"
+      }
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixdryer-0001.programs.dryRecommendation"
+  },
+  "homeconnect.0.hcfixfridgefreezer-0001.camera": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Kamera",
+        "en": "Camera",
+        "es": "Cámara",
+        "fr": "Caméra",
+        "it": "Fotocamera",
+        "nl": "Camera",
+        "pl": "Kamera",
+        "pt": "Câmara",
+        "ru": "Камера",
+        "uk": "Камера",
+        "zh-cn": "摄像头"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixfridgefreezer-0001.camera"
+  },
+  "homeconnect.0.hcfixfridgefreezer-0001.camera.doorLeftPictureTime": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Bild DoorLeft aufgenommen um",
+        "en": "Picture DoorLeft taken at",
+        "es": "Imagen DoorLeft tomada a las",
+        "fr": "Image DoorLeft prise à",
+        "it": "Immagine DoorLeft scattata alle",
+        "nl": "Afbeelding DoorLeft gemaakt om",
+        "pl": "Zdjęcie DoorLeft wykonane o",
+        "pt": "Imagem DoorLeft tirada às",
+        "ru": "Снимок DoorLeft сделан в",
+        "uk": "Знімок DoorLeft зроблено о",
+        "zh-cn": "图片 DoorLeft 拍摄时间"
+      },
+      "desc": {
+        "de": "Wann das Bild dieser Kamera in den Dateien der Instanz aufgenommen wurde; die Datei ist nach Gerät und Kamera benannt.",
+        "en": "When the picture of this camera in the files of the instance was taken; the file is named after the appliance and the camera.",
+        "es": "Cuándo se tomó la imagen de esta cámara en los archivos de la instancia; el archivo lleva el nombre del aparato y de la cámara.",
+        "fr": "Moment où l'image de cette caméra dans les fichiers de l'instance a été prise ; le fichier porte le nom de l'appareil et de la caméra.",
+        "it": "Quando è stata scattata l'immagine di questa fotocamera nei file dell'istanza; il file prende il nome dall'elettrodomestico e dalla fotocamera.",
+        "nl": "Wanneer de afbeelding van deze camera in de bestanden van de instantie is gemaakt; het bestand is genoemd naar apparaat en camera.",
+        "pl": "Kiedy wykonano zdjęcie tej kamery w plikach instancji; plik nazwany jest od urządzenia i kamery.",
+        "pt": "Quando foi tirada a imagem desta câmara nos ficheiros da instância; o ficheiro tem o nome do aparelho e da câmara.",
+        "ru": "Когда был сделан снимок этой камеры в файлах экземпляра; файл назван по прибору и камере.",
+        "uk": "Коли зроблено знімок цієї камери у файлах екземпляра; файл названо за приладом і камерою.",
+        "zh-cn": "实例文件中该摄像头图片的拍摄时间；文件以设备和摄像头命名。"
+      },
+      "type": "number",
+      "role": "date",
+      "read": true,
+      "write": false
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixfridgefreezer-0001.camera.doorLeftPictureTime"
+  },
+  "homeconnect.0.hcfixfridgefreezer-0001.camera.doorRightPictureTime": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Bild DoorRight aufgenommen um",
+        "en": "Picture DoorRight taken at",
+        "es": "Imagen DoorRight tomada a las",
+        "fr": "Image DoorRight prise à",
+        "it": "Immagine DoorRight scattata alle",
+        "nl": "Afbeelding DoorRight gemaakt om",
+        "pl": "Zdjęcie DoorRight wykonane o",
+        "pt": "Imagem DoorRight tirada às",
+        "ru": "Снимок DoorRight сделан в",
+        "uk": "Знімок DoorRight зроблено о",
+        "zh-cn": "图片 DoorRight 拍摄时间"
+      },
+      "desc": {
+        "de": "Wann das Bild dieser Kamera in den Dateien der Instanz aufgenommen wurde; die Datei ist nach Gerät und Kamera benannt.",
+        "en": "When the picture of this camera in the files of the instance was taken; the file is named after the appliance and the camera.",
+        "es": "Cuándo se tomó la imagen de esta cámara en los archivos de la instancia; el archivo lleva el nombre del aparato y de la cámara.",
+        "fr": "Moment où l'image de cette caméra dans les fichiers de l'instance a été prise ; le fichier porte le nom de l'appareil et de la caméra.",
+        "it": "Quando è stata scattata l'immagine di questa fotocamera nei file dell'istanza; il file prende il nome dall'elettrodomestico e dalla fotocamera.",
+        "nl": "Wanneer de afbeelding van deze camera in de bestanden van de instantie is gemaakt; het bestand is genoemd naar apparaat en camera.",
+        "pl": "Kiedy wykonano zdjęcie tej kamery w plikach instancji; plik nazwany jest od urządzenia i kamery.",
+        "pt": "Quando foi tirada a imagem desta câmara nos ficheiros da instância; o ficheiro tem o nome do aparelho e da câmara.",
+        "ru": "Когда был сделан снимок этой камеры в файлах экземпляра; файл назван по прибору и камере.",
+        "uk": "Коли зроблено знімок цієї камери у файлах екземпляра; файл названо за приладом і камерою.",
+        "zh-cn": "实例文件中该摄像头图片的拍摄时间；文件以设备和摄像头命名。"
+      },
+      "type": "number",
+      "role": "date",
+      "read": true,
+      "write": false
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixfridgefreezer-0001.camera.doorRightPictureTime"
+  },
+  "homeconnect.0.hcfixfridgefreezer-0001.camera.fetchPicture": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Bild holen",
+        "en": "Fetch picture",
+        "es": "Obtener imagen",
+        "fr": "Récupérer l'image",
+        "it": "Recupera immagine",
+        "nl": "Afbeelding ophalen",
+        "pl": "Pobierz zdjęcie",
+        "pt": "Obter imagem",
+        "ru": "Получить снимок",
+        "uk": "Отримати знімок",
+        "zh-cn": "获取图片"
+      },
+      "type": "boolean",
+      "role": "button",
+      "read": false,
+      "write": true,
+      "desc": {
+        "de": "Lädt das neueste Bild jeder Kamera des Geräts von Home Connect in die Dateien der Instanz.",
+        "en": "Loads the newest picture of each camera of the appliance from Home Connect into the files of the instance.",
+        "es": "Carga la imagen más reciente de cada cámara del aparato desde Home Connect en los archivos de la instancia.",
+        "fr": "Charge la dernière image de chaque caméra de l'appareil depuis Home Connect dans les fichiers de l'instance.",
+        "it": "Carica l'immagine più recente di ogni fotocamera dell'elettrodomestico da Home Connect nei file dell'istanza.",
+        "nl": "Laadt de nieuwste afbeelding van elke camera van het apparaat uit Home Connect in de bestanden van de instantie.",
+        "pl": "Pobiera najnowsze zdjęcie z każdej kamery urządzenia z Home Connect do plików instancji.",
+        "pt": "Carrega a imagem mais recente de cada câmara do aparelho do Home Connect para os ficheiros da instância.",
+        "ru": "Загружает самый новый снимок каждой камеры прибора из Home Connect в файлы экземпляра.",
+        "uk": "Завантажує найновіший знімок кожної камери приладу з Home Connect у файли екземпляра.",
+        "zh-cn": "从 Home Connect 将设备每个摄像头的最新图片载入实例的文件中。"
+      }
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixfridgefreezer-0001.camera.fetchPicture"
+  },
+  "homeconnect.0.hcfixoven-0001.camera": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Kamera",
+        "en": "Camera",
+        "es": "Cámara",
+        "fr": "Caméra",
+        "it": "Fotocamera",
+        "nl": "Camera",
+        "pl": "Kamera",
+        "pt": "Câmara",
+        "ru": "Камера",
+        "uk": "Камера",
+        "zh-cn": "摄像头"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixoven-0001.camera"
+  },
+  "homeconnect.0.hcfixoven-0001.camera.fetchPicture": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Bild holen",
+        "en": "Fetch picture",
+        "es": "Obtener imagen",
+        "fr": "Récupérer l'image",
+        "it": "Recupera immagine",
+        "nl": "Afbeelding ophalen",
+        "pl": "Pobierz zdjęcie",
+        "pt": "Obter imagem",
+        "ru": "Получить снимок",
+        "uk": "Отримати знімок",
+        "zh-cn": "获取图片"
+      },
+      "type": "boolean",
+      "role": "button",
+      "read": false,
+      "write": true,
+      "desc": {
+        "de": "Lädt das neueste Bild jeder Kamera des Geräts von Home Connect in die Dateien der Instanz.",
+        "en": "Loads the newest picture of each camera of the appliance from Home Connect into the files of the instance.",
+        "es": "Carga la imagen más reciente de cada cámara del aparato desde Home Connect en los archivos de la instancia.",
+        "fr": "Charge la dernière image de chaque caméra de l'appareil depuis Home Connect dans les fichiers de l'instance.",
+        "it": "Carica l'immagine più recente di ogni fotocamera dell'elettrodomestico da Home Connect nei file dell'istanza.",
+        "nl": "Laadt de nieuwste afbeelding van elke camera van het apparaat uit Home Connect in de bestanden van de instantie.",
+        "pl": "Pobiera najnowsze zdjęcie z każdej kamery urządzenia z Home Connect do plików instancji.",
+        "pt": "Carrega a imagem mais recente de cada câmara do aparelho do Home Connect para os ficheiros da instância.",
+        "ru": "Загружает самый новый снимок каждой камеры прибора из Home Connect в файлы экземпляра.",
+        "uk": "Завантажує найновіший знімок кожної камери приладу з Home Connect у файли екземпляра.",
+        "zh-cn": "从 Home Connect 将设备每个摄像头的最新图片载入实例的文件中。"
+      }
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.camera.fetchPicture"
+  },
+  "homeconnect.0.hcfixoven-0001.camera.insidePictureTime": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Bild INSIDE aufgenommen um",
+        "en": "Picture INSIDE taken at",
+        "es": "Imagen INSIDE tomada a las",
+        "fr": "Image INSIDE prise à",
+        "it": "Immagine INSIDE scattata alle",
+        "nl": "Afbeelding INSIDE gemaakt om",
+        "pl": "Zdjęcie INSIDE wykonane o",
+        "pt": "Imagem INSIDE tirada às",
+        "ru": "Снимок INSIDE сделан в",
+        "uk": "Знімок INSIDE зроблено о",
+        "zh-cn": "图片 INSIDE 拍摄时间"
+      },
+      "desc": {
+        "de": "Wann das Bild dieser Kamera in den Dateien der Instanz aufgenommen wurde; die Datei ist nach Gerät und Kamera benannt.",
+        "en": "When the picture of this camera in the files of the instance was taken; the file is named after the appliance and the camera.",
+        "es": "Cuándo se tomó la imagen de esta cámara en los archivos de la instancia; el archivo lleva el nombre del aparato y de la cámara.",
+        "fr": "Moment où l'image de cette caméra dans les fichiers de l'instance a été prise ; le fichier porte le nom de l'appareil et de la caméra.",
+        "it": "Quando è stata scattata l'immagine di questa fotocamera nei file dell'istanza; il file prende il nome dall'elettrodomestico e dalla fotocamera.",
+        "nl": "Wanneer de afbeelding van deze camera in de bestanden van de instantie is gemaakt; het bestand is genoemd naar apparaat en camera.",
+        "pl": "Kiedy wykonano zdjęcie tej kamery w plikach instancji; plik nazwany jest od urządzenia i kamery.",
+        "pt": "Quando foi tirada a imagem desta câmara nos ficheiros da instância; o ficheiro tem o nome do aparelho e da câmara.",
+        "ru": "Когда был сделан снимок этой камеры в файлах экземпляра; файл назван по прибору и камере.",
+        "uk": "Коли зроблено знімок цієї камери у файлах екземпляра; файл названо за приладом і камерою.",
+        "zh-cn": "实例文件中该摄像头图片的拍摄时间；文件以设备和摄像头命名。"
+      },
+      "type": "number",
+      "role": "date",
+      "read": true,
+      "write": false
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.camera.insidePictureTime"
+  },
+  "homeconnect.0.hcfixwasherdryer-0001.programs.recommendedStart": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Empfohlener Start",
+        "en": "Recommended start",
+        "es": "Inicio recomendado",
+        "fr": "Démarrage recommandé",
+        "it": "Avvio consigliato",
+        "nl": "Aanbevolen start",
+        "pl": "Zalecany start",
+        "pt": "Início recomendado",
+        "ru": "Рекомендуемый старт",
+        "uk": "Рекомендований старт",
+        "zh-cn": "推荐启动时间"
+      },
+      "desc": {
+        "de": "Die Startzeit, die das Home-Connect-Konto für das gewählte Programm nach dem Anteil erneuerbaren Stroms im Netz empfiehlt. Leer, wenn es keine empfiehlt.",
+        "en": "The start time the Home Connect account recommends for the selected program, by the share of renewable power in the grid. Empty when it recommends none.",
+        "es": "La hora de inicio que la cuenta Home Connect recomienda para el programa seleccionado, según la parte de energía renovable en la red. Vacío si no recomienda ninguna.",
+        "fr": "L'heure de démarrage que le compte Home Connect recommande pour le programme choisi, selon la part d'électricité renouvelable du réseau. Vide s'il n'en recommande aucune.",
+        "it": "L'orario di avvio che l'account Home Connect consiglia per il programma scelto, in base alla quota di energia rinnovabile nella rete. Vuoto se non ne consiglia nessuno.",
+        "nl": "De starttijd die het Home Connect-account voor het gekozen programma aanbeveelt op basis van het aandeel duurzame stroom in het net. Leeg als het er geen aanbeveelt.",
+        "pl": "Godzina startu, którą konto Home Connect zaleca dla wybranego programu według udziału energii odnawialnej w sieci. Puste, gdy nie zaleca żadnej.",
+        "pt": "A hora de início que a conta Home Connect recomenda para o programa selecionado, pela parte de energia renovável na rede. Vazio quando não recomenda nenhuma.",
+        "ru": "Время старта, которое учётная запись Home Connect рекомендует для выбранной программы по доле возобновляемой энергии в сети. Пусто, если рекомендации нет.",
+        "uk": "Час старту, який обліковий запис Home Connect рекомендує для вибраної програми за часткою відновлюваної енергії в мережі. Порожньо, якщо рекомендації немає.",
+        "zh-cn": "Home Connect 账户根据电网中可再生电力的比例为所选程序推荐的启动时间。没有推荐时为空。"
+      },
+      "type": "number",
+      "role": "date",
+      "read": true,
+      "write": false
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryer-0001.programs.recommendedStart"
+  }
+}

@@ -167,6 +167,44 @@ function firePending(h: Harness): void {
 /** Let the async chains settle. */
 const flush = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
+describe("AuthController: Home Connect answers during the stop", () => {
+  /**
+   * Stop the controller the moment its next request leaves; the answer arrives after the stop.
+   *
+   * @param h Harness of the controller
+   */
+  function stopWithNextRequest(h: Harness): void {
+    h.calls.push = (...call) => {
+      h.ctl.stop();
+      return Array.prototype.push.apply(h.calls, call);
+    };
+  }
+
+  it.each([
+    ["a link", ok(DEVICE_BODY)],
+    ["a refusal", fail(400, { error: "unauthorized_client" })],
+  ])("neither publishes nor announces anything when it answers with %s", async (_case, answer) => {
+    const h = harness([answer]);
+    stopWithNextRequest(h);
+    await h.ctl.start();
+    expect(h.calls).toHaveLength(1);
+    expect([h.port.urls, h.port.notifications, h.port.problems, h.timers]).toEqual([[], [], [], []]);
+    expect(h.logs.filter(l => l.level !== "debug")).toEqual([]);
+  });
+
+  it.each(["unauthorized_client", "access_denied"])("reports no refused poll (%s)", async error => {
+    const h = harness([ok(DEVICE_BODY), fail(400, { error })]);
+    await h.ctl.start();
+    const [urls, logs] = [h.port.urls.length, h.logs.length];
+    stopWithNextRequest(h);
+    const poll = h.timers.pop();
+    poll?.cb();
+    await h.ctl.settled();
+    expect(h.calls).toHaveLength(2);
+    expect([h.port.urls.length, h.logs.length, h.port.problems, h.timers]).toEqual([urls, logs, [], []]);
+  });
+});
+
 describe("AuthController start-up", () => {
   it("reuses the stored login and wires up the adapter", async () => {
     const h = harness([ok(TOKEN_BODY)]);
@@ -1217,6 +1255,30 @@ describe("AuthController in the app access (beta)", () => {
     expect(h.ctl.lastPastedForm).toBe("parameter");
     expect(h.ctl.tokenInfo()).toMatchObject({ mode: "app", scopes: ["Monitor", "Control"], lifetimeAssumed: false });
     expect(JSON.stringify(h.ctl.tokenInfo())).not.toContain("AT");
+  });
+
+  it("answers the panel as soon as the login is stored, not after every appliance is read", async () => {
+    const h = harness([ok(TOKEN_BODY)], "app");
+    await h.ctl.start();
+    await h.ctl.appSignInLink();
+    // the start chain behind the sign-in: it reads every appliance and takes minutes on a large account
+    h.port.onSignedIn = () => {
+      h.port.signedIn++;
+      return new Promise<void>(() => {});
+    };
+    await expect(h.ctl.completeAppSignIn(PASTED)).resolves.toBe("Signed in to Home Connect.");
+    expect(h.port.signedIn).toBe(1);
+    expect(h.port.savedTokens.at(-1)?.mode).toBe("app");
+  });
+
+  it("keeps a sign-in signed in when the start behind it fails", async () => {
+    const h = harness([ok(TOKEN_BODY)], "app");
+    await h.ctl.start();
+    await h.ctl.appSignInLink();
+    h.port.onSignedIn = () => Promise.reject(new Error("db closed"));
+    await expect(h.ctl.completeAppSignIn(PASTED)).resolves.toBe("Signed in to Home Connect.");
+    await new Promise(resolve => setImmediate(resolve));
+    expect(h.logs.some(l => l.level === "debug" && l.msg.includes("db closed"))).toBe(true);
   });
 
   it("lists no scope in the report for a token answer without one, and splits on any whitespace", async () => {

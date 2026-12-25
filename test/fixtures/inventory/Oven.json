@@ -24,7 +24,7 @@
     },
     {
       "key": "BSH.Common.Status.OperationState",
-      "value": "BSH.Common.EnumType.OperationState.Inactive",
+      "value": "BSH.Common.EnumType.OperationState.Pause",
       "constraints": {
         "access": "read"
       }
@@ -45,7 +45,7 @@
     },
     {
       "key": "Cooking.Oven.Status.CurrentCavityTemperature",
-      "value": 0,
+      "value": 59,
       "unit": "°C",
       "constraints": {
         "min": 0,
@@ -72,23 +72,21 @@
   "settings": [
     {
       "key": "BSH.Common.Setting.AlarmClock",
-      "value": 0,
+      "value": 600,
       "constraints": {
         "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "max": 38340,
         "access": "readWrite"
       },
       "unit": "seconds"
     },
     {
       "key": "BSH.Common.Setting.AmbientLightBrightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
-        "min": 0,
+        "min": 10,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -265,12 +263,11 @@
     },
     {
       "key": "Cooking.Common.Setting.LightingBrightness",
-      "value": 0,
+      "value": 70,
       "unit": "%",
       "constraints": {
-        "min": 0,
+        "min": 10,
         "max": 100,
-        "stepsize": 1,
         "access": "readWrite"
       }
     },
@@ -388,9 +385,8 @@
       "key": "BSH.Common.Option.Duration",
       "type": "Int",
       "constraints": {
-        "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "min": 1,
+        "max": 86340,
         "access": "readWrite"
       },
       "unit": "seconds"
@@ -400,8 +396,8 @@
       "type": "Int",
       "constraints": {
         "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "max": 86400,
+        "stepsize": 60,
         "access": "readWrite"
       },
       "unit": "seconds"
@@ -411,8 +407,7 @@
       "type": "Int",
       "constraints": {
         "min": 0,
-        "max": 200,
-        "stepsize": 1,
+        "max": 86340,
         "access": "readWrite"
       },
       "unit": "seconds"
@@ -521,10 +516,9 @@
       "key": "Cooking.Oven.Option.SetpointTemperature",
       "type": "Int",
       "constraints": {
+        "min": 30,
+        "max": 275,
         "unit": "°C",
-        "min": 0,
-        "max": 200,
-        "stepsize": 1,
         "access": "readWrite"
       },
       "unit": "°C"
@@ -584,12 +578,12 @@
     },
     {
       "key": "BSH.Common.Option.CurrentStepRemainingTime",
-      "value": 300,
+      "value": 0,
       "unit": "seconds"
     },
     {
       "key": "BSH.Common.Option.ElapsedProgramTime",
-      "value": 0,
+      "value": 299,
       "unit": "seconds"
     },
     {
@@ -598,12 +592,12 @@
     },
     {
       "key": "BSH.Common.Option.EnergyForecast",
-      "value": 60,
+      "value": 58,
       "unit": "%"
     },
     {
       "key": "BSH.Common.Option.EstimatedTotalProgramTime",
-      "value": 5400,
+      "value": 3060,
       "unit": "seconds"
     },
     {
@@ -612,12 +606,12 @@
     },
     {
       "key": "BSH.Common.Option.ProgramProgress",
-      "value": 0,
+      "value": 87,
       "unit": "%"
     },
     {
       "key": "BSH.Common.Option.RemainingProgramTime",
-      "value": 3600,
+      "value": 2940,
       "unit": "seconds"
     },
     {
@@ -638,13 +632,33 @@
     },
     {
       "key": "BSH.Common.Option.WaterForecast",
-      "value": 40,
+      "value": 49,
       "unit": "%"
     },
     {
       "key": "Cooking.Oven.Option.HeatupProgress",
       "value": 0,
       "unit": "%"
+    },
+    {
+      "key": "BSH.Common.Option.Duration",
+      "value": 1200,
+      "unit": "seconds"
+    },
+    {
+      "key": "BSH.Common.Option.FinishInRelative",
+      "value": 13200,
+      "unit": "seconds"
+    },
+    {
+      "key": "BSH.Common.Option.StartInRelative",
+      "value": 1800,
+      "unit": "seconds"
+    },
+    {
+      "key": "Cooking.Oven.Option.SetpointTemperature",
+      "value": 230,
+      "unit": "°C"
     }
   ]
 }

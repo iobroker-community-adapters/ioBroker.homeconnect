@@ -32,7 +32,7 @@ src/lib/value-transformer.ts    → BSH-Schlüssel und -Wert → Datenpunkt (`ex
 src/lib/tree-layout.ts          → welcher Datenpunkt unter `run`, `counters` oder `status` steht
 src/lib/run-values.ts           → Laufwerte, die unter einem `.Option.`-Schlüssel kommen (Nr. 49); sein Kanal `status` wird über `tree-layout.ts` zu `run`
 src/lib/run-clock.ts            → zählt Laufzeiten und die Stoppuhr weiter (Nr. 53)
-src/lib/run-ordinal.ts          → Kanalnamen des Verlaufs: `latest`, `previous`, `thirdLatest` …
+src/lib/run-ordinal.ts          → Kanalnamen des Verlaufs: `latest`, `previous`, `thirdLatest` …, und zurück zur Zahl
 src/lib/switch-values.ts        → An/Aus als Schalter, Aus-Wert je Gerätetyp (Nr. 47, H-02)
 src/lib/value-units.ts          → Einheit je Datenpunkt, Umrechnung beider Richtungen (Nr. 47, H-03)
 src/lib/value-labels.ts         → Beschriftung eines Werts (eigene Tabelle > Cloud > lesbares Englisch) und Katalog-Listen
@@ -49,6 +49,7 @@ src/lib/device-id.ts            → Geräte-Id „Modell + letzte 4 Zeichen“, 
 src/lib/legacy-cleanup.ts       → erkennt Bäume der Generation 1.6.x (Nr. 10/37)
 src/lib/settings-migrations.ts  → alte Instanz-Schlüssel, die beim Start geleert werden; `common.nogit` bleibt
 src/lib/object-mirror.ts        → eigene Objekte und Werte im Speicher, geschrieben wird nur eine Änderung (Nr. 46)
+src/lib/pending-work.ts         → laufende Arbeit, auf die der Stopp wartet
 src/lib/log-dedup.ts            → Schlüssel und Kategorie der REST-Fehler für `LogOnce`: je Endpunkt-ART, nie je Gerät
 src/lib/pure-helpers.ts         → Typ-Wächter der API-Grenze, `cleanLabel`, `humanizeId`, `coerceForType`
 src/lib/i18n.ts                 → `tName()` mit `I18nKey` aus `admin/i18n/en.json` (Tippfehler = Compile-Fehler)
@@ -112,7 +113,7 @@ _Die Nummern stehen fest, Code und Verlauf verweisen auf sie._
 15. **Cloud-Text wird gesäubert** (`cleanLabel`), bevor er Objektname oder Logtext wird; in `native` landen nur Strings.
 16. **Der Transport ist gedeckelt und überwacht** — Antwort höchstens 4 MiB, Aufbau-Wächter und Keep-Alive am Strom; ein Ausfall von Home Connect steht nur auf debug, eine behebbare Ablehnung warnt einmal.
 17. **Der Verbindungstest prüft wirklich** — eine echte Anfrage der Geräteliste, dazu Stromzustand und letzter Grund.
-18. **Die Namensvergabe erreicht auch bestehende Bäume** — beim Priming, ohne Cloud-Aufruf (`refreshLegacyLabels`, `refreshValueLabels`, `refreshChannelNames`).
+18. **Die Namensvergabe erreicht auch bestehende Bäume** — beim Priming, ohne Cloud-Aufruf (`refreshLegacyLabels`, `refreshValueLabels`, `refreshChannelNames`, auch die Kanäle der Läufe und der Programm-Statistik).
 19. **Die Manifest-Objekte benennt der Adapter bei jedem Start selbst** (`refreshManifestObjects`), weil js-controller `common.name` im Bestand behält; die Ids stehen wörtlich am Aufruf, sonst sieht das Gate sie nicht.
 20. **Nach einem Stromausfall ab 60 s werden die Geräte neu gelesen**, höchstens einmal je Stunde (ein fälliger Durchgang wartet auf das Ende des Fensters).
 21. **Ein am GERÄT gewähltes Programm stellt das Options-Gatter neu.**
@@ -121,7 +122,7 @@ _Die Nummern stehen fest, Code und Verlauf verweisen auf sie._
 24. **Die Erklärung eines Befehls hängt am BSH-Schlüssel**, nicht am Weg, auf dem sein Name kam.
 25. **Status und Einstellungen tragen eigene Namen** wie alles andere (Rangfolge Nr. 12).
 26. **Die undokumentierten Zusatzdaten des erweiterten Zugriffs** haben eigenen Namen und Erklärung in `state-texts`.
-27. **Ob und wie eine Einstellung stellbar ist, sagt nur `GET /settings/{key}`** (Cache `native.settingDefs`); solange diese Definition fehlt, ist die Einstellung nur lesbar. Eine dauerhaft abgelehnte Definition ruht 6 h.
+27. **Ob und wie eine Einstellung stellbar ist, sagt nur `GET /settings/{key}`** (Cache `native.settingDefs`); solange diese Definition fehlt, ist die Einstellung nur lesbar. Eine dauerhaft abgelehnte Definition ruht 6 h. Ein Eintrag einer älteren Generation (`SETTING_DEF_GENERATION`) wird einmal neu gelesen und gilt bis dahin weiter; eine Grenze (`min`/`max`/`step`), die die Definition nicht mehr nennt, verschwindet vom Objekt.
 28. **Jedes Gerät trägt ein Piktogramm** als `data:image/svg+xml;base64` in `common.icon`, gemalt nur in `currentColor` oder `none` — nur eine Inline-URI folgt der Farbe des Themes.
 29. **Gerätezustände sind Antworten, keine Fehler** — „keins“ kommt als `null`, „beschäftigt“ und „nicht unterstützt“ als `undefined`; sie warnen nie und beenden eine Fehler-Episode der Endpunkt-Art.
 30. **„Nicht bereit“ liest der Adapter nach 30/60/120 s selbst nach** und wartet dann auf das nächste CONNECTED, alles auf debug (H-13); ein unerreichbares Gerät bekommt keinen Neuversuch.
@@ -140,17 +141,17 @@ _Die Nummern stehen fest, Code und Verlauf verweisen auf sie._
 43. **Programmnummern: gelernt vor beschrieben vor Nummer** — das im Lauf gesehene Programm (`native.programUids`) schlägt die Starttabelle, sonst `program<nummer>`; die Statistik-Id ist das Wertende des Programmschlüssels und zieht beim Lernen um. Ein widerlegter Tabellen-Eintrag wird einzeln nach Messung korrigiert, der alte steht in `FORMER_PROGRAM_UIDS`.
 44. **Ein Objekt wird je Start höchstens dreimal geschrieben** — ein Options-Objekt behält den Schlüssel, mit dem es angelegt wurde, ein Kanal wird einmal je Lauf geschrieben.
 45. **Die Wasserzähler stehen in Litern** — die Cloud schickt Milliliter, auch wenn sie `l` als Einheit nennt.
-46. **Geschrieben wird nur, was sich ändert** — Objekte gegen `ObjectMirror`, nur lesbare Zustände gegen `StateMirror`, beschreibbare per `setStateChangedAsync`; Löschungen vergessen, Raum- und Alias-Schreibungen gehen immer hinaus.
+46. **Geschrieben wird nur, was sich ändert** — Objekte gegen `ObjectMirror`, nur lesbare Zustände gegen `StateMirror`, beschreibbare per `setStateChangedAsync`; Löschungen vergessen, Raum- und Alias-Schreibungen gehen immer hinaus. Schreibvorgänge auf denselben Datenpunkt laufen nacheinander (`inTurn`), sonst fällt der zweite von zwei gegensätzlichen Werten im selben Moment weg.
 47. **Ein Datenpunkt zeigt seinen Wert so, wie ein Nutzer ihn liest** (Vorbild Home Assistant) — An/Aus ist ein Schalter (H-02), eine Zahl steht in der Einheit aus krobis Tabelle (H-03), umgerechnet nur aus der erwarteten Geräteeinheit und Schreibungen zurück in sie; ein alter Datenpunkt wird beim Start genau einmal umgestellt.
 48. **Der Baum ergibt auf jedem Gerätetyp Sinn.**
-    - Verbindung und Firmware-Interna werden nie ein Datenpunkt (H-04); unter `info` stehen `firmware`, `firmwareUpdateAvailable`, der Knopf `firmwareUpdate` und die Signalstärken `wifiSignal`/`cameraWifiSignal` (dBm).
+    - Verbindung und Firmware-Interna werden nie ein Datenpunkt (H-04); unter `info` stehen `firmware`, `firmwareUpdateAvailable`, der Knopf `firmwareUpdate` (der eine Platz beider Installationsbefehle, nie unter `commands`) und die Signalstärken `wifiSignal`/`cameraWifiSignal` (dBm).
     - Der Verlauf hat einen Kanal je Lauf, vom neuesten zurück (H-05); `history.latest` trägt auch die Laufzusammenfassung, je Datenpunkt EIN Schreiber; ein Lauf mit 0 min läuft noch und zählt nicht dazu (`finishedRuns`).
     - Restzeit und Fortschritt sind außerhalb eines Laufs leer (C-01); ein Objekt ohne `type` wird beim Start gelöscht (H-06).
 49. **Ein Laufwert ist keine Option** (H-07) — die feste Liste in `run-values.ts` steht nur lesbar unter `run`, Grundprogramm und Name eines Favoriten unter `programs`, nie im Schreibgatter oder Startauftrag.
 50. **Der Diagnosebericht liest live, ohne den Baum zu ändern** — über `readRaw` mit demselben Budget, aber ohne Abgleich und Speicher; er fragt nicht bei Stopp, Sperre, fehlender Anmeldung oder zu langer Fehlerserie.
 51. **Die Kontodienste der App erscheinen nur im App-Zugang und werden gefragt wie die App sie fragt** — `programs.recommendedStart` (nur bei Ready mit gewähltem Programm und Startaufschub, nie bei eigener Smart-Start-Option), `programs.dryRecommendation` (Trockner), `appFavorites` (nur reine App-Favoriten, entfernt nur nach einer vollständigen Liste). Sie laufen neben dem Durchgang, nie in ihm.
 52. **Ein Ereignis, dessen Ende niemand hörte, wird im App-Zugang nachgetragen** — `settleEvents` liest nach jedem Durchgang einmal die Meldezentrale; der neueste Eintrag entscheidet, außer der Datenpunkt änderte sich danach oder der Strom sprach inzwischen; ein fehlender Eintrag sagt nichts und legt nichts an.
-53. **Was das Gerät den Empfänger zählen lässt, zählt der Adapter** — das Merkmal `<Zeit>.AutoCounting` entscheidet, sonst verstrichene Zeit an Kochfeld, Haube und Backofen und Restzeit am Backofen; nur im Lauf, nie für ein getrenntes Gerät, nie für Waschmaschine, Trockner und Geschirrspüler (sie schicken ihre Zeiten selbst).
+53. **Was das Gerät den Empfänger zählen lässt, zählt der Adapter** — das Merkmal `<Zeit>.AutoCounting` entscheidet, sonst verstrichene Zeit an Kochfeld, Haube und Backofen und Restzeit am Backofen; nur im Lauf, nie für ein getrenntes Gerät, nie solange der Ereignisstrom weg ist (danach steht die wirklich vergangene Zeit da), nie für Waschmaschine, Trockner und Geschirrspüler (sie schicken ihre Zeiten selbst).
 54. **Ein abgelehnter Start lässt nur die Option weg, die die Ablehnung nennt** — `retryWithoutRefused`, höchstens drei nacheinander, nie eine Startzeitvorwahl; nennt die Ablehnung keine, bleibt der eine Versuch mit den Vorgaben.
 55. **Läuft ein Programm und der Betriebszustand folgt nicht binnen 10 s, liest der Adapter ihn einmal nach** (`questionState`) — übernommen wird nur der Betriebszustand, ein Zustand aus dem Strom gewinnt, erst das nächste gemeldete Programm fragt wieder.
 
@@ -165,7 +166,7 @@ _Die Nummern stehen fest, Code und Verlauf verweisen auf sie._
 
 ## Quirks / Always-Rules
 
-- **`onUnload`:** wartende Anfragen zuerst mit nein beantworten (während des Stopps läuft kein `delay` mehr), Budget übergeben, Timer und Diagnose stoppen, `authCtl.settle()` und alle Schreibvorgänge abwarten, `callback()` erst danach. Jeder Schritt der Startkette prüft `terminating`, sonst schreibt sie nach dem Rückruf weiter.
+- **`onUnload`:** wartende Anfragen zuerst mit nein beantworten (während des Stopps läuft kein `delay` mehr), Budget übergeben, Timer und Diagnose stoppen, die Offline-Anzeigen schreiben, dann `authCtl.settle()`, den laufenden Start und alle angestoßenen Aufgaben abwarten (`PendingWork` in `main.ts`, `appliance-sync.ts` und `auth-controller.ts`), zuletzt noch einmal nachsehen, ob eine Anzeige an ist (`stampOffline`), `callback()` erst danach. Gewartet wird nur in `onUnload`, nie im `cleanup` von `failStart` (der Start wartete auf sich selbst). Jeder Schritt des Starts prüft `terminating`; neue Arbeit ohne `await` läuft über `guarded`, `guard` oder `underway.follow`, ein Wecker der Anmeldung über `later`.
 - **Die Startkette fängt ihre Fehler selbst** — sie ist der Rückruf der Anmeldung, ein durchgereichter Fehler gälte dort als gescheiterte Anmeldung. Startfehler laufen über `failStart`: fehlende Client ID = `SettingsError` (Code 11), alles andere Code 6, auch ein unbrauchbarer Datenordner (`checkDataFolder`).
 - **Gerätefluss:** nur ein OAuth-Fehlercode beendet den Code; ein Transportfehler, 5xx oder unbekannter Code fragt denselben Code weiter ab. Konfigurationsfehler warnen einmal und versuchen es nach 5 min erneut.
 - **Schreibsperre:** eine Einstellung ohne `KnownState.write === true` schickt nichts — eine Regel mit dem Objekt, nie eine zweite Liste.

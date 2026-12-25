@@ -187,6 +187,26 @@ describe("RunClock", () => {
     expect(timers).toEqual([]);
   });
 
+  it("shows nothing while the live connection is gone, and the time that really passed once it is back", () => {
+    clock.state("oven", "Oven", "run", false);
+    clock.value("oven", REMAINING, 600);
+    clock.value("washer", REMAINING, 900);
+    pass(60);
+    expect(shown).toEqual([["RemainingProgramTime", 540]]);
+    clock.hold(true);
+    // the stream says so before every attempt to come back
+    clock.hold(true);
+    pass(150);
+    expect(shown).toHaveLength(1);
+    clock.hold(false);
+    // only the counting time, and at once
+    expect(shown.slice(1)).toEqual([["RemainingProgramTime", 390]]);
+    clock.hold(false);
+    expect(shown).toHaveLength(2);
+    pass(30);
+    expect(shown.slice(2)).toEqual([["RemainingProgramTime", 360]]);
+  });
+
   it("leaves every other number alone", () => {
     clock.state("oven", "Oven", "run", false);
     expect(clock.value("oven", "Cooking.Oven.Option.SetpointTemperature", 200)).toBe(200);

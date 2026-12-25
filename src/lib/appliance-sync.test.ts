@@ -41,6 +41,7 @@ import {
 import type { RemovalAdapter } from "./object-removal";
 import { deviceIcon, ICON_URI_PREFIX } from "./device-icons";
 import { tName } from "./i18n";
+import { programLabels } from "./value-labels";
 import type { WriteRequest } from "./command-dispatch";
 import type { JsonResult } from "./http";
 
@@ -1194,6 +1195,33 @@ describe("ApplianceSync.handleStreamEvent", () => {
   });
 });
 
+describe("ApplianceSync.settled", () => {
+  it("waits for an event that is still being written", async () => {
+    const port = new FakePort();
+    const sync = new ApplianceSync(port);
+    appliance(port, "HA-1", "Geschirrspüler", {
+      status: [{ key: "BSH.Common.Status.DoorState", value: "BSH.Common.EnumType.DoorState.Closed" }],
+    });
+    await sync.syncAppliances();
+    await sync.settled();
+    const write = port.setStateChanged.bind(port);
+    let finish = (): void => undefined;
+    const gate = new Promise<void>(resolve => (finish = resolve));
+    port.setStateChanged = async (id: string, state: ioBroker.SettableState): Promise<unknown> => {
+      await gate;
+      return write(id, state);
+    };
+    await notify(sync, [{ key: "BSH.Common.Status.DoorState", value: "BSH.Common.EnumType.DoorState.Open" }]);
+    const settled = vi.fn();
+    const wait = sync.settled().then(settled);
+    await new Promise(resolve => setImmediate(resolve));
+    expect(settled).not.toHaveBeenCalled();
+    finish();
+    await wait;
+    expect(port.states.get("geschirrspueler-1.doors.door")).toBe(true);
+  });
+});
+
 describe("ApplianceSync report accessors", () => {
   it("lists each appliance with its haId, name and reachability, and what the sync holds about it", async () => {
     const port = new FakePort();
@@ -1703,6 +1731,146 @@ describe("ApplianceSync firmware update under info (krobi 2026-12-15)", () => {
       expect(port.deleted).toEqual([]);
       expect(port.logs.filter(l => l.startsWith("info: Migrated"))).toEqual([]);
     }
+  });
+
+  const button = (bshKey: string, extra: Record<string, unknown> = {}): ioBroker.Object =>
+    ({
+      _id: "",
+      type: "state",
+      common: { name: "Install", type: "boolean", role: "button", read: false, write: true, ...extra },
+      native: { bshKey },
+    }) as unknown as ioBroker.Object;
+
+  /**
+   * A tree of an earlier test build: the install buttons under `commands`, each with a room and an alias.
+   *
+   * @param port the port to seed
+   * @param buttons the buttons by their id under the appliance
+   */
+  const oldTree = (port: FakePort, buttons: Record<string, ioBroker.Object>): void => {
+    port.primeDevices = {
+      [`${NS}.kuehl-1`]: {
+        _id: "",
+        type: "device",
+        common: { name: "Kuehl" },
+        native: { haId: "HA-1", type: "FridgeFreezer", idScheme: 2 },
+      } as unknown as ioBroker.Object,
+    };
+    port.primeChannels = {
+      [`${NS}.kuehl-1.commands`]: { _id: "", type: "channel", common: { name: "Commands" }, native: {} },
+    };
+    port.primeStates = Object.fromEntries(
+      Object.entries(buttons).map(([id, obj]) => [`${NS}.kuehl-1.${id}`, obj] as const),
+    );
+    for (const [fullId, obj] of Object.entries({ ...port.primeDevices, ...port.primeStates, ...port.primeChannels })) {
+      port.objects.set(fullId.slice(`${NS}.`.length), obj);
+    }
+    port.foreign.set("enum.rooms.kitchen", {
+      type: "enum",
+      common: { name: "Kitchen", members: Object.keys(port.primeStates) },
+      native: {},
+    } as unknown as ioBroker.Object);
+    for (const id of Object.keys(buttons)) {
+      port.foreign.set(`alias.0.${id}`, {
+        type: "state",
+        common: { name: "Install", alias: { id: `${NS}.kuehl-1.${id}` } },
+        native: {},
+      } as unknown as ioBroker.Object);
+    }
+  };
+  const PLACE = `${NS}.kuehl-1.info.firmwareUpdate`;
+  const roomMembers = (port: FakePort): string[] =>
+    (port.foreign.get("enum.rooms.kitchen")?.common as { members: string[] }).members;
+  const aliasTarget = (port: FakePort, id: string): unknown =>
+    (port.foreign.get(`alias.0.${id}`)?.common as { alias: unknown }).alias;
+
+  it.each([
+    ["allowSoftwareUpdate", CLOUD],
+    ["allowSoftwareUpdateLocalWiFi", LOCAL],
+  ])("moves commands.%s to info with its room and alias, and the button still sends", async (id, key) => {
+    const port = new FakePort();
+    oldTree(port, { [`commands.${id}`]: button(key, { custom: { "influxdb.0": { enabled: true } } }) });
+    await new ApplianceSync(port).migrateRenamedStates();
+
+    expect(port.moves).toEqual([{ from: `kuehl-1.commands.${id}`, to: "kuehl-1.info.firmwareUpdate", fill: true }]);
+    expect(port.objects.has(`kuehl-1.commands.${id}`)).toBe(false);
+    expect(port.objects.has("kuehl-1.commands")).toBe(false);
+    expect(port.objects.get("kuehl-1.info.firmwareUpdate")).toMatchObject({
+      type: "state",
+      common: {
+        name: tName("firmwareUpdate"),
+        desc: tName("firmwareUpdateDesc"),
+        type: "boolean",
+        role: "button",
+        read: false,
+        write: true,
+        custom: { "influxdb.0": { enabled: true, aliasId: `${NS}.kuehl-1.commands.${id}` } },
+      },
+      native: { bshKey: key },
+    });
+    expect(roomMembers(port)).toEqual([PLACE]);
+    expect(aliasTarget(port, `commands.${id}`)).toEqual({ id: PLACE });
+
+    port.primeChannels = {}; // the emptied channel went with the move
+    appliance(port, "HA-1", "Kuehl", { type: "FridgeFreezer", status: [], commands: [{ key }] });
+    const sync = await restart(port);
+    await sync.syncAppliances();
+    expect([...port.objects.keys()].filter(k => k.includes(".commands"))).toEqual([]);
+    await sync.handleWrite(PLACE, true);
+    expect(port.writes).toEqual([
+      { method: "PUT", path: `/api/homeappliances/HA-1/commands/${key}`, body: { key, value: true } },
+    ]);
+  });
+
+  it.each([
+    ["without a button under info", {}],
+    ["with the button a test build already put under info", { "info.firmwareUpdate": button(LOCAL) }],
+  ])("makes one button of both old ones, the one over the cloud — %s", async (_case, there) => {
+    const port = new FakePort();
+    oldTree(port, {
+      "commands.allowSoftwareUpdate": button(CLOUD),
+      "commands.allowSoftwareUpdateLocalWiFi": button(LOCAL),
+      ...there,
+    });
+    await new ApplianceSync(port).migrateRenamedStates();
+
+    // The one over the cloud lives on; the other gives its room and alias to it and goes the way of every removal.
+    expect(port.moves).toEqual([
+      { from: "kuehl-1.commands.allowSoftwareUpdate", to: "kuehl-1.info.firmwareUpdate", fill: true },
+    ]);
+    expect(port.replaced).toEqual(["kuehl-1.commands.allowSoftwareUpdateLocalWiFi"]);
+    expect([...port.objects.keys()].filter(k => k.includes(".commands"))).toEqual([]);
+    expect(roomMembers(port)).toEqual([PLACE]);
+    expect(aliasTarget(port, "commands.allowSoftwareUpdate")).toEqual({ id: PLACE });
+    expect(aliasTarget(port, "commands.allowSoftwareUpdateLocalWiFi")).toEqual({ id: PLACE });
+
+    port.primeChannels = {}; // the emptied channel went with the move
+    appliance(port, "HA-1", "Kuehl", { type: "FridgeFreezer", status: [], commands: [{ key: LOCAL }, { key: CLOUD }] });
+    const sync = await restart(port);
+    await sync.syncAppliances();
+    expect((port.objects.get("kuehl-1.info.firmwareUpdate") as ioBroker.StateObject).native.bshKey).toBe(CLOUD);
+    await sync.handleWrite(PLACE, true);
+    expect(port.writes.map(w => w.path)).toEqual([`/api/homeappliances/HA-1/commands/${CLOUD}`]);
+  });
+
+  it("changes nothing at the second start after the move", async () => {
+    const port = new FakePort();
+    oldTree(port, {
+      "commands.allowSoftwareUpdate": button(CLOUD),
+      "commands.allowSoftwareUpdateLocalWiFi": button(LOCAL),
+    });
+    await new ApplianceSync(port).migrateRenamedStates();
+    const before = structuredClone([...port.objects]);
+    port.moves.length = 0;
+    port.replaced.length = 0;
+    port.deleted.length = 0;
+    port.logs.length = 0;
+    await new ApplianceSync(port).migrateRenamedStates();
+    expect([...port.objects]).toEqual(before);
+    expect(port.moves).toEqual([]);
+    expect(port.replaced).toEqual([]);
+    expect(port.deleted).toEqual([]);
+    expect(port.logs).toEqual([]);
   });
 });
 
@@ -5613,6 +5781,120 @@ describe("ApplianceSync settings definitions (the single-setting endpoint)", () 
     expect(single(restarted)).toHaveLength(0);
   });
 
+  /**
+   * The fridge as an older version left it: its definitions without a generation, the temperature with another range.
+   *
+   * @param port the port to seed
+   */
+  function fridgeOfAnOlderVersion(port: FakePort): void {
+    fridge(port);
+    const device = {
+      _id: `${NS}.kuehlschrank-1`,
+      type: "device",
+      common: { name: "Kuehlschrank" },
+      native: {
+        haId: "HA-1",
+        settingDefs: {
+          [POWER]: { type: "String", constraints: { access: "readWrite" } },
+          [TEMP]: { type: "Int", constraints: { min: 0, max: 200, stepsize: 1, access: "readWrite" } },
+        },
+      },
+    } as unknown as ioBroker.Object;
+    port.primeDevices = { [`${NS}.kuehlschrank-1`]: device };
+    port.objects.set("kuehlschrank-1", structuredClone(device));
+    const state = {
+      _id: `${NS}.kuehlschrank-1.settings.setpointTemperatureFreezer`,
+      type: "state",
+      common: {
+        name: "Freezer",
+        type: "number",
+        role: "level.temperature",
+        unit: "°C",
+        read: true,
+        write: true,
+        min: 0,
+        max: 200,
+        step: 1,
+        custom: { "influxdb.0": { enabled: true } },
+      },
+      native: { bshKey: TEMP },
+    } as unknown as ioBroker.Object;
+    const power = {
+      _id: `${NS}.kuehlschrank-1.settings.powerState`,
+      type: "state",
+      common: { name: "Power", type: "boolean", role: "switch", read: true, write: true },
+      native: { bshKey: POWER },
+    } as unknown as ioBroker.Object;
+    port.primeStates = { [state._id]: state, [power._id]: power };
+    port.objects.set("kuehlschrank-1.settings.setpointTemperatureFreezer", structuredClone(state));
+    port.objects.set("kuehlschrank-1.settings.powerState", structuredClone(power));
+  }
+
+  it("reads the definitions of an older version once more, and takes a bound away that Home Connect no longer names", async () => {
+    const port = new FakePort();
+    fridgeOfAnOlderVersion(port);
+    port.getResponses.set(`/api/homeappliances/HA-1/settings/${encodeURIComponent(TEMP)}`, {
+      key: TEMP,
+      value: -18,
+      unit: "°C",
+      type: "Int",
+      constraints: { min: -24, access: "readWrite" },
+    });
+    const whole = vi.spyOn(port, "setForeignObject");
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    await sync.syncAppliances();
+    const common = port.objects.get("kuehlschrank-1.settings.setpointTemperatureFreezer")
+      ?.common as ioBroker.StateCommon;
+    expect(common.min).toBe(-24);
+    // not as a stored null either: a fresh installation has no such field
+    expect(Object.keys(common)).not.toContain("max");
+    expect(Object.keys(common)).not.toContain("step");
+    // what the user hung on the datapoint stays
+    expect(common.custom).toEqual({ "influxdb.0": { enabled: true } });
+    const single = (): string[] => port.getCalls.filter(c => c.includes("/settings/"));
+    expect(single()).toHaveLength(2);
+    // a datapoint that never had a range is not written whole for it
+    expect(whole.mock.calls.map(([id]) => id)).toEqual([`${NS}.kuehlschrank-1.settings.setpointTemperatureFreezer`]);
+    // once: neither the next pass nor the next start asks again
+    await sync.syncAppliances();
+    const again = await restart(port);
+    await again.syncAppliances();
+    expect(single()).toHaveLength(2);
+  });
+
+  it("takes no bound away on the word of the settings list alone", async () => {
+    const port = new FakePort();
+    fridgeOfAnOlderVersion(port);
+    port.getResponses.delete(`/api/homeappliances/HA-1/settings/${encodeURIComponent(TEMP)}`);
+    delete (port.primeDevices[`${NS}.kuehlschrank-1`].native as { settingDefs: Record<string, unknown> }).settingDefs[
+      TEMP
+    ];
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    await sync.syncAppliances();
+    expect(port.objects.get("kuehlschrank-1.settings.setpointTemperatureFreezer")?.common).toMatchObject({
+      min: 0,
+      max: 200,
+      step: 1,
+    });
+  });
+
+  it("goes on with the stored definition while Home Connect does not answer the new reading", async () => {
+    const port = new FakePort();
+    fridgeOfAnOlderVersion(port);
+    port.getResponses.delete(`/api/homeappliances/HA-1/settings/${encodeURIComponent(TEMP)}`);
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    await sync.syncAppliances();
+    expect(port.objects.get("kuehlschrank-1.settings.setpointTemperatureFreezer")?.common).toMatchObject({
+      write: true,
+      min: 0,
+      max: 200,
+      step: 1,
+    });
+  });
+
   it("retries a definition the cloud did not answer, instead of caching 'has none'", async () => {
     const port = new FakePort();
     fridge(port);
@@ -7508,6 +7790,43 @@ describe("ApplianceSync trees of the previous adapter generation (community 1.6.
     ]);
   });
 
+  it("carries a room and an alias on the old install buttons to the update button under info", async () => {
+    // 1.6.x made a datapoint of every command Home Connect listed.
+    const port = new FakePort();
+    const names = ["AllowSoftwareUpdate", "AllowSoftwareUpdateLocalWiFi"].map(n => `BSH_Common_Command_${n}`);
+    const state = (common: Record<string, unknown>): unknown => ({ type: "state", common, native: {} });
+    seed(port, {
+      [OLD]: { type: "device", common: { name: "Spüler" }, native: {} },
+      ...Object.fromEntries(
+        names.flatMap(n => [
+          [`${OLD}.commands.${n}`, state({ name: n, type: "boolean" })],
+          [`alias.0.kitchen.${n}`, state({ name: n, alias: { id: `${OLD}.commands.${n}` } })],
+        ]),
+      ),
+      "enum.functions.buttons": {
+        type: "enum",
+        common: { name: "Buttons", members: names.map(n => `${OLD}.commands.${n}`) },
+        native: {},
+      },
+    });
+    const sync = new ApplianceSync(port);
+    await sync.sortOutLegacyTrees();
+    appliance(port, ROOT, "Spüler", {
+      vib: "SX87TX02CE",
+      status: [],
+      settings: [],
+      commands: names.map(n => ({ key: n.replace(/_/g, ".") })),
+    });
+    await sync.syncAppliances();
+
+    const UPDATE = `${NS}.sx87tx02ce-5775.info.firmwareUpdate`;
+    expect((port.foreign.get("enum.functions.buttons")?.common as { members: string[] }).members).toEqual([UPDATE]);
+    for (const n of names) {
+      expect((port.foreign.get(`alias.0.kitchen.${n}`)?.common as { alias: unknown }).alias).toEqual({ id: UPDATE });
+    }
+    expect([...port.objects.keys()].filter(k => k.startsWith(ROOT) || k.includes(".commands."))).toEqual([]);
+  });
+
   it("continues a recording only where the same datapoint lives on — one successor of the same type", async () => {
     const port = new FakePort();
     seed(port, {
@@ -8655,6 +8974,35 @@ describe("readable values (2026-09-28)", () => {
       }
     }
 
+    it("takes a step away that the definitions of this generation no longer name", async () => {
+      const port = oven([programA]);
+      const number = {
+        _id: `${NS}.ov-1.options.setpointTemperature`,
+        type: "state",
+        common: { name: "T", type: "number", role: "level.temperature", unit: "°C", read: true, write: true, step: 1 },
+        native: { bshKey: "Cooking.Oven.Option.SetpointTemperature", defGeneration: 5 },
+      } as unknown as ioBroker.Object;
+      port.primeStates[number._id] = number;
+      port.objects.set("ov-1.options.setpointTemperature", structuredClone(number));
+      port.getResponses.set(`/api/homeappliances/HA-O/programs/available/${programA}`, {
+        key: programA,
+        options: [
+          {
+            key: "Cooking.Oven.Option.SetpointTemperature",
+            type: "Double",
+            unit: "°C",
+            constraints: { min: 30, max: 250 },
+          },
+        ],
+      });
+      const sync = new ApplianceSync(port);
+      await sync.primeFromObjects();
+      await sync.syncAppliances();
+      const common = port.objects.get("ov-1.options.setpointTemperature")?.common as ioBroker.StateCommon;
+      expect(common).toMatchObject({ min: 30, max: 250, unit: "°C" });
+      expect(Object.keys(common)).not.toContain("step");
+    });
+
     it("writes the stamp even when the rebuilt list equals the stored one", async () => {
       // The same list as a rebuild brings, but from before the stamp existed: without the stamp written now,
       // the next program's definition would rebuild once more and drop program A's level.
@@ -9055,6 +9403,55 @@ describe("decoded program records (decision 40)", () => {
     expect(moved.custom).toMatchObject({ "influxdb.0": { enabled: true } });
     expect(moved.name).toMatchObject({ en: "Sports shoes · Runs completed" });
     expect(port.objects.get("wt-1.statistics.sportshoes")?.common?.name).toMatchObject({ en: "Sports shoes" });
+  });
+
+  it("names the channels of the runs and of the programs at start, before the appliance reports them", async () => {
+    const port = new FakePort();
+    port.primeDevices = {
+      [`${NS}.wt-1`]: {
+        _id: `${NS}.wt-1`,
+        type: "device",
+        common: { name: "Wt" },
+        native: {
+          haId: "HA-1",
+          type: "WasherDryer",
+          enumber: "Wt",
+          idScheme: 3,
+          programUids: { 555: wd("Mix.HHMix") },
+        },
+      } as unknown as ioBroker.Object,
+    };
+    const old = ["history.latest", "history.thirdLatest", "history.run120Latest"];
+    old.push("statistics.program99999", "statistics.sportshoes", "statistics.hhmix", "statistics.hhmix555");
+    // a program and a run nothing names, a channel of another kind and one deeper keep the name they have
+    const kept = ["wt-1.statistics.nothingweknow", "wt-1.history.run5Latest", "wt-1.other.program5"];
+    kept.push("wt-1.history.latest.deeper", "elsewhere.history.latest");
+    port.primeChannels = Object.fromEntries(
+      [...old.map(id => `wt-1.${id}`), ...kept].map(id => [
+        `${NS}.${id}`,
+        { _id: `${NS}.${id}`, type: "channel", common: { name: "old" }, native: {} } as unknown as ioBroker.Object,
+      ]),
+    );
+    // one that carries its name already is not written again
+    port.primeChannels[`${NS}.wt-1.history.previous`] = {
+      _id: `${NS}.wt-1.history.previous`,
+      type: "channel",
+      common: { name: tName("histRun2") },
+      native: {},
+    } as unknown as ioBroker.Object;
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    const name = (id: string): unknown => port.objects.get(`wt-1.${id}`)?.common?.name;
+    expect(name("history.latest")).toEqual(tName("histRun1"));
+    expect(name("history.thirdLatest")).toEqual(tName("histRun3"));
+    expect(name("history.run120Latest")).toEqual(tName("histRunN", 120));
+    expect(name("statistics.program99999")).toEqual(tName("unknownProgram", 99999));
+    expect(name("statistics.sportshoes")).toMatchObject({ en: "Sports shoes" });
+    expect(name("statistics.hhmix")).toEqual(programLabels(wd("Mix.HHMix")));
+    expect(name("statistics.hhmix555")).toEqual(programLabels(wd("Mix.HHMix")));
+    for (const id of [...kept, "wt-1.history.previous"]) {
+      expect(port.extendCalls).not.toContain(id);
+    }
   });
 
   it("learns a program number from the run it saw, and moves its statistics with the recording", async () => {
@@ -9518,7 +9915,9 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
       expect(common?.name, id).toEqual(tName(name));
     }
     expect(port.objects.has("wt-1.settings.childLock")).toBe(true);
-    expect(port.objects.has("wt-1.commands.allowSoftwareUpdate")).toBe(true);
+    // The install command is the button under info, never a second one under commands.
+    expect(port.objects.has("wt-1.commands.allowSoftwareUpdate")).toBe(false);
+    expect(port.objects.get("wt-1.info.firmwareUpdate")?.common).toMatchObject({ role: "button", write: true });
     // The stream brings them too — and is left out the same way.
     sync.handleStreamEvent({
       event: "STATUS",

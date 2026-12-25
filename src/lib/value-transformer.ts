@@ -396,6 +396,35 @@ export function firmwareUpdateAvailableState(value: boolean | undefined): Transf
   };
 }
 
+/** The commands that install a waiting firmware update, the one over the cloud first: it is preferred. */
+export const FIRMWARE_UPDATE_COMMANDS: readonly string[] = [
+  "BSH.Common.Command.AllowSoftwareUpdate",
+  "BSH.Common.Command.AllowSoftwareUpdateLocalWiFi",
+];
+
+/**
+ * `info.firmwareUpdate` — the button that installs a waiting firmware update, the one place of both install commands
+ * (krobi 2026-12-15 23:32). A command carries no value.
+ *
+ * @returns the datapoint
+ */
+export function firmwareUpdateButton(): TransformedState {
+  return {
+    channel: "info",
+    id: "firmwareUpdate",
+    common: {
+      name: tName("firmwareUpdate"),
+      desc: tName("firmwareUpdateDesc"),
+      type: "boolean",
+      role: "button",
+      read: false,
+      write: true,
+    },
+    nameSource: "i18n",
+    value: undefined,
+  };
+}
+
 /**
  * Expand one BSH item into its idiomatic states. Almost always 1:1
  * ({@link transformItem}), with these exceptions:
@@ -403,7 +432,8 @@ export function firmwareUpdateAvailableState(value: boolean | undefined): Transf
  *   (device-internal.ts, decision 48) expands to nothing;
  * - a door status becomes boolean `doorOpen` (+ `doorLocked` on appliance types
  *   whose door locks), a per-compartment door becomes `door<Compartment>Open`;
- * - the operation state additionally feeds the derived boolean `programRunning`.
+ * - the operation state additionally feeds the derived boolean `programRunning`;
+ * - the commands that install a firmware update are the one button `info.firmwareUpdate`.
  *
  * @param item the BSH status / setting / option / event item
  * @param lockableDoor whether the appliance type has a lockable door
@@ -436,6 +466,9 @@ export function expandBshItem(item: BshItem, lockableDoor: boolean): Transformed
         value: version === undefined || version.length === 0 ? undefined : version,
       },
     ];
+  }
+  if (FIRMWARE_UPDATE_COMMANDS.includes(item.key)) {
+    return [firmwareUpdateButton()];
   }
   // The Wi-Fi reception is shown read-only (krobi 2026-12-17 11:39, in English: "then implement everything and build it
   // clearly into the tree", on the proposal "show it, read-only"); its place under `info`, next to the firmware, is the

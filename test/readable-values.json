@@ -56,5 +56,17 @@
     "Warm 30'": "timed warm-air program named by its minutes; warm is spelled the same in German",
     "Warm 40'": "timed warm-air program named by its minutes; warm is spelled the same in German",
     "Warm 60'": "timed warm-air program named by its minutes; warm is spelled the same in German"
+  },
+  "*.run.currentStepRemainingTime": {
+    "unit-value": "The cloud sends the unit with every value and the adapter converts by that unit; no source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for it. The device descriptions type it like RemainingProgramTime (a time span in seconds)."
+  },
+  "*.run.heatupProgress": {
+    "unit-value": "The cloud sends the unit with every value and the adapter converts by that unit; no source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for it. The device descriptions type it like ProgramProgress (a percentage)."
+  },
+  "*.run.fillQuantityRecommendation": {
+    "unit-value": "The cloud sends the unit with every value and the adapter converts by that unit; no source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for it. The unit ml itself is only derived from FillQuantity, no source names it for the recommendation."
+  },
+  "*.status.stopWatchTime": {
+    "unit-value": "The cloud sends the unit with every value and the adapter converts by that unit; no source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for it (the only recording, a hob, carries 0)."
   }
 }

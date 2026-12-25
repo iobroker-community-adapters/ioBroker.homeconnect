@@ -744,6 +744,30 @@ describe("expandBshItem — doors and the derived programRunning", () => {
     expect(request).toMatchObject({ channel: "events", id: "customerServiceRequest", value: true });
   });
 
+  it("makes the one button info.firmwareUpdate of both commands that install a firmware update", () => {
+    for (const key of ["BSH.Common.Command.AllowSoftwareUpdate", "BSH.Common.Command.AllowSoftwareUpdateLocalWiFi"]) {
+      expect(expandBshItem({ key, value: undefined }, false)).toEqual([
+        {
+          channel: "info",
+          id: "firmwareUpdate",
+          common: {
+            name: tName("firmwareUpdate"),
+            desc: tName("firmwareUpdateDesc"),
+            type: "boolean",
+            role: "button",
+            read: false,
+            write: true,
+          },
+          nameSource: "i18n",
+          value: undefined,
+        },
+      ]);
+    }
+    // Any other command keeps its own place.
+    const [pause] = expandBshItem({ key: "BSH.Common.Command.PauseProgram", value: undefined }, false);
+    expect(`${pause?.channel}.${pause?.id}`).toBe("commands.pauseProgram");
+  });
+
   it("shows a waiting firmware update as info.firmwareUpdateAvailable next to the event (krobi 2026-12-15)", () => {
     const key = "BSH.Common.Event.SoftwareUpdateAvailable";
     const [event, info, ...rest] = expandBshItem(

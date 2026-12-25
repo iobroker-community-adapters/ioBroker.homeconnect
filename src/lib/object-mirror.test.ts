@@ -170,6 +170,17 @@ describe("StateMirror", () => {
     expect(m.differs(`${NS}.b`, { val: null, ack: true })).toBe(true);
   });
 
+  it("names the states that are on", () => {
+    const m = new StateMirror();
+    m.load({
+      [`${NS}.a`]: { val: true, ack: true } as ioBroker.State,
+      [`${NS}.b`]: { val: 1, ack: true } as ioBroker.State,
+      [`${NS}.c`]: { val: true, ack: true } as ioBroker.State,
+    });
+    m.remember(`${NS}.c`, { val: false, ack: true });
+    expect(m.on()).toEqual([`${NS}.a`]);
+  });
+
   it("holds what was written", () => {
     const m = new StateMirror();
     m.remember(`${NS}.a`, { val: "x", ack: true });

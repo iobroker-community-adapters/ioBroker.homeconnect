@@ -36,10 +36,16 @@ describe("the declared Home Connect limits (api-docs → Rate Limiting, read 202
       "Home Connect program starts",
       "Home Connect program stops",
       "Home Connect event monitoring channels",
+      "Home Connect app services",
     ]);
-    for (const limit of counterparts().flatMap(c => c.limits)) {
-      expect(limit.source).toMatch(/^https:\/\/api-docs\.home-connect\.com\/general\/#rate-limiting \(.+\)$/);
-      expect(limit.per).toBe("account");
+    const documented = /^https:\/\/api-docs\.home-connect\.com\/general\/#rate-limiting \(.+\)$/;
+    // Home Connect documents no limit for the services of its app: that one is the adapter's own, and says so.
+    const own = /^own cap of the adapter — Home Connect documents none for the services of its app: .+$/;
+    for (const { name, limits } of counterparts()) {
+      for (const limit of limits) {
+        expect(limit.source).toMatch(name === "Home Connect app services" ? own : documented);
+        expect(limit.per).toBe("account");
+      }
     }
   });
 

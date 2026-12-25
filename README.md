@@ -175,7 +175,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: the dishwasher's water hardness gets no button any more — the button could not send the level; set it in the setting water hardness
 - (krobipd) Fixed: program options an appliance described while it was switched off are read again once it is on — a washer-dryer read while off had only its finish time
 - (krobipd) Fixed: a program's options are read while it is the selected program — a washer-dryer describes every program by the selected one, so the temperature stayed read-only
-- (krobipd) New: info shows whether a software update waits and offers a button that installs it, where the appliance offers the install command — not yet tested with a real update
+- (krobipd) New: info shows whether a software update waits and offers a button that installs it, where the appliance offers the install command; an existing commands.allowSoftwareUpdate moves there with its rooms and aliases — not yet tested with a real update
 - (krobipd) New: info shows the appliance's Wi-Fi signal strength in dBm (and the camera's of a cleaning robot), where the appliance reports it; an existing status.wiFiSignalStrength moves there
 - (krobipd) Improved: the customer service values, its access request and the buttons to allow, disallow or end its access get readable names and explanations, as do the energy manager pairing and the hood's connection to the hob
 - (krobipd) Changed: the button that undoes the pairing with an energy manager, the app's Bluetooth presence check and the shop demo mode get no datapoint; existing ones are removed
@@ -194,6 +194,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: with the app access, an event that ended while the adapter was not connected no longer stands forever
 - (krobipd) New: the stopwatch of a hob gets readable names, explanations and buttons — not yet tested with such an appliance
 - (krobipd) Fixed: progress and remaining time no longer stay empty during a run whose start Home Connect did not report — the adapter reads the operation state once when a program runs without it
+- (krobipd) If you record with the sql adapter, restart it once after the update.
 
 <!--
     Placeholder for the next version (at the beginning of the line): 

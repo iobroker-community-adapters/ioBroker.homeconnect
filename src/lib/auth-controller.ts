@@ -18,6 +18,7 @@ import type { HomeConnectAuth, DeviceAuthorization, StoredToken, TokenMode } fro
 import { appAuthorizeUrl, codeFrom, makeVerifier, type PastedForm } from "./app-client";
 import { errText } from "./err-text";
 import { refusalText, signInHint } from "./sign-in-help";
+import { PendingWork } from "./pending-work";
 
 /** First wait after a failed token refresh (start-up or runtime); the back-off doubles from here up to REFRESH_BACKOFF_MAX_MS. */
 export const AUTH_RETRY_MS = 30 * 1000;
@@ -171,6 +172,8 @@ export class AuthController {
   private deviceFlowTimer: unknown;
   private retryTimer: unknown;
   private stopped = false;
+  /** The fire-and-forget steps still running. */
+  private readonly underway = new PendingWork();
   /** Consecutive failed refresh attempts — drives the growing retry back-off. */
   private refreshFailures = 0;
   /** Epoch-ms before which no new refresh attempt may hit the token endpoint. */
@@ -270,6 +273,14 @@ export class AuthController {
   }
 
   /**
+   * Resolve once no sign-in step runs any more — the stop calls back only then. Wider than {@link settle}: the step
+   * after a confirmed sign-in reads every appliance, and a refused token must not wait that long for its last chance.
+   */
+  settled(): Promise<void> {
+    return this.underway.settled();
+  }
+
+  /**
    * Register a token request (with its persisting) as in flight until it settles.
    *
    * @param work the request
@@ -345,7 +356,7 @@ export class AuthController {
           this.port.log.warn(
             `Stored login could not be refreshed (${errText(e)}) — retrying in ${Math.round(delay / 1000)} s, login kept.`,
           );
-          this.retryTimer = this.port.setTimer(() => void this.guard(() => this.authenticate()), delay);
+          this.retryTimer = this.later(() => this.authenticate(), delay);
           return;
         }
       }
@@ -458,7 +469,8 @@ export class AuthController {
     this.appPending = undefined;
     await this.port.setVerificationUrl("");
     this.port.log.info("Home Connect: signed in (app access).");
-    await this.signedIn();
+    // The panel waits for this answer: the sign-in is done, reading every appliance behind it takes minutes.
+    await this.signedIn(true);
     return "Signed in to Home Connect.";
   }
 
@@ -496,6 +508,9 @@ export class AuthController {
     try {
       dev = await this.auth.startDeviceFlow();
     } catch (e) {
+      if (this.stopped) {
+        return;
+      }
       // A transport failure, a timeout or a 5xx is no answer from Home Connect: no refusal and no hint (decision 39),
       // and an outage is a state, logged on debug only — it does not use up the episode's one warning.
       const outage = e instanceof OAuthError && isOutage(e);
@@ -509,7 +524,11 @@ export class AuthController {
       this.port.log[level](
         `Could not start the Home Connect sign-in (${errText(e)}).${hint} Next attempt in 5 minutes.`,
       );
-      this.retryTimer = this.port.setTimer(() => void this.guard(() => this.runDeviceFlow()), DEVICE_FLOW_RETRY_MS);
+      this.retryTimer = this.later(() => this.runDeviceFlow(), DEVICE_FLOW_RETRY_MS);
+      return;
+    }
+    if (this.stopped) {
+      // Nobody can confirm a link of an instance that is stopping: no link, no "sign-in needed".
       return;
     }
     const url = dev.verificationUriComplete ?? dev.verificationUri;
@@ -628,72 +647,71 @@ export class AuthController {
    * @param expiresAt absolute epoch-ms after which the device code is dead
    */
   private pollDeviceFlow(deviceCode: string, intervalMs: number, expiresAt: number): void {
-    this.deviceFlowTimer = this.port.setTimer(() => {
-      void this.guard(async () => {
+    this.deviceFlowTimer = this.later(async () => {
+      if (this.stopped) {
+        return;
+      }
+      if (this.now() >= expiresAt) {
+        this.port.log.debug("the sign-in code expired unused — requesting a fresh sign-in link.");
+        await this.port.setVerificationUrl("");
+        await this.runDeviceFlow();
+        return;
+      }
+      let result: StoredToken | "pending" | "slow_down";
+      try {
+        result = await this.track(this.auth.pollForToken(deviceCode));
+      } catch (e) {
         if (this.stopped) {
+          // The next start asks for a link of its own.
           return;
         }
-        if (this.now() >= expiresAt) {
-          this.port.log.debug("the sign-in code expired unused — requesting a fresh sign-in link.");
+        // Only the POLL's own failure is judged here: a final OAuth answer ends
+        // this code, anything else keeps polling it. What happens after a
+        // token arrived (a state write, the sign-in chain) is not a poll
+        // failure and stays with the guard around this callback.
+        const code = e instanceof OAuthError ? e.oauthError : undefined;
+        const description = e instanceof OAuthError ? e.description : undefined;
+        if (code !== undefined && CONFIG_ERRORS.has(code)) {
+          const level = this.configWarned ? "debug" : "warn";
+          this.configWarned = true;
+          await this.reportRefusal(e as OAuthError);
+          this.port.log[level](
+            `Home Connect rejected the sign-in (${errText(e)}) — ${signInHint(code, description)} Next sign-in attempt in 5 minutes.`,
+          );
           await this.port.setVerificationUrl("");
-          await this.runDeviceFlow();
+          this.retryTimer = this.later(() => this.runDeviceFlow(), DEVICE_FLOW_RETRY_MS);
           return;
         }
-        let result: StoredToken | "pending" | "slow_down";
-        try {
-          result = await this.track(this.auth.pollForToken(deviceCode));
-        } catch (e) {
-          // Only the POLL's own failure is judged here: a final OAuth answer ends
-          // this code, anything else keeps polling it. What happens after a
-          // token arrived (a state write, the sign-in chain) is not a poll
-          // failure and stays with the guard around this callback.
-          const code = e instanceof OAuthError ? e.oauthError : undefined;
-          const description = e instanceof OAuthError ? e.description : undefined;
-          if (code !== undefined && CONFIG_ERRORS.has(code)) {
-            const level = this.configWarned ? "debug" : "warn";
-            this.configWarned = true;
-            await this.reportRefusal(e as OAuthError);
-            this.port.log[level](
-              `Home Connect rejected the sign-in (${errText(e)}) — ${signInHint(code, description)} Next sign-in attempt in 5 minutes.`,
-            );
-            await this.port.setVerificationUrl("");
-            this.retryTimer = this.port.setTimer(
-              () => void this.guard(() => this.runDeviceFlow()),
-              DEVICE_FLOW_RETRY_MS,
-            );
-            return;
-          }
-          if (code === undefined || !CODE_ENDED_ERRORS.has(code)) {
-            this.port.log.debug(`sign-in poll failed (${errText(e)}) — trying again with the same code.`);
-            this.pollDeviceFlow(deviceCode, intervalMs, expiresAt);
-            return;
-          }
-          if (code === "expired_token") {
-            // Not a refusal: the code simply ran out unconfirmed.
-            this.port.log.debug("the sign-in code expired unconfirmed — requesting a fresh sign-in link.");
-          } else {
-            await this.reportRefusal(e as OAuthError);
-            this.port.log.warn(
-              `Home Connect sign-in failed (${errText(e)}) — ${signInHint(code, description)} Requesting a fresh sign-in link.`,
-            );
-          }
-          await this.port.setVerificationUrl("");
-          await this.runDeviceFlow();
-          return;
-        }
-        if (result === "pending") {
+        if (code === undefined || !CODE_ENDED_ERRORS.has(code)) {
+          this.port.log.debug(`sign-in poll failed (${errText(e)}) — trying again with the same code.`);
           this.pollDeviceFlow(deviceCode, intervalMs, expiresAt);
-        } else if (result === "slow_down") {
-          this.pollDeviceFlow(deviceCode, intervalMs + SLOW_DOWN_STEP_MS, expiresAt);
-        } else {
-          // The rotated token first, tracked straight on from the poll: a teardown in between would
-          // otherwise find nothing in flight and lose the only valid key.
-          await this.track(this.applyToken(result));
-          await this.port.setVerificationUrl("");
-          this.port.log.info("Home Connect: signed in.");
-          await this.signedIn();
+          return;
         }
-      });
+        if (code === "expired_token") {
+          // Not a refusal: the code simply ran out unconfirmed.
+          this.port.log.debug("the sign-in code expired unconfirmed — requesting a fresh sign-in link.");
+        } else {
+          await this.reportRefusal(e as OAuthError);
+          this.port.log.warn(
+            `Home Connect sign-in failed (${errText(e)}) — ${signInHint(code, description)} Requesting a fresh sign-in link.`,
+          );
+        }
+        await this.port.setVerificationUrl("");
+        await this.runDeviceFlow();
+        return;
+      }
+      if (result === "pending") {
+        this.pollDeviceFlow(deviceCode, intervalMs, expiresAt);
+      } else if (result === "slow_down") {
+        this.pollDeviceFlow(deviceCode, intervalMs + SLOW_DOWN_STEP_MS, expiresAt);
+      } else {
+        // The rotated token first, tracked straight on from the poll: a teardown in between would
+        // otherwise find nothing in flight and lose the only valid key.
+        await this.track(this.applyToken(result));
+        await this.port.setVerificationUrl("");
+        this.port.log.info("Home Connect: signed in.");
+        await this.signedIn();
+      }
     }, intervalMs);
   }
 
@@ -771,8 +789,12 @@ export class AuthController {
     }
   }
 
-  /** After a successful sign-in: reset the episode flags, arm the refresh, wire the adapter. */
-  private async signedIn(): Promise<void> {
+  /**
+   * After a successful sign-in: reset the episode flags, arm the refresh, wire the adapter.
+   *
+   * @param behind whether the start chain runs on behind the caller instead of being waited for
+   */
+  private async signedIn(behind = false): Promise<void> {
     if (this.stopped) {
       // A sign-in completing after the teardown must not arm a timer or start the
       // whole start-up chain. (The host refuses `setInterval` while shutting down
@@ -789,7 +811,12 @@ export class AuthController {
     this.nextRefreshAllowed = 0;
     this.armRefreshTimer();
     await this.port.setProblem("");
-    await this.port.onSignedIn();
+    const started = this.port.onSignedIn();
+    if (behind) {
+      started.catch((e: unknown) => this.port.log.debug(`the start after the sign-in failed: ${errText(e)}`));
+      return;
+    }
+    await started;
   }
 
   /**
@@ -896,11 +923,25 @@ export class AuthController {
    *
    * @param fn the async unit to run
    */
-  private async guard(fn: () => Promise<unknown>): Promise<void> {
-    try {
-      await fn();
-    } catch (e) {
-      this.port.log.error(`auth task failed: ${errText(e)}`);
-    }
+  private guard(fn: () => Promise<unknown>): Promise<void> {
+    const run = async (): Promise<void> => {
+      try {
+        await fn();
+      } catch (e) {
+        this.port.log.error(`auth task failed: ${errText(e)}`);
+      }
+    };
+    return this.underway.follow(run());
+  }
+
+  /**
+   * Run work after a while. During a stop nothing is put off any more: js-controller refuses the timer with a warning.
+   *
+   * @param work the work, run under {@link guard}
+   * @param ms how long to wait
+   * @returns the timer, or undefined during a stop
+   */
+  private later(work: () => Promise<unknown>, ms: number): unknown {
+    return this.stopped ? undefined : this.port.setTimer(() => void this.guard(work), ms);
   }
 }

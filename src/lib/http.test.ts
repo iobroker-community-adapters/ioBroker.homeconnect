@@ -1,5 +1,14 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { postForm, getAccountJson, getJson, putJson, deleteJson, rateLimitText, retryAfterMs } from "./http";
+import {
+  postForm,
+  getAccountBytes,
+  getAccountJson,
+  getJson,
+  putJson,
+  deleteJson,
+  rateLimitText,
+  retryAfterMs,
+} from "./http";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -577,5 +586,27 @@ describe("getAccountJson", () => {
   it("reports a transport failure as status 0", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
     expect((await getAccountJson("https://eu.services.home-connect.com/x", "T")).status).toBe(0);
+  });
+});
+
+describe("getAccountBytes", () => {
+  const URL_ = "https://eu.services.home-connect.com/api/iddf/v1/iddf/HA-1";
+
+  it("hands over the bytes and the moment the headers came — the request budget counts from it", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(new Uint8Array([1, 2]), { status: 200 })));
+    const before = Date.now();
+    const res = await getAccountBytes(URL_, "TOK");
+    expect(res).toMatchObject({ status: 200, data: new Uint8Array([1, 2]), answeredStatus: 200 });
+    expect(res.answeredAt).toBeGreaterThanOrEqual(before);
+  });
+
+  it("stamps a refusal and a body that broke off after its headers, but no answer that never came", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 404 })));
+    expect(await getAccountBytes(URL_, "TOK")).toMatchObject({ status: 404, answeredStatus: 404 });
+    const broken = new ReadableStream({ start: c => c.error(new Error("reset")) });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(broken, { status: 200 })));
+    expect(await getAccountBytes(URL_, "TOK")).toMatchObject({ status: 0, answeredStatus: 200 });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
+    expect(await getAccountBytes(URL_, "TOK")).not.toHaveProperty("answeredAt");
   });
 });

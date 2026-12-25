@@ -82,6 +82,8 @@ export class RunClock {
   private readonly running = new Map<string, string>();
   /** The appliances without a program under way — nothing counts there. */
   private readonly resting = new Set<string>();
+  /** Whether the live connection is gone: then no counted time is shown. */
+  private held = false;
 
   /** @param port what the clock needs of its surroundings */
   public constructor(private readonly port: RunClockPort) {}
@@ -162,6 +164,29 @@ export class RunClock {
     for (const [place, reading] of this.readings) {
       if (place.startsWith(`${deviceId}|`)) {
         this.judge(deviceId, place.slice(deviceId.length + 1), reading);
+      }
+    }
+  }
+
+  /**
+   * The live connection to Home Connect went or came back. While it is gone nobody hears a pause or an end, and an
+   * outage changes no value but the reachability: the times stand. Once it is back they show the time that passed.
+   *
+   * @param on whether it is gone
+   */
+  public hold(on: boolean): void {
+    if (this.held === on) {
+      return;
+    }
+    this.held = on;
+    if (on) {
+      return;
+    }
+    for (const [place, reading] of this.readings) {
+      if (reading.since !== undefined) {
+        const at = place.indexOf("|");
+        const key = place.slice(at + 1);
+        this.port.show(place.slice(0, at), key, this.counted(key, reading));
       }
     }
   }
@@ -265,7 +290,9 @@ export class RunClock {
     const next = COUNT_STEP_MS - (passed % COUNT_STEP_MS);
     reading.timer = this.port.setTimer(() => {
       const seconds = this.counted(key, reading);
-      this.port.show(deviceId, key, seconds);
+      if (!this.held) {
+        this.port.show(deviceId, key, seconds);
+      }
       if (seconds > 0 || directionOf(key) === 1) {
         this.arm(deviceId, key, reading);
       }

@@ -1,0 +1,1301 @@
+{
+  "hcfixairconditioner-0001.options.fanSpeedPercentage": {
+    "id": "hcfixairconditioner-0001.options.fanSpeedPercentage",
+    "recorded": 50,
+    "unit": "%",
+    "file": "test/fixtures/inventory/AirConditioner.json"
+  },
+  "hcfixairconditioner-0001.options.setpointTemperature": {
+    "id": "hcfixairconditioner-0001.options.setpointTemperature",
+    "recorded": 25,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/AirConditioner.json"
+  },
+  "hcfixairconditioner-0001.settings.ambientLightBrightness": {
+    "id": "hcfixairconditioner-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/AirConditioner.json"
+  },
+  "hcfixcleaningrobot-0001.options.duration": {
+    "id": "hcfixcleaningrobot-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CleaningRobot.json"
+  },
+  "hcfixcleaningrobot-0001.options.finishInRelative": {
+    "id": "hcfixcleaningrobot-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CleaningRobot.json"
+  },
+  "hcfixcleaningrobot-0001.options.startInRelative": {
+    "id": "hcfixcleaningrobot-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CleaningRobot.json"
+  },
+  "hcfixcleaningrobot-0001.run.elapsedProgramTime": {
+    "id": "hcfixcleaningrobot-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CleaningRobot.json"
+  },
+  "hcfixcleaningrobot-0001.run.energyForecast": {
+    "id": "hcfixcleaningrobot-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CleaningRobot.json"
+  },
+  "hcfixcleaningrobot-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixcleaningrobot-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CleaningRobot.json"
+  },
+  "hcfixcleaningrobot-0001.run.programProgress": {
+    "id": "hcfixcleaningrobot-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CleaningRobot.json"
+  },
+  "hcfixcleaningrobot-0001.run.remainingProgramTime": {
+    "id": "hcfixcleaningrobot-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CleaningRobot.json"
+  },
+  "hcfixcleaningrobot-0001.run.waterForecast": {
+    "id": "hcfixcleaningrobot-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CleaningRobot.json"
+  },
+  "hcfixcleaningrobot-0001.settings.ambientLightBrightness": {
+    "id": "hcfixcleaningrobot-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CleaningRobot.json"
+  },
+  "hcfixcleaningrobot-0001.status.batteryLevel": {
+    "id": "hcfixcleaningrobot-0001.status.batteryLevel",
+    "recorded": 67,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CleaningRobot.json"
+  },
+  "hcfixcoffeemaker-0001.options.duration": {
+    "id": "hcfixcoffeemaker-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CoffeeMaker.json"
+  },
+  "hcfixcoffeemaker-0001.options.fillQuantity": {
+    "id": "hcfixcoffeemaker-0001.options.fillQuantity",
+    "recorded": 120,
+    "unit": "ml",
+    "file": "test/fixtures/inventory/CoffeeMaker.json"
+  },
+  "hcfixcoffeemaker-0001.options.finishInRelative": {
+    "id": "hcfixcoffeemaker-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CoffeeMaker.json"
+  },
+  "hcfixcoffeemaker-0001.options.startInRelative": {
+    "id": "hcfixcoffeemaker-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CoffeeMaker.json"
+  },
+  "hcfixcoffeemaker-0001.run.elapsedProgramTime": {
+    "id": "hcfixcoffeemaker-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CoffeeMaker.json"
+  },
+  "hcfixcoffeemaker-0001.run.energyForecast": {
+    "id": "hcfixcoffeemaker-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CoffeeMaker.json"
+  },
+  "hcfixcoffeemaker-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixcoffeemaker-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CoffeeMaker.json"
+  },
+  "hcfixcoffeemaker-0001.run.programProgress": {
+    "id": "hcfixcoffeemaker-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CoffeeMaker.json"
+  },
+  "hcfixcoffeemaker-0001.run.remainingProgramTime": {
+    "id": "hcfixcoffeemaker-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CoffeeMaker.json"
+  },
+  "hcfixcoffeemaker-0001.run.waterForecast": {
+    "id": "hcfixcoffeemaker-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CoffeeMaker.json"
+  },
+  "hcfixcoffeemaker-0001.settings.ambientLightBrightness": {
+    "id": "hcfixcoffeemaker-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CoffeeMaker.json"
+  },
+  "hcfixcookprocessor-0001.options.duration": {
+    "id": "hcfixcookprocessor-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CookProcessor.json"
+  },
+  "hcfixcookprocessor-0001.options.finishInRelative": {
+    "id": "hcfixcookprocessor-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CookProcessor.json"
+  },
+  "hcfixcookprocessor-0001.options.startInRelative": {
+    "id": "hcfixcookprocessor-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CookProcessor.json"
+  },
+  "hcfixcookprocessor-0001.run.elapsedProgramTime": {
+    "id": "hcfixcookprocessor-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CookProcessor.json"
+  },
+  "hcfixcookprocessor-0001.run.energyForecast": {
+    "id": "hcfixcookprocessor-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CookProcessor.json"
+  },
+  "hcfixcookprocessor-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixcookprocessor-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CookProcessor.json"
+  },
+  "hcfixcookprocessor-0001.run.programProgress": {
+    "id": "hcfixcookprocessor-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CookProcessor.json"
+  },
+  "hcfixcookprocessor-0001.run.remainingProgramTime": {
+    "id": "hcfixcookprocessor-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/CookProcessor.json"
+  },
+  "hcfixcookprocessor-0001.run.waterForecast": {
+    "id": "hcfixcookprocessor-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CookProcessor.json"
+  },
+  "hcfixcookprocessor-0001.settings.ambientLightBrightness": {
+    "id": "hcfixcookprocessor-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CookProcessor.json"
+  },
+  "hcfixcookprocessor-0001.settings.lightingBrightness": {
+    "id": "hcfixcookprocessor-0001.settings.lightingBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/CookProcessor.json"
+  },
+  "hcfixdishwasher-0001.history.*.duration": {
+    "id": "hcfixdishwasher-0001.history.latest.duration",
+    "computed": {
+      "difference": [
+        {
+          "sum": [
+            {
+              "recorded": 21,
+              "unit": "h",
+              "file": "test/fixtures/inventory/Dishwasher.json"
+            },
+            {
+              "recorded": 28,
+              "unit": "min",
+              "file": "test/fixtures/inventory/Dishwasher.json"
+            }
+          ]
+        },
+        {
+          "sum": [
+            {
+              "recorded": 19,
+              "unit": "h",
+              "file": "test/fixtures/inventory/Dishwasher.json"
+            },
+            {
+              "recorded": 31,
+              "unit": "min",
+              "file": "test/fixtures/inventory/Dishwasher.json"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "hcfixdishwasher-0001.options.duration": {
+    "id": "hcfixdishwasher-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dishwasher.json"
+  },
+  "hcfixdishwasher-0001.options.finishInRelative": {
+    "id": "hcfixdishwasher-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dishwasher.json"
+  },
+  "hcfixdishwasher-0001.options.startInRelative": {
+    "id": "hcfixdishwasher-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dishwasher.json"
+  },
+  "hcfixdishwasher-0001.run.elapsedProgramTime": {
+    "id": "hcfixdishwasher-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dishwasher.json"
+  },
+  "hcfixdishwasher-0001.run.energyForecast": {
+    "id": "hcfixdishwasher-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Dishwasher.json"
+  },
+  "hcfixdishwasher-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixdishwasher-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dishwasher.json"
+  },
+  "hcfixdishwasher-0001.run.programProgress": {
+    "id": "hcfixdishwasher-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Dishwasher.json"
+  },
+  "hcfixdishwasher-0001.run.remainingProgramTime": {
+    "id": "hcfixdishwasher-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dishwasher.json"
+  },
+  "hcfixdishwasher-0001.run.waterForecast": {
+    "id": "hcfixdishwasher-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Dishwasher.json"
+  },
+  "hcfixdishwasher-0001.settings.ambientLightBrightness": {
+    "id": "hcfixdishwasher-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Dishwasher.json"
+  },
+  "hcfixdryer-0001.history.*.duration": {
+    "id": "hcfixdryer-0001.history.fourthLatest.duration",
+    "recorded": 189,
+    "unit": "min",
+    "file": "test/fixtures/inventory/Dryer.json",
+    "encoded": {
+      "field": ["status", 7, "value"],
+      "encoding": "base64url",
+      "offset": 0,
+      "bytes": 2,
+      "order": "big"
+    }
+  },
+  "hcfixdryer-0001.options.duration": {
+    "id": "hcfixdryer-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.options.finishInRelative": {
+    "id": "hcfixdryer-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.options.startInRelative": {
+    "id": "hcfixdryer-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.run.connectedDryOriginalProgramTime": {
+    "id": "hcfixdryer-0001.run.connectedDryOriginalProgramTime",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.run.elapsedProgramTime": {
+    "id": "hcfixdryer-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.run.energyForecast": {
+    "id": "hcfixdryer-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixdryer-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.run.loadRecommendation": {
+    "id": "hcfixdryer-0001.run.loadRecommendation",
+    "recorded": 9000,
+    "unit": "g",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.run.programProgress": {
+    "id": "hcfixdryer-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.run.remainingProgramTime": {
+    "id": "hcfixdryer-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.run.waterForecast": {
+    "id": "hcfixdryer-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.settings.ambientLightBrightness": {
+    "id": "hcfixdryer-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.settings.brightness": {
+    "id": "hcfixdryer-0001.settings.brightness",
+    "recorded": 50,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Dryer.json"
+  },
+  "hcfixdryer-0001.statistics.*.runtime": {
+    "id": "hcfixdryer-0001.statistics.program31491.runtime",
+    "recorded": 473880,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Dryer.json",
+    "encoded": {
+      "field": ["status", 12, "value"],
+      "encoding": "base64",
+      "offset": 7,
+      "bytes": 4,
+      "order": "big"
+    }
+  },
+  "hcfixfreezer-0001.settings.ambientLightBrightness": {
+    "id": "hcfixfreezer-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Freezer.json"
+  },
+  "hcfixfreezer-0001.settings.doorAssistantTimeoutFreezer": {
+    "id": "hcfixfreezer-0001.settings.doorAssistantTimeoutFreezer",
+    "recorded": 1,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Freezer.json"
+  },
+  "hcfixfreezer-0001.settings.lightExternalBrightness": {
+    "id": "hcfixfreezer-0001.settings.lightExternalBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Freezer.json"
+  },
+  "hcfixfreezer-0001.settings.lightInternalBrightness": {
+    "id": "hcfixfreezer-0001.settings.lightInternalBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Freezer.json"
+  },
+  "hcfixfreezer-0001.settings.setpointTemperatureFreezer": {
+    "id": "hcfixfreezer-0001.settings.setpointTemperatureFreezer",
+    "recorded": -20,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/Freezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.ambientLightBrightness": {
+    "id": "hcfixfridgefreezer-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.bottleCoolerSetpointTemperature": {
+    "id": "hcfixfridgefreezer-0001.settings.bottleCoolerSetpointTemperature",
+    "recorded": 2,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.chillerCommonSetpointTemperature": {
+    "id": "hcfixfridgefreezer-0001.settings.chillerCommonSetpointTemperature",
+    "recorded": 2,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.chillerLeftSetpointTemperature": {
+    "id": "hcfixfridgefreezer-0001.settings.chillerLeftSetpointTemperature",
+    "recorded": 2,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.chillerRightSetpointTemperature": {
+    "id": "hcfixfridgefreezer-0001.settings.chillerRightSetpointTemperature",
+    "recorded": 2,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.doorAssistantTimeoutFreezer": {
+    "id": "hcfixfridgefreezer-0001.settings.doorAssistantTimeoutFreezer",
+    "recorded": 1,
+    "unit": "s",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.doorAssistantTimeoutFridge": {
+    "id": "hcfixfridgefreezer-0001.settings.doorAssistantTimeoutFridge",
+    "recorded": 1,
+    "unit": "s",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.lightExternalBrightness": {
+    "id": "hcfixfridgefreezer-0001.settings.lightExternalBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.lightInternalBrightness": {
+    "id": "hcfixfridgefreezer-0001.settings.lightInternalBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.setpointTemperatureFreezer": {
+    "id": "hcfixfridgefreezer-0001.settings.setpointTemperatureFreezer",
+    "recorded": -20,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.setpointTemperatureRefrigerator": {
+    "id": "hcfixfridgefreezer-0001.settings.setpointTemperatureRefrigerator",
+    "recorded": 4,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.wineCompartment2SetpointTemperature": {
+    "id": "hcfixfridgefreezer-0001.settings.wineCompartment2SetpointTemperature",
+    "recorded": 11,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.wineCompartment3SetpointTemperature": {
+    "id": "hcfixfridgefreezer-0001.settings.wineCompartment3SetpointTemperature",
+    "recorded": 11,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixfridgefreezer-0001.settings.wineCompartmentSetpointTemperature": {
+    "id": "hcfixfridgefreezer-0001.settings.wineCompartmentSetpointTemperature",
+    "recorded": 11,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/FridgeFreezer.json"
+  },
+  "hcfixhob-0001.options.duration": {
+    "id": "hcfixhob-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.options.finishInRelative": {
+    "id": "hcfixhob-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.options.startInRelative": {
+    "id": "hcfixhob-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.run.elapsedProgramTime": {
+    "id": "hcfixhob-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.run.energyForecast": {
+    "id": "hcfixhob-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixhob-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.run.programProgress": {
+    "id": "hcfixhob-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.run.remainingProgramTime": {
+    "id": "hcfixhob-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.run.waterForecast": {
+    "id": "hcfixhob-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.settings.alarmClock": {
+    "id": "hcfixhob-0001.settings.alarmClock",
+    "recorded": 600,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.settings.ambientLightBrightness": {
+    "id": "hcfixhob-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.settings.lightingBrightness": {
+    "id": "hcfixhob-0001.settings.lightingBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhood-0001.options.duration": {
+    "id": "hcfixhood-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixhood-0001.options.finishInRelative": {
+    "id": "hcfixhood-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixhood-0001.options.startInRelative": {
+    "id": "hcfixhood-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixhood-0001.run.elapsedProgramTime": {
+    "id": "hcfixhood-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixhood-0001.run.energyForecast": {
+    "id": "hcfixhood-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixhood-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixhood-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixhood-0001.run.programProgress": {
+    "id": "hcfixhood-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixhood-0001.run.remainingProgramTime": {
+    "id": "hcfixhood-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixhood-0001.run.waterForecast": {
+    "id": "hcfixhood-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixhood-0001.settings.ambientLightBrightness": {
+    "id": "hcfixhood-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixhood-0001.settings.colorTemperaturePercent": {
+    "id": "hcfixhood-0001.settings.colorTemperaturePercent",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixhood-0001.settings.lightingBrightness": {
+    "id": "hcfixhood-0001.settings.lightingBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hood.json"
+  },
+  "hcfixmicrowave-0001.options.duration": {
+    "id": "hcfixmicrowave-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.options.finishInRelative": {
+    "id": "hcfixmicrowave-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.options.setpointTemperature": {
+    "id": "hcfixmicrowave-0001.options.setpointTemperature",
+    "recorded": 230,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.options.startInRelative": {
+    "id": "hcfixmicrowave-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.run.elapsedProgramTime": {
+    "id": "hcfixmicrowave-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.run.energyForecast": {
+    "id": "hcfixmicrowave-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixmicrowave-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.run.programProgress": {
+    "id": "hcfixmicrowave-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.run.remainingProgramTime": {
+    "id": "hcfixmicrowave-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.run.waterForecast": {
+    "id": "hcfixmicrowave-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.settings.ambientLightBrightness": {
+    "id": "hcfixmicrowave-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.settings.lightingBrightness": {
+    "id": "hcfixmicrowave-0001.settings.lightingBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixmicrowave-0001.status.currentCavityTemperature": {
+    "id": "hcfixmicrowave-0001.status.currentCavityTemperature",
+    "recorded": 59,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/Microwave.json"
+  },
+  "hcfixoven-0001.options.duration": {
+    "id": "hcfixoven-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.options.finishInRelative": {
+    "id": "hcfixoven-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.options.setpointTemperature": {
+    "id": "hcfixoven-0001.options.setpointTemperature",
+    "recorded": 230,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.options.startInRelative": {
+    "id": "hcfixoven-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.run.elapsedProgramTime": {
+    "id": "hcfixoven-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.run.energyForecast": {
+    "id": "hcfixoven-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixoven-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.run.programProgress": {
+    "id": "hcfixoven-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.run.remainingProgramTime": {
+    "id": "hcfixoven-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.run.waterForecast": {
+    "id": "hcfixoven-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.settings.alarmClock": {
+    "id": "hcfixoven-0001.settings.alarmClock",
+    "recorded": 600,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.settings.ambientLightBrightness": {
+    "id": "hcfixoven-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.settings.lightingBrightness": {
+    "id": "hcfixoven-0001.settings.lightingBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixoven-0001.status.currentCavityTemperature": {
+    "id": "hcfixoven-0001.status.currentCavityTemperature",
+    "recorded": 59,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/Oven.json"
+  },
+  "hcfixrefrigerator-0001.settings.ambientLightBrightness": {
+    "id": "hcfixrefrigerator-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Refrigerator.json"
+  },
+  "hcfixrefrigerator-0001.settings.bottleCoolerSetpointTemperature": {
+    "id": "hcfixrefrigerator-0001.settings.bottleCoolerSetpointTemperature",
+    "recorded": 2,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/Refrigerator.json"
+  },
+  "hcfixrefrigerator-0001.settings.chillerCommonSetpointTemperature": {
+    "id": "hcfixrefrigerator-0001.settings.chillerCommonSetpointTemperature",
+    "recorded": 2,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/Refrigerator.json"
+  },
+  "hcfixrefrigerator-0001.settings.chillerLeftSetpointTemperature": {
+    "id": "hcfixrefrigerator-0001.settings.chillerLeftSetpointTemperature",
+    "recorded": 2,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/Refrigerator.json"
+  },
+  "hcfixrefrigerator-0001.settings.chillerRightSetpointTemperature": {
+    "id": "hcfixrefrigerator-0001.settings.chillerRightSetpointTemperature",
+    "recorded": 2,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/Refrigerator.json"
+  },
+  "hcfixrefrigerator-0001.settings.doorAssistantTimeoutFridge": {
+    "id": "hcfixrefrigerator-0001.settings.doorAssistantTimeoutFridge",
+    "recorded": 1,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Refrigerator.json"
+  },
+  "hcfixrefrigerator-0001.settings.lightExternalBrightness": {
+    "id": "hcfixrefrigerator-0001.settings.lightExternalBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Refrigerator.json"
+  },
+  "hcfixrefrigerator-0001.settings.lightInternalBrightness": {
+    "id": "hcfixrefrigerator-0001.settings.lightInternalBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Refrigerator.json"
+  },
+  "hcfixrefrigerator-0001.settings.setpointTemperatureRefrigerator": {
+    "id": "hcfixrefrigerator-0001.settings.setpointTemperatureRefrigerator",
+    "recorded": 4,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/Refrigerator.json"
+  },
+  "hcfixwarmingdrawer-0001.options.duration": {
+    "id": "hcfixwarmingdrawer-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WarmingDrawer.json"
+  },
+  "hcfixwarmingdrawer-0001.options.finishInRelative": {
+    "id": "hcfixwarmingdrawer-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WarmingDrawer.json"
+  },
+  "hcfixwarmingdrawer-0001.options.startInRelative": {
+    "id": "hcfixwarmingdrawer-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WarmingDrawer.json"
+  },
+  "hcfixwarmingdrawer-0001.run.elapsedProgramTime": {
+    "id": "hcfixwarmingdrawer-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WarmingDrawer.json"
+  },
+  "hcfixwarmingdrawer-0001.run.energyForecast": {
+    "id": "hcfixwarmingdrawer-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WarmingDrawer.json"
+  },
+  "hcfixwarmingdrawer-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixwarmingdrawer-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WarmingDrawer.json"
+  },
+  "hcfixwarmingdrawer-0001.run.programProgress": {
+    "id": "hcfixwarmingdrawer-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WarmingDrawer.json"
+  },
+  "hcfixwarmingdrawer-0001.run.remainingProgramTime": {
+    "id": "hcfixwarmingdrawer-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WarmingDrawer.json"
+  },
+  "hcfixwarmingdrawer-0001.run.waterForecast": {
+    "id": "hcfixwarmingdrawer-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WarmingDrawer.json"
+  },
+  "hcfixwarmingdrawer-0001.settings.ambientLightBrightness": {
+    "id": "hcfixwarmingdrawer-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WarmingDrawer.json"
+  },
+  "hcfixwarmingdrawer-0001.settings.lightingBrightness": {
+    "id": "hcfixwarmingdrawer-0001.settings.lightingBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WarmingDrawer.json"
+  },
+  "hcfixwasher-0001.history.*.duration": {
+    "id": "hcfixwasher-0001.history.sixthLatest.duration",
+    "recorded": 189,
+    "unit": "min",
+    "file": "test/fixtures/inventory/Washer.json",
+    "encoded": {
+      "field": ["status", 7, "value"],
+      "encoding": "base64url",
+      "offset": 0,
+      "bytes": 2,
+      "order": "big"
+    }
+  },
+  "hcfixwasher-0001.options.duration": {
+    "id": "hcfixwasher-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.options.finishInRelative": {
+    "id": "hcfixwasher-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.options.startInRelative": {
+    "id": "hcfixwasher-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.run.elapsedProgramTime": {
+    "id": "hcfixwasher-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.run.energyForecast": {
+    "id": "hcfixwasher-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixwasher-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.run.loadRecommendation": {
+    "id": "hcfixwasher-0001.run.loadRecommendation",
+    "recorded": 9000,
+    "unit": "g",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.run.programProgress": {
+    "id": "hcfixwasher-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.run.remainingProgramTime": {
+    "id": "hcfixwasher-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.run.waterForecast": {
+    "id": "hcfixwasher-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.settings.ambientLightBrightness": {
+    "id": "hcfixwasher-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.settings.brightness": {
+    "id": "hcfixwasher-0001.settings.brightness",
+    "recorded": 50,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.settings.iDos1BaseLevel": {
+    "id": "hcfixwasher-0001.settings.iDos1BaseLevel",
+    "recorded": 97,
+    "unit": "ml",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.settings.iDos2BaseLevel": {
+    "id": "hcfixwasher-0001.settings.iDos2BaseLevel",
+    "recorded": 97,
+    "unit": "ml",
+    "file": "test/fixtures/inventory/Washer.json"
+  },
+  "hcfixwasher-0001.statistics.*.runtime": {
+    "id": "hcfixwasher-0001.statistics.program31491.runtime",
+    "recorded": 473880,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Washer.json",
+    "encoded": {
+      "field": ["status", 12, "value"],
+      "encoding": "base64",
+      "offset": 7,
+      "bytes": 4,
+      "order": "big"
+    }
+  },
+  "hcfixwasherdryer-0001.counters.detergentAllConsumed": {
+    "id": "hcfixwasherdryer-0001.counters.detergentAllConsumed",
+    "recorded": 7372,
+    "unit": "ml",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.counters.programAllEnergyConsumed": {
+    "id": "hcfixwasherdryer-0001.counters.programAllEnergyConsumed",
+    "recorded": 140320,
+    "unit": "Wh",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.counters.programAllTimeEffective": {
+    "id": "hcfixwasherdryer-0001.counters.programAllTimeEffective",
+    "recorded": 2096520,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.counters.programAllWaterConsumed": {
+    "id": "hcfixwasherdryer-0001.counters.programAllWaterConsumed",
+    "recorded": 12340000,
+    "unit": "ml",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.counters.softenerAllConsumed": {
+    "id": "hcfixwasherdryer-0001.counters.softenerAllConsumed",
+    "recorded": 5609,
+    "unit": "ml",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.history.*.detergent": {
+    "id": "hcfixwasherdryer-0001.history.latest.detergent",
+    "recorded": 59,
+    "unit": "ml",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.history.*.duration": {
+    "id": "hcfixwasherdryer-0001.history.latest.duration",
+    "computed": {
+      "difference": [
+        {
+          "sum": [
+            {
+              "recorded": 7,
+              "unit": "h",
+              "file": "test/fixtures/inventory/WasherDryer.json"
+            },
+            {
+              "recorded": 53,
+              "unit": "min",
+              "file": "test/fixtures/inventory/WasherDryer.json"
+            }
+          ]
+        },
+        {
+          "sum": [
+            {
+              "recorded": 6,
+              "unit": "h",
+              "file": "test/fixtures/inventory/WasherDryer.json"
+            },
+            {
+              "recorded": 8,
+              "unit": "min",
+              "file": "test/fixtures/inventory/WasherDryer.json"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "hcfixwasherdryer-0001.history.*.energy": {
+    "id": "hcfixwasherdryer-0001.history.latest.energy",
+    "recorded": 462,
+    "unit": "Wh",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.history.*.softener": {
+    "id": "hcfixwasherdryer-0001.history.latest.softener",
+    "recorded": 35,
+    "unit": "ml",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.history.*.water": {
+    "id": "hcfixwasherdryer-0001.history.latest.water",
+    "recorded": 84000,
+    "unit": "ml",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.options.duration": {
+    "id": "hcfixwasherdryer-0001.options.duration",
+    "recorded": 1200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.options.finishInRelative": {
+    "id": "hcfixwasherdryer-0001.options.finishInRelative",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.options.startInRelative": {
+    "id": "hcfixwasherdryer-0001.options.startInRelative",
+    "recorded": 1800,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.run.connectedDryOriginalProgramTime": {
+    "id": "hcfixwasherdryer-0001.run.connectedDryOriginalProgramTime",
+    "recorded": 13200,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.run.elapsedProgramTime": {
+    "id": "hcfixwasherdryer-0001.run.elapsedProgramTime",
+    "recorded": 299,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.run.energyForecast": {
+    "id": "hcfixwasherdryer-0001.run.energyForecast",
+    "recorded": 58,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixwasherdryer-0001.run.estimatedTotalProgramTime",
+    "recorded": 3060,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.run.loadRecommendation": {
+    "id": "hcfixwasherdryer-0001.run.loadRecommendation",
+    "recorded": 9000,
+    "unit": "g",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.run.programProgress": {
+    "id": "hcfixwasherdryer-0001.run.programProgress",
+    "recorded": 87,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.run.remainingProgramTime": {
+    "id": "hcfixwasherdryer-0001.run.remainingProgramTime",
+    "recorded": 2940,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.run.waterForecast": {
+    "id": "hcfixwasherdryer-0001.run.waterForecast",
+    "recorded": 49,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.settings.ambientLightBrightness": {
+    "id": "hcfixwasherdryer-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.settings.brightness": {
+    "id": "hcfixwasherdryer-0001.settings.brightness",
+    "recorded": 50,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.settings.iDos1BaseLevel": {
+    "id": "hcfixwasherdryer-0001.settings.iDos1BaseLevel",
+    "recorded": 97,
+    "unit": "ml",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.settings.iDos2BaseLevel": {
+    "id": "hcfixwasherdryer-0001.settings.iDos2BaseLevel",
+    "recorded": 97,
+    "unit": "ml",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryer-0001.statistics.*.runtime": {
+    "id": "hcfixwasherdryer-0001.statistics.auto30.runtime",
+    "recorded": 473880,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryer.json",
+    "encoded": {
+      "field": ["status", 20, "value"],
+      "encoding": "base64",
+      "offset": 7,
+      "bytes": 4,
+      "order": "big"
+    }
+  },
+  "hcfixwasherdryer-0001.status.remoteControlStartAllowedSince": {
+    "id": "hcfixwasherdryer-0001.status.remoteControlStartAllowedSince",
+    "recorded": 7565,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwinecooler-0001.settings.ambientLightBrightness": {
+    "id": "hcfixwinecooler-0001.settings.ambientLightBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WineCooler.json"
+  },
+  "hcfixwinecooler-0001.settings.lightExternalBrightness": {
+    "id": "hcfixwinecooler-0001.settings.lightExternalBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WineCooler.json"
+  },
+  "hcfixwinecooler-0001.settings.lightInternalBrightness": {
+    "id": "hcfixwinecooler-0001.settings.lightInternalBrightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/WineCooler.json"
+  },
+  "hcfixwinecooler-0001.settings.wineCompartment2SetpointTemperature": {
+    "id": "hcfixwinecooler-0001.settings.wineCompartment2SetpointTemperature",
+    "recorded": 11,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/WineCooler.json"
+  },
+  "hcfixwinecooler-0001.settings.wineCompartment3SetpointTemperature": {
+    "id": "hcfixwinecooler-0001.settings.wineCompartment3SetpointTemperature",
+    "recorded": 11,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/WineCooler.json"
+  },
+  "hcfixwinecooler-0001.settings.wineCompartmentSetpointTemperature": {
+    "id": "hcfixwinecooler-0001.settings.wineCompartmentSetpointTemperature",
+    "recorded": 11,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/WineCooler.json"
+  }
+}

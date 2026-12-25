@@ -202,6 +202,60 @@
           "uk": "Докладніше",
           "zh-cn": "详情"
         }
+      },
+      {
+        "condition": {
+          "operand": "and",
+          "rules": [
+            "oldVersion<2.0.0",
+            "newVersion>=2.0.0"
+          ]
+        },
+        "title": {
+          "en": "Recording with sql: restart it once",
+          "de": "Aufzeichnung mit sql: einmal neu starten",
+          "ru": "Запись через sql: один перезапуск",
+          "pt": "Registo com sql: reiniciar uma vez",
+          "nl": "Registratie met sql: één keer herstarten",
+          "fr": "Enregistrement avec sql : redémarrer une fois",
+          "it": "Registrazione con sql: riavviare una volta",
+          "es": "Registro con sql: reiniciar una vez",
+          "pl": "Zapis przez sql: jeden restart",
+          "uk": "Запис через sql: один перезапуск",
+          "zh-cn": "使用 sql 记录：请重启一次"
+        },
+        "text": {
+          "en": "If you record with the sql adapter, restart it once after the update.",
+          "de": "Wer mit dem sql-Adapter aufzeichnet, startet ihn nach dem Update einmal neu.",
+          "ru": "Если вы ведёте запись через адаптер sql, перезапустите его один раз после обновления.",
+          "pt": "Se grava com o adaptador sql, reinicie-o uma vez após a atualização.",
+          "nl": "Als je met de sql-adapter registreert, herstart die dan één keer na de update.",
+          "fr": "Si vous enregistrez avec l’adaptateur sql, redémarrez-le une fois après la mise à jour.",
+          "it": "Se registri con l’adattatore sql, riavvialo una volta dopo l’aggiornamento.",
+          "es": "Si registras con el adaptador sql, reinícialo una vez después de la actualización.",
+          "pl": "Jeśli zapisujesz dane adapterem sql, uruchom go raz ponownie po aktualizacji.",
+          "uk": "Якщо ви ведете запис через адаптер sql, перезапустіть його один раз після оновлення.",
+          "zh-cn": "如果使用 sql 适配器记录数据，请在更新后将其重启一次。"
+        },
+        "level": "warn",
+        "buttons": [
+          "agree",
+          "cancel"
+        ],
+        "link": "https://github.com/iobroker-community-adapters/ioBroker.homeconnect/blob/master/docs/en/README.md#updating-from-1x",
+        "linkText": {
+          "en": "Details",
+          "de": "Details",
+          "ru": "Подробнее",
+          "pt": "Detalhes",
+          "nl": "Details",
+          "fr": "Détails",
+          "it": "Dettagli",
+          "es": "Detalles",
+          "pl": "Szczegóły",
+          "uk": "Докладніше",
+          "zh-cn": "详情"
+        }
       }
     ],
     "nogit": true

@@ -242,6 +242,7 @@ vi.mock("@iobroker/adapter-core", async () => {
 });
 
 const httpMock = vi.hoisted(() => ({
+  getAccountBytes: vi.fn(),
   getAccountJson: vi.fn(),
   getJson: vi.fn(),
   putJson: vi.fn(),
@@ -272,6 +273,7 @@ import * as mainModule from "./main";
 import { APP_CLIENT_ID } from "./lib/app-client";
 import { AppSignInError } from "./lib/auth-controller";
 import type { JsonResult, rateLimitText, spokenDuration } from "./lib/http";
+import { ApplianceSync, type AdapterPort } from "./lib/appliance-sync";
 import type { WriteRequest } from "./lib/command-dispatch";
 import type * as ApiLimits from "./lib/api-limits";
 
@@ -305,6 +307,8 @@ interface FakeSync {
   markAllUnreachable: ReturnType<typeof vi.fn>;
   stop: ReturnType<typeof vi.fn>;
   handleStreamEvent: ReturnType<typeof vi.fn>;
+  noteStream: ReturnType<typeof vi.fn>;
+  settled: ReturnType<typeof vi.fn>;
   handleWrite: ReturnType<typeof vi.fn>;
   noteUnsupportedProgram: ReturnType<typeof vi.fn>;
   noteNotReady: ReturnType<typeof vi.fn>;
@@ -319,6 +323,7 @@ interface FakeAuthCtl {
   refreshNow: ReturnType<typeof vi.fn>;
   persistPendingToken: ReturnType<typeof vi.fn>;
   settle: ReturnType<typeof vi.fn>;
+  settled: ReturnType<typeof vi.fn>;
   appSignInLink: ReturnType<typeof vi.fn>;
   completeAppSignIn: ReturnType<typeof vi.fn>;
   tokenInfo: ReturnType<typeof vi.fn>;
@@ -424,6 +429,8 @@ function setup(config: Record<string, unknown> = {}): Ctx {
       markAllUnreachable: vi.fn(() => Promise.resolve(undefined)),
       stop: vi.fn(),
       handleStreamEvent: vi.fn(),
+      noteStream: vi.fn(),
+      settled: vi.fn(() => Promise.resolve(undefined)),
       handleWrite: vi.fn(() => Promise.resolve(undefined)),
       noteUnsupportedProgram: vi.fn(),
       noteNotReady: vi.fn(),
@@ -449,6 +456,7 @@ function setup(config: Record<string, unknown> = {}): Ctx {
       refreshNow: vi.fn(() => Promise.resolve(false)),
       persistPendingToken: vi.fn(() => Promise.resolve(undefined)),
       settle: vi.fn(() => Promise.resolve(undefined)),
+      settled: vi.fn(() => Promise.resolve(undefined)),
       appSignInLink: vi.fn(() => Promise.resolve("https://api.home-connect.com/security/oauth/authorize?x=1")),
       completeAppSignIn: vi.fn(() => Promise.resolve("Signed in to Home Connect.")),
       tokenInfo: vi.fn(() => undefined),
@@ -956,6 +964,17 @@ describe("Homeconnect sign-in wiring", () => {
     (deps.onConnected as (c: boolean) => void)(false);
     await settle();
     expect(ctx.i.states.get("info.connection")).toEqual({ val: false, ack: true });
+  });
+
+  it("tells the appliances when the live connection goes and comes back: nothing is counted on meanwhile", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    await ctx.auths[0].port.onSignedIn();
+    const onConnected = ctx.streams[0].deps.onConnected as (c: boolean) => void;
+    onConnected(true);
+    onConnected(false);
+    onConnected(true);
+    expect(ctx.syncs[0].noteStream.mock.calls).toEqual([[true], [false], [true]]);
   });
 
   it("info.connection has one owner: a token refresh cannot turn a dead stream green", async () => {
@@ -2632,6 +2651,73 @@ describe("Homeconnect onUnload", () => {
     await ctx.auths[0].port.onSignedIn();
     await settle();
     expect(ctx.i.subscribeStatesAsync).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    // stop during … → … must not run any more
+    ["the translations", "I18n.init", "getObjectListAsync"],
+    ["an open move", "getObjectListAsync", "readOwnObjects"],
+    ["the read of its own tree", "readOwnStates", "findDataFolder"],
+    ["the move of the stored login", "moveSessionToFile", "refreshManifestObjects"],
+  ])("ends the start at its next step when the stop comes during %s", async (_case, during, next) => {
+    const ctx = setup();
+    const i = ctx.i as unknown as Record<string, (...args: unknown[]) => unknown>;
+    let called = false;
+    const stopIn = (real: (...args: unknown[]) => unknown) => {
+      let stopped = false;
+      return (...args: unknown[]): unknown => {
+        if (!stopped) {
+          stopped = true;
+          ctx.i.onUnload(() => (called = true));
+        }
+        return real.apply(ctx.i, args);
+      };
+    };
+    if (during === "I18n.init") {
+      const core = (await import("@iobroker/adapter-core")) as unknown as { I18n: { init: ReturnType<typeof vi.fn> } };
+      core.I18n.init.mockImplementationOnce(stopIn(() => undefined));
+    } else {
+      i[during] = stopIn(i[during]);
+    }
+    const after = vi.fn(i[next]);
+    i[next] = after;
+    await ctx.i.onReady();
+    await settle();
+    expect(after).not.toHaveBeenCalled();
+    expect(called).toBe(true);
+  });
+
+  it("turns nothing on when the sign-in ends during the stop", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    const done = new Promise<void>(resolve => ctx.i.onUnload(() => resolve()));
+    await (ctx.auths[0].port.setConnected as (c: boolean) => Promise<void>)(true);
+    await done;
+    const values = [...ctx.i.setState.mock.calls, ...ctx.i.setStateChangedAsync.mock.calls]
+      .filter(([id]) => id === "auth.signedIn")
+      .map(([, state]) => (state as { val: unknown }).val);
+    expect(values).not.toContain(true);
+  });
+
+  it.each([
+    ["an event is still being written", "settled"],
+    ["a user's write is still on its way", "handleWrite"],
+  ] as const)("calls back only once nothing is underway: %s", async (_case, name) => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    let finish = (): void => undefined;
+    ctx.syncs[0][name].mockImplementation(() => new Promise<void>(resolve => (finish = resolve)));
+    (ctx.i as unknown as { onStateChange(id: string, state: object): void }).onStateChange(
+      "homeconnect.0.oven.settings.childLock",
+      { val: true, ack: false },
+    );
+    const cb = vi.fn();
+    ctx.i.onUnload(cb);
+    await settle();
+    expect(cb).not.toHaveBeenCalled();
+    finish();
+    await settle();
+    expect(cb).toHaveBeenCalledTimes(1);
   });
 
   it("resets auth.signedIn — a stopped instance must not report itself signed in", async () => {
@@ -4418,6 +4504,56 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     expect(ctx.i.setState).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["a read-only state", false],
+    ["a writable state", true],
+  ])("writes the second of two opposite values that come in the same moment — %s", async (_case, write) => {
+    const ctx = setup();
+    const id = "wm-1.events.programFinished";
+    ctx.i.objects.set(id, { type: "state", common: { write }, native: {} });
+    ctx.i.states.set(id, { val: false, ack: true });
+    await ctx.i.onReady();
+    const port = ctx.syncs[0].port as unknown as {
+      setStateChanged(id: string, state: Record<string, unknown>): Promise<unknown>;
+    };
+    // the database compares and answers later
+    const changed = ctx.i.setStateChangedAsync.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    ctx.i.setState.mockImplementation(async (at: string, state: unknown) => {
+      await new Promise(resolve => setImmediate(resolve));
+      ctx.i.states.set(at, state as { val: unknown; ack: boolean });
+    });
+    ctx.i.setStateChangedAsync.mockImplementation(async (at: string, state: { val: unknown }) => {
+      const same = ctx.i.states.get(at)?.val === state.val;
+      await new Promise(resolve => setImmediate(resolve));
+      return same ? undefined : changed(at, state);
+    });
+    await Promise.all([true, false].map(val => port.setStateChanged(id, { val, ack: true })));
+    expect(ctx.i.states.get(id)?.val).toBe(false);
+    // the third one comes when the first is through and the second still on its way
+    const [first, second] = [true, false].map(val => port.setStateChanged(id, { val, ack: true }));
+    await first;
+    await Promise.all([second, port.setStateChanged(id, { val: true, ack: true })]);
+    expect(ctx.i.states.get(id)?.val).toBe(true);
+    // nothing is left of the turn: the next value goes out as ever
+    expect((ctx.i as unknown as { stateWrites: Map<string, unknown> }).stateWrites.size).toBe(0);
+  });
+
+  it("writes a value although the write before it failed", async () => {
+    const ctx = setup();
+    const id = "wm-1.status.running";
+    ctx.i.objects.set(id, { type: "state", common: { write: false }, native: {} });
+    await ctx.i.onReady();
+    const port = ctx.syncs[0].port as unknown as {
+      setStateChanged(id: string, state: Record<string, unknown>): Promise<unknown>;
+    };
+    ctx.i.setState.mockImplementationOnce(() => Promise.reject(new Error("db down")));
+    const [first, second] = await Promise.allSettled(
+      [true, true].map(val => port.setStateChanged(id, { val, ack: true })),
+    );
+    expect([first.status, second.status]).toEqual(["rejected", "fulfilled"]);
+    expect(ctx.i.states.get(id)).toEqual({ val: true, ack: true });
+  });
+
   it("writes everything when the own tree could not be read", async () => {
     const ctx = setup();
     await ctx.i.onReady();
@@ -4707,7 +4843,7 @@ describe("Homeconnect app access (beta)", () => {
   });
 
   describe("the account services of the app", () => {
-    type Calls = { favorites(): Promise<unknown> } | undefined;
+    type Calls = { favorites(): Promise<unknown>; description(haId: string): Promise<unknown> } | undefined;
     const servicesOf = (ctx: Ctx): Calls => (ctx.syncs[0].port.services as () => Calls)();
     const answer = (status: number, data?: unknown): JsonResult => ({
       status,
@@ -4718,6 +4854,40 @@ describe("Homeconnect app access (beta)", () => {
     beforeEach(() => {
       httpMock.getAccountJson.mockReset();
       httpMock.getAccountJson.mockResolvedValue(answer(200, []));
+      httpMock.getAccountBytes.mockReset();
+      httpMock.getAccountBytes.mockResolvedValue({ status: 404 });
+      vi.useFakeTimers();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("sends the next request a second after the answer, holds back no read of the API and says nothing of it", async () => {
+      const ctx = setup(APP_SETTINGS);
+      await ctx.i.onReady();
+      ctx.i.log.info.mockClear();
+      httpMock.getJson.mockClear();
+      // The first answer takes 400 ms: the second counts from it, not from the send.
+      httpMock.getAccountJson.mockImplementationOnce(
+        () =>
+          new Promise(resolve =>
+            globalThis.setTimeout(
+              () => resolve({ ...answer(200, []), answeredAt: Date.now(), answeredStatus: 200 }),
+              400,
+            ),
+          ),
+      );
+      const services = servicesOf(ctx);
+      const both = Promise.all([services?.favorites(), services?.description("HA-1")]);
+      const reads = Promise.all([ctx.i.apiGet("/api/a"), ctx.i.apiGet("/api/b"), ctx.i.apiGet("/api/c")]);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(httpMock.getAccountJson).toHaveBeenCalledTimes(1);
+      expect(httpMock.getJson).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(httpMock.getAccountBytes).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(httpMock.getAccountBytes).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await Promise.all([both, reads]);
+      expect(ctx.i.log.info.mock.calls.filter(([m]) => String(m).includes("holds"))).toEqual([]);
     });
 
     it("asks the services host with the app access's token", async () => {
@@ -4744,7 +4914,9 @@ describe("Homeconnect app access (beta)", () => {
         auth.accessToken = "AT2";
         return Promise.resolve(answer(401));
       });
-      await expect(servicesOf(ctx)?.favorites()).resolves.toEqual([]);
+      const favorites = servicesOf(ctx)?.favorites();
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(favorites).resolves.toEqual([]);
       expect(httpMock.getAccountJson.mock.calls.map(c => c[1])).toEqual(["AT", "AT2"]);
       expect(auth.refreshNow).not.toHaveBeenCalled();
     });
@@ -4753,8 +4925,11 @@ describe("Homeconnect app access (beta)", () => {
       httpMock.getAccountJson.mockResolvedValue(answer(401));
       const ctx = setup(APP_SETTINGS);
       await ctx.i.onReady();
-      await servicesOf(ctx)?.favorites();
-      await servicesOf(ctx)?.favorites();
+      const twice = Promise.all([servicesOf(ctx)?.favorites(), servicesOf(ctx)?.favorites()]);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await twice;
+      // Each asked both regions, none twice.
+      expect(httpMock.getAccountJson).toHaveBeenCalledTimes(4);
       expect(ctx.auths[0].refreshNow).not.toHaveBeenCalled();
     });
 
@@ -4950,5 +5125,339 @@ describe("Homeconnect files of the instance (camera pictures)", () => {
       new Error("full"),
     );
     expect(await port.writeOwnFile("a.jpg", new Uint8Array([1]))).toBe(false);
+  });
+});
+
+describe("a stop at any moment", () => {
+  afterEach(() => {
+    limitsMock.widen = 1;
+  });
+
+  /** Every database call of the adapter; the second half writes. */
+  const READS = ["getStateAsync", "getObjectAsync", "getStatesAsync", "getObjectListAsync", "getAdapterObjectsAsync"];
+  READS.push("getForeignObjectsAsync", "getForeignObjectAsync", "getForeignStatesAsync");
+  const WRITES = ["setState", "setStateChangedAsync", "extendObject", "setForeignObject", "extendForeignObjectAsync"];
+  WRITES.push("setObjectNotExistsAsync", "setForeignStateAsync", "delObjectAsync", "delForeignObjectAsync");
+
+  const tick = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
+
+  /** What one start with a stop in it showed. */
+  interface Run {
+    /** How many database calls the whole run made. */
+    calls: number;
+    /** The writes that reached the database after the unload callback. */
+    late: string[];
+    /** The markers that were green at the end. */
+    green: string[];
+    /** Whether the stop came: the requests' pacing lets the number of calls differ by a few from run to run. */
+    stopped: boolean;
+    /** Whether the start had read its own states: before that it knows no marker, the next start turns them off. */
+    read: boolean;
+  }
+
+  /**
+   * One start on the tree an older version left — a device under its old id, the numbered history, a datapoint of an
+   * old channel, both markers and the appliance green as after a crash — with the real appliance sync behind it.
+   *
+   * @param stopAt the database call the stop comes with; 0 for none
+   * @param behind whether the chain after the sign-in runs on behind the start, as after a sign-in in the panel
+   * @param live whether the start is over before the first counted call, and events and a user's write come in
+   * @returns what it showed
+   */
+  async function startAndStop(stopAt: number, behind: boolean, live: boolean): Promise<Run> {
+    limitsMock.widen = 1000;
+    const base = "/api/homeappliances";
+    const answers: Record<string, unknown> = {
+      [base]: {
+        homeappliances: [{ haId: "HA-1", name: "Wt", type: "WasherDryer", enumber: "WN54C2A40/01", connected: true }],
+      },
+      [`${base}/HA-1/status`]: {
+        status: [{ key: "BSH.Common.Status.DoorState", value: "BSH.Common.EnumType.DoorState.Open" }],
+      },
+      [`${base}/HA-1/settings`]: { settings: [{ key: "BSH.Common.Setting.ChildLock", value: false }] },
+    };
+    httpMock.getJson.mockImplementation((_base: string, path: string) =>
+      Promise.resolve(path in answers ? okResult(answers[path]) : failResult(404)),
+    );
+    const ctx = setup();
+    const i = ctx.i as unknown as Record<string, unknown> & typeof ctx.i;
+    delete i.makeSync;
+    i.makeSync = (port: AdapterPort): ApplianceSync => new ApplianceSync(port);
+    const make = i.makeAuthController as (...args: unknown[]) => FakeAuthCtl;
+    i.makeAuthController = (...args: unknown[]) => {
+      const auth = make(...args);
+      auth.start.mockImplementation(async () => {
+        await (auth.port.setConnected as (c: boolean) => Promise<void>)(true);
+        const chain = (auth.port.onSignedIn as () => Promise<void>)();
+        if (!behind) {
+          await chain;
+        }
+      });
+      return auth;
+    };
+
+    const number = { type: "number", role: "value", read: true, write: false };
+    const text = { type: "string", role: "text", read: true, write: false };
+    const seed: Record<string, [string, Record<string, unknown>, Record<string, unknown>]> = {
+      waschtrockner: ["device", { name: "Wt" }, { haId: "HA-1", type: "WasherDryer", enumber: "WN54C2A40/01" }],
+      "waschtrockner.info": ["channel", { name: "info" }, {}],
+      "waschtrockner.info.reachable": ["state", { name: "reachable", type: "boolean", role: "indicator" }, {}],
+      "waschtrockner.history": ["channel", { name: "history" }, {}],
+      "waschtrockner.history.program1": ["state", { name: "Program 1", ...text }, {}],
+      "waschtrockner.history.duration1": ["state", { name: "Duration 1", ...number }, {}],
+      "waschtrockner.lastRun": ["channel", { name: "lastRun" }, {}],
+      "waschtrockner.lastRun.energy": ["state", { name: "Energy", ...number }, {}],
+      "waschtrockner.status": ["channel", { name: "status" }, {}],
+      "waschtrockner.status.remainingProgramTime": [
+        "state",
+        { name: "Remaining", ...number, unit: "seconds" },
+        { bshKey: "BSH.Common.Option.RemainingProgramTime" },
+      ],
+    };
+    for (const [id, [type, common, native]] of Object.entries(seed)) {
+      i.objects.set(id, { type, common, native });
+    }
+    i.states.set("info.connection", { val: true, ack: true });
+    i.states.set("auth.signedIn", { val: true, ack: true });
+    i.states.set("waschtrockner.info.reachable", { val: true, ack: true });
+    i.states.set("waschtrockner.history.program1", { val: "cotton", ack: true });
+    i.states.set("waschtrockner.status.remainingProgramTime", { val: 60, ack: true });
+    const foreign = i.getForeignObjectsAsync as (pattern: string) => Promise<Record<string, unknown>>;
+    i.getForeignObjectsAsync = async (pattern: string, type?: string): Promise<Record<string, unknown>> =>
+      pattern.startsWith("homeconnect.0.")
+        ? structuredClone(
+            Object.fromEntries(
+              [...i.objects].filter(([, o]) => o.type === (type ?? "state")).map(([k, o]) => [`homeconnect.0.${k}`, o]),
+            ),
+          )
+        : foreign(pattern);
+
+    const run: Run = { calls: 0, late: [], green: [], stopped: false, read: false };
+    let [called, counting] = [false, !live];
+    let made = 0;
+    const stop = (): void => ctx.i.onUnload(() => (called = true));
+    for (const name of [...READS, ...WRITES]) {
+      const real = i[name] as (...args: unknown[]) => Promise<unknown>;
+      i[name] = async (...args: unknown[]): Promise<unknown> => {
+        if (counting && ++run.calls === stopAt) {
+          stop();
+        }
+        // The database answers later; what reaches it after the callback is lost or lands on a closed connection.
+        made++;
+        await tick();
+        if (called && WRITES.includes(name)) {
+          run.late.push(`${name} ${String(args[0])}`);
+        }
+        return real(...args);
+      };
+    }
+    const quiet = async (): Promise<void> => {
+      for (let still = 0; still < 20; still++) {
+        const before = made;
+        await tick();
+        if (made !== before) {
+          still = 0;
+        }
+      }
+    };
+    await ctx.i.onReady();
+    await quiet();
+    if (live) {
+      counting = true;
+      const { onEvent, onConnected } = ctx.streams[0].deps as unknown as {
+        onEvent: (event: object) => void;
+        onConnected: (up: boolean) => void;
+      };
+      const send = (event: string, items: object[] = []): void =>
+        onEvent({ event, id: "HA-1", data: JSON.stringify({ haId: "HA-1", items }) });
+      onConnected(true);
+      send("STATUS", [{ key: "BSH.Common.Status.DoorState", value: "BSH.Common.EnumType.DoorState.Closed" }]);
+      send("EVENT", [
+        { key: "BSH.Common.Event.ProgramFinished", value: "BSH.Common.EnumType.EventPresentState.Present" },
+      ]);
+      send("DISCONNECTED");
+      send("CONNECTED");
+      i.onStateChange("homeconnect.0.wn54c2a40-1.settings.childLock", { val: true, ack: false });
+      await quiet();
+    }
+    if (stopAt > 0 && run.calls >= stopAt) {
+      expect(called).toBe(true);
+    }
+    run.green = [...i.states]
+      .filter(([id, s]) => /^(info\.connection|auth\.signedIn|.*\.info\.reachable)$/.test(id) && s.val === true)
+      .map(([id]) => id);
+    run.stopped = called;
+    run.read = i.ownStatesRead === true;
+    return run;
+  }
+
+  it.each([
+    ["the sign-in waits for the appliances", false, false],
+    ["the appliances are read behind the sign-in", true, false],
+    ["the start is over, events and a user's write come in", false, true],
+  ])(
+    "writes nothing after its callback and leaves no marker on — %s",
+    async (_case, behind, live) => {
+      const whole = await startAndStop(0, behind, live);
+      // it really did its work: the tree moved and the appliance was read, or the events were written
+      expect(whole.calls).toBeGreaterThan(live ? 10 : 50);
+      expect(whole.green.some(id => id.endsWith(".info.reachable"))).toBe(true);
+      const wrong: string[] = [];
+      for (let at = 1; at <= whole.calls; at++) {
+        const { late, green, stopped, read } = await startAndStop(at, behind, live);
+        if (late.length > 0) {
+          wrong.push(`stop at call ${at}: ${late.length} late, first ${late[0]}`);
+        }
+        if (stopped && read && green.length > 0) {
+          wrong.push(`stop at call ${at}: green ${green.join(", ")}`);
+        }
+      }
+      expect(wrong).toEqual([]);
+    },
+    60_000,
+  );
+});
+
+describe("a stop during a sign-in step", () => {
+  afterEach(() => {
+    limitsMock.widen = 1;
+  });
+
+  const CALLS = ["getStateAsync", "getObjectAsync", "getStatesAsync", "getObjectListAsync", "getForeignObjectAsync"];
+  const WRITES = ["setState", "setStateChangedAsync", "extendObject", "setForeignObject"];
+  const tick = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
+
+  /** What Home Connect answers to a token request: the tokens, or the OAuth error of a refusal. */
+  type Answer = "token" | "authorization_pending" | "unauthorized_client" | "expired_token";
+
+  /** The step a stop comes into. */
+  interface Step {
+    /** The message of the settings panel; none for the poll of a link the user is to confirm. */
+    command?: string;
+    /** Whether the instance uses the app access. */
+    app?: boolean;
+    /** Whether the instance is signed in before the step. */
+    signedIn?: boolean;
+    /** What a token request gets during the step. */
+    answer: Answer;
+  }
+
+  /**
+   * One sign-in step with the real sign-in controller and a stop in it.
+   *
+   * @param step the step
+   * @param stopAt the database call or request the stop comes with; 0 for none
+   * @returns how many calls there were and what went wrong
+   */
+  async function stepAndStop(step: Step, stopAt: number): Promise<{ calls: number; wrong: string[] }> {
+    const [fs, os] = [await import("node:fs"), await import("node:os")];
+    limitsMock.widen = 1000;
+    const folder = fs.mkdtempSync(join(os.tmpdir(), "hc-main-step-"));
+    dataFolder.path = folder;
+    let [calls, made] = [0, 0];
+    let [counting, stopping, called] = [false, false, false];
+    let answer: Answer = step.signedIn ? "token" : "authorization_pending";
+    const wrong: string[] = [];
+    const ctx = setup(step.app ? { accessMode: "app" } : {});
+    const i = ctx.i as unknown as Record<string, unknown> & typeof ctx.i;
+    i.makeAuthController = (internalOf(new Homeconnect()) as unknown as Record<string, unknown>).makeAuthController;
+    const timers: Array<() => void> = [];
+    ctx.i.setTimeout.mockImplementation((cb: () => void, ms: number): unknown => {
+      if (stopping) {
+        // js-controller refuses a timer during a stop with a warning
+        wrong.push("a timer during the stop");
+        return undefined;
+      }
+      return ms < 3000 ? globalThis.setTimeout(cb, 0) : timers.push(cb);
+    });
+    const point = (): void => {
+      made++;
+      if (counting && ++calls === stopAt) {
+        stopping = true;
+        ctx.i.onUnload(() => (called = true));
+      }
+    };
+    httpMock.postForm.mockImplementation(async (...args: unknown[]) => {
+      point();
+      await tick();
+      await tick();
+      if (JSON.stringify(args).includes("device_authorization")) {
+        const body = { device_code: "DC", user_code: "1", verification_uri: "https://v", interval: 5, expires_in: 600 };
+        return { status: 200, ok: true, body };
+      }
+      return answer === "token"
+        ? { status: 200, ok: true, body: { access_token: "AT", refresh_token: "RT", expires_in: 86400 } }
+        : { status: 400, ok: false, body: { error: answer } };
+    });
+    for (const name of [...CALLS, ...WRITES]) {
+      const real = i[name] as (...args: unknown[]) => Promise<unknown>;
+      i[name] = async (...args: unknown[]): Promise<unknown> => {
+        point();
+        await tick();
+        if (called && WRITES.includes(name)) {
+          wrong.push(`late ${name} ${String(args[0])}`);
+        }
+        return real(...args);
+      };
+    }
+    const quiet = async (): Promise<void> => {
+      for (let still = 0; still < 10; still++) {
+        const before = made;
+        await settle();
+        await tick();
+        if (made !== before) {
+          still = 0;
+        }
+      }
+    };
+    try {
+      await ctx.i.onReady();
+      await quiet();
+      if (step.signedIn) {
+        timers.splice(0).forEach(cb => cb());
+        await quiet();
+        expect(i.states.get("auth.signedIn")?.val).toBe(true);
+      }
+      ctx.i.registerNotification.mockClear();
+      answer = step.answer;
+      counting = true;
+      if (step.command) {
+        void i.onMessage({ command: step.command, from: "admin.0", message: {} });
+      } else {
+        timers.splice(0).forEach(cb => cb());
+      }
+      await quiet();
+    } finally {
+      dataFolder.path = "";
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+    if (stopping) {
+      if (!called) {
+        wrong.push("no callback");
+      }
+      for (const id of ["info.connection", "auth.signedIn"]) {
+        if (i.states.get(id)?.val === true) {
+          wrong.push(`${id} stays on`);
+        }
+      }
+    }
+    return { calls, wrong };
+  }
+
+  it.each<[string, Step]>([
+    ["a new link", { command: "requestSignIn", answer: "authorization_pending" }],
+    ["a reset while signed in", { command: "resetLogin", signedIn: true, answer: "authorization_pending" }],
+    ["the app's sign-in page", { command: "appSignInLink", app: true, answer: "authorization_pending" }],
+    ["a reset in the app access", { command: "resetLogin", app: true, answer: "authorization_pending" }],
+    ["the user confirmed", { answer: "token" }],
+    ["Home Connect refuses the application", { answer: "unauthorized_client" }],
+    ["the link ran out", { answer: "expired_token" }],
+  ])("writes nothing after its callback — %s", async (_case, step) => {
+    const { calls, wrong } = await stepAndStop(step, 0);
+    expect(calls).toBeGreaterThan(0);
+    for (let at = 1; at <= calls; at++) {
+      wrong.push(...(await stepAndStop(step, at)).wrong.map(what => `stop at ${at}: ${what}`));
+    }
+    expect(wrong).toEqual([]);
   });
 });

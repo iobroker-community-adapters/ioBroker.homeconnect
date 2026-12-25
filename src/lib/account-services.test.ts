@@ -11,7 +11,6 @@ import {
   parseRecommendation,
   parseUnlocks,
   recommendationPath,
-  SERVICE_GAP_MS,
   type ServiceAnswer,
   UNLOCKS_PATH,
 } from "./account-services";
@@ -254,23 +253,18 @@ describe("parseUnlocks", () => {
 describe("AccountServices", () => {
   const client = (
     answers: (url: string) => ServiceAnswer,
-  ): { services: AccountServices; urls: string[]; waits: number[] } => {
+  ): { services: AccountServices; urls: string[]; atOnce: () => number } => {
     const urls: string[] = [];
-    const waits: number[] = [];
-    let clock = 0;
-    const services = new AccountServices(
-      url => {
-        urls.push(url);
-        return Promise.resolve(answers(url));
-      },
-      ms => {
-        waits.push(ms);
-        clock += ms;
-        return Promise.resolve();
-      },
-      () => clock,
-    );
-    return { services, urls, waits };
+    let open = 0;
+    let most = 0;
+    const services = new AccountServices(async url => {
+      urls.push(url);
+      most = Math.max(most, ++open);
+      await Promise.resolve();
+      open--;
+      return answers(url);
+    });
+    return { services, urls, atOnce: () => most };
   };
 
   it("asks the EU host first and keeps it once it answered", async () => {
@@ -302,10 +296,10 @@ describe("AccountServices", () => {
     ]);
   });
 
-  it("keeps one request at a time, a second apart", async () => {
-    const { services, waits } = client(() => ({ status: 200, body: { recommendedStartTime: null } }));
+  it("keeps one request at a time — the first ones find the region", async () => {
+    const { services, atOnce } = client(() => ({ status: 200, body: { recommendedStartTime: null } }));
     await Promise.all([services.recommendedStart("A", 60), services.recommendedStart("B", 60)]);
-    expect(waits).toEqual([SERVICE_GAP_MS]);
+    expect(atOnce()).toBe(1);
   });
 
   it("answers nothing for a refused, broken or missing answer", async () => {
@@ -324,10 +318,7 @@ describe("AccountServices", () => {
   });
 
   it("turns a thrown transport error into no answer", async () => {
-    const services = new AccountServices(
-      () => Promise.reject(new Error("socket")),
-      () => Promise.resolve(),
-    );
+    const services = new AccountServices(() => Promise.reject(new Error("socket")));
     expect(await services.favorites()).toBeUndefined();
   });
 

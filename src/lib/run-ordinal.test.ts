@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { runSegment } from "./run-ordinal";
+import { runNumber, runSegment } from "./run-ordinal";
 
 describe("run ids of the program history (decision 48)", () => {
   it("names the runs counted back from the newest in words, for any length", () => {
@@ -22,6 +22,15 @@ describe("run ids of the program history (decision 48)", () => {
     expect(new Set(ids).size).toBe(120);
     for (const id of ids) {
       expect(id).toMatch(/^[a-z][A-Za-z0-9]*$/);
+    }
+  });
+
+  it("reads the run back from its id, and nothing from any other word", () => {
+    for (let n = 1; n <= 120; n++) {
+      expect(runNumber(runSegment(n))).toBe(n);
+    }
+    for (const id of ["", "program3", "run5Latest", "run99Latest", "latestRun", "third", "Latest"]) {
+      expect(runNumber(id)).toBeUndefined();
     }
   });
 });

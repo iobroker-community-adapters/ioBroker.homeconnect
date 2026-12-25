@@ -183,6 +183,10 @@ export interface BytesResult {
   status: number;
   /** The body of a successful answer. */
   data?: Uint8Array;
+  /** When the answer's headers arrived (epoch ms) — absent when no answer came. */
+  answeredAt?: number;
+  /** The status the headers carried, with `answeredAt` — `status` is 0 when the body broke off after them. */
+  answeredStatus?: number;
   /** What went wrong, when it did. */
   error?: string;
 }
@@ -211,22 +215,23 @@ export async function getAccountBytes(
   } catch (e) {
     return { status: 0, error: `network_error: ${errText(e)}` };
   }
+  const answered = { answeredAt: Date.now(), answeredStatus: res.status };
   if (!res.ok) {
     await res.body?.cancel().catch(() => undefined);
-    return { status: res.status, error: `status ${res.status}` };
+    return { status: res.status, error: `status ${res.status}`, ...answered };
   }
   try {
     const declared = Number(res.headers?.get?.("content-length") ?? "");
     if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) {
       await res.body?.cancel().catch(() => undefined);
-      return { status: res.status, error: "response too large" };
+      return { status: res.status, error: "response too large", ...answered };
     }
     const data = new Uint8Array(await res.arrayBuffer());
     return data.byteLength > MAX_RESPONSE_BYTES
-      ? { status: res.status, error: "response too large" }
-      : { status: res.status, data };
+      ? { status: res.status, error: "response too large", ...answered }
+      : { status: res.status, data, ...answered };
   } catch (e) {
-    return { status: 0, error: `network_error: ${errText(e)}` };
+    return { status: 0, error: `network_error: ${errText(e)}`, ...answered };
   }
 }
 

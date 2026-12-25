@@ -40,6 +40,7 @@ import { LogOnce } from "./lib/log-once";
 import { counterparts, countsErrors, countsSeries, fits, limitFor, type LimitedCall } from "./lib/api-limits";
 import { heldPlacesOf, RequestBudget, type CountedWindow, type RequestPlace } from "./lib/request-budget";
 import { ObjectMirror, StateMirror } from "./lib/object-mirror";
+import { PendingWork } from "./lib/pending-work";
 import { tName, tText, type I18nKey } from "./lib/i18n";
 import { LogRing } from "./lib/diagnostics/log-ring";
 import { ReportJobs } from "./lib/diagnostics/report-jobs";
@@ -294,6 +295,8 @@ class Homeconnect extends utils.Adapter {
    * the state on every call).
    */
   private readonly stateMirror = new StateMirror();
+  /** Full id → the last write of an own state that is still on its way ({@link inTurn}). */
+  private readonly stateWrites = new Map<string, Promise<unknown>>();
   /** The start has read its own objects and states: from here on a marker write compares in memory. */
   private ownStatesRead = false;
   /** The places of the requests that still count in a window of a counterpart of src/lib/api-limits.json. */
@@ -340,6 +343,13 @@ class Homeconnect extends utils.Adapter {
    * "setTimeout called, but adapter is shutting down".
    */
   private terminating = false;
+  /**
+   * What still writes when a stop comes: the start itself, and the appliance reads that run on behind a sign-in or an
+   * outage. The stop waits for them before it reports done — a write that lands later meets a closed database.
+   */
+  private readonly underway = new PendingWork();
+  /** Reports the start as over to {@link underway}, whichever way it ended. */
+  private startEnded = (): void => undefined;
   /** Whether the instance's file storage has its `meta` object (written with the first picture). */
   private filesReady = false;
   /** warn-once-per-category dedup for REST failures (keyed on the endpoint kind of the call, category from the status band). */
@@ -398,6 +408,11 @@ class Homeconnect extends utils.Adapter {
       // Translated texts (object names, connection test answers) come from admin/i18n. First, before anything can
       // translate: js-controller delivers messages before onReady has finished, so the message handler comes after.
       await I18n.init(join(this.adapterDir, "admin"), this);
+      // From here on a stop waits for this start; one that came during the translations ends it now.
+      void this.underway.follow(new Promise<void>(resolve => (this.startEnded = resolve)));
+      if (this.terminating) {
+        return;
+      }
       // From here on the diagnostics report's log ring hears every line, debug included.
       this.logRing.hook(this.log);
       this.on("message", this.onMessage.bind(this));
@@ -412,11 +427,17 @@ class Homeconnect extends utils.Adapter {
           this.openMoves.push(move);
         }
       }
+      if (this.terminating) {
+        return;
+      }
       // The own objects and states, read once before anything is written: every later
       // write is compared against them.
       await this.readOwnObjects();
       await this.readOwnStates();
       this.ownStatesRead = true;
+      if (this.terminating) {
+        return;
+      }
       this.dataDir = this.findDataFolder();
       // Before the first request: the day a previous process spent still counts — Home Connect counts per account.
       this.takeOverRequestBudget();
@@ -424,6 +445,9 @@ class Homeconnect extends utils.Adapter {
       this.checkDataFolder();
       // Before the sign-in: a login still in the datapoint auth.session moves into its file, once.
       await this.moveSessionToFile();
+      if (this.terminating) {
+        return;
+      }
       // Whatever goes offline at a stop goes offline at the start too: after a
       // crash, a kill or a power cut the teardown never ran, and nothing else
       // would correct a green marker until a sign-in succeeds — which can take
@@ -481,10 +505,7 @@ class Homeconnect extends utils.Adapter {
           { clientId: APP_CLIENT_ID, baseUrl: DEFAULT_BASE_URL, flow: "app" },
           (path, form) => this.sendForm(path, form),
         );
-        this.accountServices = new AccountServices(
-          (url, binary) => this.serviceGet(url, binary),
-          ms => this.waitOutPause(ms),
-        );
+        this.accountServices = new AccountServices((url, binary) => this.serviceGet(url, binary));
         this.authCtl = this.makeAuthController(auth, this.makeAuthPort(), { mode: "app", baseUrl: DEFAULT_BASE_URL });
         await this.authCtl.start();
         return;
@@ -514,8 +535,11 @@ class Homeconnect extends utils.Adapter {
       // user has to change, with a notification; 6 otherwise). A stop during the start is no failure.
       await failStart(this, e, {
         stopping: this.terminating,
-        cleanup: () => new Promise<void>(resolve => this.onUnload(resolve)),
+        // Without waiting for what is underway: the start itself is, and it waits for this cleanup.
+        cleanup: () => new Promise<void>(resolve => this.shutDown(resolve, false)),
       });
+    } finally {
+      this.startEnded();
     }
   }
 
@@ -764,27 +788,51 @@ class Homeconnect extends utils.Adapter {
   }
 
   /**
-   * Write a state only when its value changes. A read-only state is written by the
-   * adapter alone and compared in memory; a writable one goes through
+   * Let the writes of one state follow each other. Whether a write changes anything is judged against the value before
+   * it, and that is known only once the write before it is through: of an "on" and an "off" in the same moment the
+   * second one would else be left out as no change, and the state would stay on.
+   *
+   * @param full the full own id
+   * @param write compares and writes
+   * @returns what the write returned
+   */
+  private inTurn<T>(full: string, write: () => Promise<T>): Promise<T> {
+    const before = this.stateWrites.get(full);
+    const turn = before ? before.then(write, write) : write();
+    this.stateWrites.set(full, turn);
+    const done = (): void => {
+      if (this.stateWrites.get(full) === turn) {
+        this.stateWrites.delete(full);
+      }
+    };
+    turn.then(done, done);
+    return turn;
+  }
+
+  /**
+   * Write a state only when its value changes, in turn with the other writes of it ({@link inTurn}). A read-only
+   * state is written by the adapter alone and compared in memory; a writable one goes through
    * `setStateChangedAsync`, whose database compare also sees a user's write.
    *
    * @param id the namespace-relative or full own id
    * @param state the state to write
    * @returns what the write returned, or undefined when nothing was written
    */
-  private async setStateIfChanged(id: string, state: ioBroker.SettableState): Promise<unknown> {
+  private setStateIfChanged(id: string, state: ioBroker.SettableState): Promise<unknown> {
     const full = this.objectMirror.fullId(id);
-    if (!this.objectMirror.readOnly(id)) {
-      const result = await this.setStateChangedAsync(id, state);
+    return this.inTurn(full, async () => {
+      if (!this.objectMirror.readOnly(id)) {
+        const result = await this.setStateChangedAsync(id, state);
+        this.stateMirror.remember(full, state);
+        return result;
+      }
+      if (!this.stateMirror.differs(full, state)) {
+        return undefined;
+      }
+      const result = await this.setState(id, state);
       this.stateMirror.remember(full, state);
       return result;
-    }
-    if (!this.stateMirror.differs(full, state)) {
-      return undefined;
-    }
-    const result = await this.setState(id, state);
-    this.stateMirror.remember(full, state);
-    return result;
+    });
   }
 
   /**
@@ -794,10 +842,13 @@ class Homeconnect extends utils.Adapter {
    * @param state the state to write
    * @returns what the write returned
    */
-  private async setStateRemembered(id: string, state: ioBroker.SettableState): Promise<unknown> {
-    const result = await this.setState(id, state);
-    this.stateMirror.remember(this.objectMirror.fullId(id), state);
-    return result;
+  private setStateRemembered(id: string, state: ioBroker.SettableState): Promise<unknown> {
+    const full = this.objectMirror.fullId(id);
+    return this.inTurn(full, async () => {
+      const result = await this.setState(id, state);
+      this.stateMirror.remember(full, state);
+      return result;
+    });
   }
 
   /**
@@ -1025,7 +1076,8 @@ class Homeconnect extends utils.Adapter {
         await this.setStateRemembered("auth.verificationUrl", { val: url, ack: true });
       },
       setConnected: async connected => {
-        this.signedIn = connected;
+        // A sign-in that ends during a stop turns nothing green any more.
+        this.signedIn = connected && !this.terminating;
         await this.publishConnection();
       },
       setProblem: async text => {
@@ -1033,7 +1085,7 @@ class Homeconnect extends utils.Adapter {
       },
       clearStoredLogin: () => this.clearStoredLogin(),
       notify: message => this.notifyUser(message),
-      onSignedIn: () => this.onAuthenticated(),
+      onSignedIn: () => this.underway.follow(this.onAuthenticated()),
       setTimer: (cb, ms) => this.setTimeout(cb, ms),
       clearTimer: handle => this.clearTimeout(handle as ioBroker.Timeout),
       setIntervalTimer: (cb, ms) => this.setInterval(cb, ms),
@@ -1268,6 +1320,7 @@ class Homeconnect extends utils.Adapter {
       onConnected: (connected, quietSince) => {
         this.recorder.streamState(connected ? "opened" : "lost", connected ? undefined : this.eventStream?.lastError);
         this.streamUp = connected;
+        this.sync?.noteStream(connected);
         void this.publishConnection();
         this.noteStreamState(connected, quietSince);
       },
@@ -1338,14 +1391,14 @@ class Homeconnect extends utils.Adapter {
     }
     const sinceLast = Date.now() - this.lastReconnectSync;
     if (sinceLast >= RECONNECT_SYNC_COOLDOWN_MS) {
-      void this.runReconnectSync(outageMs);
+      void this.underway.follow(this.runReconnectSync(outageMs));
       return;
     }
     const deferBy = RECONNECT_SYNC_COOLDOWN_MS - sinceLast;
     this.log.debug(`re-read after the stream outage deferred by ${Math.round(deferBy / 1000)} s (request quota).`);
     this.resyncTimer = this.setTimeout(() => {
       this.resyncTimer = undefined;
-      void this.runReconnectSync(outageMs, deferBy);
+      void this.underway.follow(this.runReconnectSync(outageMs, deferBy));
     }, deferBy);
   }
 
@@ -1428,7 +1481,7 @@ class Homeconnect extends utils.Adapter {
         return;
       }
       if (SIGN_IN_COMMANDS.has(obj.command)) {
-        const answer = await this.answerSignIn(obj.command, obj.message);
+        const answer = await this.underway.follow(this.answerSignIn(obj.command, obj.message));
         if (obj.callback) {
           this.sendTo(obj.from, obj.command, answer, obj.callback);
         }
@@ -1913,28 +1966,36 @@ class Homeconnect extends utils.Adapter {
   }
   /**
    * GET one address of the account services with the app access's token — a 401 is retried once when the token changed
-   * on the way, never with a refresh of its own.
-   * The services count in no window of src/lib/api-limits.json; their client keeps a second between two requests.
+   * on the way, never with a refresh of its own. Each request waits for its place in the services' own window
+   * (src/lib/api-limits.json), which holds back no request to the Home Connect API and is held back by none.
    *
    * @param url the full address
    * @param binary whether the answer is bytes (an appliance's description)
    * @returns the status and the body; status 0 when nothing went out or no answer came
    */
   private async serviceGet(url: string, binary = false): Promise<ServiceAnswer> {
-    const token = this.authCtl?.accessToken;
-    if (this.terminating || !token) {
-      return { status: 0 };
-    }
-    const once = (with_: string): Promise<{ status: number; data?: unknown }> =>
-      binary ? getAccountBytes(url, with_) : getAccountJson(url, with_, this.acceptLanguage());
-    let res = await once(token);
+    const { host, pathname, search } = new URL(url);
+    let token: string | undefined;
+    const once = async (): Promise<{ status: number; data?: unknown }> => {
+      const place = await this.spaceRequests("read", { host, method: "GET", path: `${pathname}${search}` });
+      token = this.authCtl?.accessToken;
+      if (!place || this.terminating || !token) {
+        this.giveBack(place);
+        return { status: 0 };
+      }
+      return this.sent<{ status: number; data?: unknown; answeredAt?: number; answeredStatus?: number }>(
+        place,
+        binary ? getAccountBytes(url, token) : getAccountJson(url, token, this.acceptLanguage()),
+      );
+    };
+    let res = await once();
     // Only a token that changed meanwhile is tried again: a 401 of the services host does not prove the token stale (the
     // other region answers 401 too), and a refresh per request would spend the token endpoint's quota of the sign-in.
     const current = this.authCtl?.accessToken;
-    if (res.status === 401 && current && current !== token && !this.terminating) {
-      res = await once(current);
+    if (res.status === 401 && current && current !== token) {
+      res = await once();
     }
-    this.log.debug(`account service ${new URL(url).pathname}: ${res.status}`);
+    this.log.debug(`account service ${pathname}: ${res.status}`);
     return res.data !== undefined ? { status: res.status, body: res.data } : { status: res.status };
   }
 
@@ -2150,7 +2211,13 @@ class Homeconnect extends utils.Adapter {
               k--;
               continue;
             }
-          } else if (wait.ms !== undefined && wait.ms > 0 && wait.window && !countsReads(wait.window.name)) {
+          } else if (
+            wait.ms !== undefined &&
+            wait.ms > 0 &&
+            wait.window &&
+            !countsReads(wait.window.name) &&
+            (wait.window.seconds ?? 0) >= MINUTE_SECONDS
+          ) {
             this.noteOwnHold(now, wait.ms, wait.window, entry.kind);
           }
           if (wait.ms !== undefined) {
@@ -2282,7 +2349,8 @@ class Homeconnect extends utils.Adapter {
   }
 
   /**
-   * A counterpart of its own (token refresh, program starts and stops) holds a request for up to a minute: one info line
+   * A counterpart of its own (token refresh, program starts and stops) holds a request for up to a minute — a window of
+   * a second only spaces the requests and is no news: one info line
    * names the limit and the wait at the first hold, none while that hold lasts (decision H-14) — the user's command
    * goes out when its place frees.
    *
@@ -2409,7 +2477,9 @@ class Homeconnect extends utils.Adapter {
     if (!state || state.ack) {
       return;
     }
-    void this.sync?.handleWrite(id, state.val);
+    if (this.sync) {
+      void this.underway.follow(this.sync.handleWrite(id, state.val));
+    }
   }
 
   /**
@@ -2455,13 +2525,41 @@ class Homeconnect extends utils.Adapter {
   }
 
   /**
+   * The adapter stops: close down, and wait for what is still underway.
+   *
+   * @param callback function to invoke once teardown is complete
+   */
+  private onUnload(callback: () => void): void {
+    this.shutDown(callback, true);
+  }
+
+  /**
+   * Turn every marker off that is still on once nothing is underway any more: one whose "on" was on its way to the
+   * database when the stop came, and an appliance's marker a crash left on that the start had not reached yet. The
+   * values are the held ones — before the start read them it knows none, and the next start turns them off.
+   */
+  private async stampOffline(): Promise<void> {
+    const { namespace } = this;
+    for (const id of this.stateMirror.on()) {
+      if (
+        id === `${namespace}.info.connection` ||
+        id === `${namespace}.auth.signedIn` ||
+        id.endsWith(".info.reachable")
+      ) {
+        await this.setStateIfChanged(id, { val: false, ack: true });
+      }
+    }
+  }
+
+  /**
    * Teardown: stop the collaborators synchronously, then report done only once
    * the final marker writes have landed (the host grants the full stopTimeout;
    * a callback fired before the writes would lose them).
    *
    * @param callback function to invoke once teardown is complete
+   * @param waitForWork whether to wait for {@link underway} too — a failed start closes down from within itself
    */
-  private onUnload(callback: () => void): void {
+  private shutDown(callback: () => void, waitForWork: boolean): void {
     try {
       this.terminating = true;
       // Before the pause waits end below: an account-service request waiting for its gap sends nothing after it.
@@ -2538,7 +2636,13 @@ class Homeconnect extends utils.Adapter {
               this.log.debug(`Final shutdown write failed: ${errText(r.reason)}`);
             }
           }
+          // The markers stand first: should the work take longer than the host waits, they are already right.
+          return waitForWork
+            ? Promise.all([this.underway.settled(), this.sync?.settled(), authCtl?.settled()])
+            : undefined;
         })
+        .then(() => this.stampOffline())
+        .catch(e => this.log.debug(`Final shutdown write failed: ${errText(e)}`))
         .finally(() => {
           // a request still on its way counts from now; one that ends later hands over again (`settlePlace`)
           this.handOverRequestBudget();
