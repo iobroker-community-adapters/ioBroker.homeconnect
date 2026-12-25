@@ -9677,6 +9677,7 @@ describe("decoded program records (decision 40)", () => {
       expect(port.states.get(id)).toMatch(/^[a-z0-9.]+$/);
     }
     expect(sharedNames(port, "hob-1")).toEqual([]);
+    expect(unexplainedPartValues(port, "hob-1")).toEqual([]);
   });
 
   it("names the program of a favourite slot the cloud sends as a program record", async () => {
@@ -11120,6 +11121,24 @@ function sharedNames(port: FakePort, deviceId: string): string[] {
   return out;
 }
 
+/**
+ * The values in the folders of an appliance's numbered parts that lack a name or an explanation in one of the languages.
+ *
+ * @param port the port with the tree
+ * @param deviceId the appliance
+ * @returns their ids
+ */
+function unexplainedPartValues(port: FakePort, deviceId: string): string[] {
+  return [...port.objects]
+    .filter(([id, obj]) => obj.type === "state" && id.startsWith(`${deviceId}.`) && /\.\d{3}\.[^.]+$/.test(id))
+    .filter(([, { common }]) =>
+      [common?.name, common?.desc].some(text =>
+        NAME_LANGUAGES.some(lang => !(text as Record<string, string> | undefined)?.[lang]),
+      ),
+    )
+    .map(([id]) => id);
+}
+
 describe("ApplianceSync account services of the app access (2026-12-17)", () => {
   const ECO = "Dishcare.Dishwasher.Program.Eco50";
   const QUICK = "Dishcare.Dishwasher.Program.Quick45";
@@ -12089,6 +12108,7 @@ describe("ApplianceSync: numbered parts have a folder of their own (H-15)", () =
     expect(de(port, "hob-1.zones.100.operationState")).toBe("Kochzone 100: Betriebszustand");
     expect(de(port, "hob-1.status.operationState")).toBe("Betriebszustand");
     expect(sharedNames(port, "hob-1")).toEqual([]);
+    expect(unexplainedPartValues(port, "hob-1")).toEqual([]);
   });
 
   it("gives no two datapoints of an oven with a second cavity, a door light and a camera one name", async () => {
@@ -12121,6 +12141,7 @@ describe("ApplianceSync: numbered parts have a folder of their own (H-15)", () =
     expect(port.states.get("oven-1.camera.001.state")).toBe("available");
     expect(de(port, "oven-1.cavities.002.currentTemperature")).toMatch(/^Garraum 2: /);
     expect(sharedNames(port, "oven-1")).toEqual([]);
+    expect(unexplainedPartValues(port, "oven-1")).toEqual([]);
   });
 
   it("names the folder of a favourite group, a preset and a scheduled task, with the user's name where it has one", async () => {
@@ -12132,6 +12153,10 @@ describe("ApplianceSync: numbered parts have a folder of their own (H-15)", () =
       settings: [
         { key: "BSH.Common.Setting.Favorite.Group.001.Name", value: "Morning" },
         { key: "BSH.Common.Setting.Favorite.Group.002.Used", value: false },
+        { key: `${TASK}.001.Enabled`, value: true },
+        { key: `${TASK}.001.ScheduledStartTime`, value: 28800 },
+        { key: "Refrigeration.Common.Setting.Preset.003.TemperatureCelsius", value: 2 },
+        { key: "Refrigeration.Common.Setting.Preset.003.TemperatureFahrenheit", value: 36 },
         { key: "Refrigeration.Common.Setting.Preset.003.Name", value: "Fish" },
         { key: `${TASK}.001.Name`, value: "" },
         { key: `${TASK}.001.Program`, value: '{"length":1,"list":[{"program":8200,"options":[]}]}' },
@@ -12166,12 +12191,14 @@ describe("ApplianceSync: numbered parts have a folder of their own (H-15)", () =
     expect((port.objects.get("robot-1.scheduledTasks.001.program")?.common?.desc as Record<string, string>).de).toMatch(
       /geplante Aufgabe/,
     );
-    expect(port.states.get("robot-1.scheduledTasks.001.scheduledWeekDays")).toBe("Monday, Friday");
-    expect(port.states.get("robot-1.scheduledTasks.002.scheduledWeekDays")).toBe("Sunday");
+    expect(de(port, "robot-1.scheduledTasks.001.scheduledWeekDays")).toBe("Geplante Aufgabe 1: Wochentage");
+    expect(port.states.get("robot-1.scheduledTasks.001.scheduledWeekDays")).toBe("Montag, Freitag");
+    expect(port.states.get("robot-1.scheduledTasks.002.scheduledWeekDays")).toBe("Sonntag");
     expect(
       (port.objects.get("robot-1.scheduledTasks.001.scheduledWeekDays")?.common as ioBroker.StateCommon).write,
     ).toBe(false);
     expect(sharedNames(port, "robot-1")).toEqual([]);
+    expect(unexplainedPartValues(port, "robot-1")).toEqual([]);
   });
 
   it("brings the name with the number to a zone and a favourite that stand already", async () => {

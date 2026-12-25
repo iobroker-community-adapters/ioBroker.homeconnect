@@ -528,6 +528,12 @@
     "unit": "°C",
     "file": "test/fixtures/inventory/FridgeFreezer.json"
   },
+  "hcfixhob-0001.info.wifiSignal": {
+    "id": "hcfixhob-0001.info.wifiSignal",
+    "recorded": -42,
+    "unit": "dBm",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
   "hcfixhob-0001.options.duration": {
     "id": "hcfixhob-0001.options.duration",
     "recorded": 1200,
@@ -598,6 +604,18 @@
     "id": "hcfixhob-0001.settings.lightingBrightness",
     "recorded": 70,
     "unit": "%",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.zones.*.programProgress": {
+    "id": "hcfixhob-0001.zones.500.programProgress",
+    "recorded": 40,
+    "unit": "%",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
+  "hcfixhob-0001.zones.*.remainingProgramTime": {
+    "id": "hcfixhob-0001.zones.500.remainingProgramTime",
+    "recorded": 425,
+    "unit": "s",
     "file": "test/fixtures/inventory/Hob.json"
   },
   "hcfixhood-0001.options.duration": {

@@ -68,5 +68,17 @@
   },
   "*.status.stopWatchTime": {
     "unit-value": "The cloud sends the unit with every value and the adapter converts by that unit; no source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for it (the only recording, a hob, carries 0)."
+  },
+  "*.zones.*.duration": {
+    "unit-value": "The cloud sends the unit with every value and the adapter converts by that unit; no source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for it (every recording of a hob carries 0). The adapter converts it with the same table as the remaining time of the same zone, which a recorded value proves (425 seconds, 7 minutes)."
+  },
+  "*.zones.*.elapsedProgramTime": {
+    "unit-value": "The cloud sends the unit with every value and the adapter converts by that unit; no source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for it (every recording of a hob carries 0). The adapter converts it with the same table as the remaining time of the same zone, which a recorded value proves (425 seconds, 7 minutes)."
+  },
+  "*.zones.*.currentTemperature": {
+    "unit-value": "The cloud sends the unit with every value and the adapter converts by that unit; no source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for it: no recording carries the value at all, only its type stands in the description of a real hob (a temperature in °C). Nothing comparable is proven, so its unit is open."
+  },
+  "*.zones.*.heatupProgress": {
+    "unit-value": "The cloud sends the unit with every value and the adapter converts by that unit; no source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for it: no recording carries the value at all, only its type stands in the description of a real hob (a percentage). Nothing comparable is proven, so its unit is open."
   }
 }

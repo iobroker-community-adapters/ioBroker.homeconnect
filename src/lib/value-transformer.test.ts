@@ -1124,12 +1124,73 @@ describe("every table entry explains its datapoint", () => {
     // suite caught it as "desc still null" on an existing tree.
     const src = readFileSync(join(__dirname, "state-texts.ts"), "utf8");
     const without: string[] = [];
-    for (const m of src.matchAll(/"([A-Za-z]+\.[A-Za-z0-9.]+)":\s*\{([^{}]*)\}/gs)) {
+    for (const m of src.matchAll(/"([A-Za-z]+\.[A-Za-z0-9.<>]+)":\s*\{([^{}]*)\}/gs)) {
       if (!/desc:/.test(m[2])) {
         without.push(m[1]);
       }
     }
     expect(without).toEqual([]);
+  });
+});
+
+// The inventory's appliances carry only some of these parts, so nothing else would show a value named by its key or left
+// without an explanation (found 2026-12-25 on scheduled tasks: "Geplante Aufgabe 1: Scheduled week days").
+describe("every value of a numbered part is named and explained (H-15)", () => {
+  const FIELDS: Readonly<Record<string, string>> = {
+    "BSH.Common.Setting.Camera.<n>": "Enabled TimelapseVideoEnabled",
+    "BSH.Common.Setting.Favorite.<n>": "Color Functionality Group Name Program",
+    "BSH.Common.Setting.Favorite.Group.<n>": "Name Used",
+    "BSH.Common.Setting.ScheduledTask.<n>": "Enabled Functionality Name Program ScheduledStartTime ScheduledWeekDays",
+    "BSH.Common.Status.Camera.<n>": "State",
+    "BSH.Common.Status.Favorite.Group.<n>": "MaxNumberOfFavorites",
+    "Cooking.Hob.Status.Zone.<n>":
+      "ActiveProgram BaseProgram CookingSensorLevel CurrentTemperature Duration ElapsedProgramTime ElapsedProgramTime.AutoCounting FryingSensorLevel HeatupProgress OperationState PotIndicator PowerLevel ProgramName ProgramProgress RemainingProgramTime RemainingProgramTime.AutoCounting SelectedProgram State Type",
+    "Cooking.Oven.Setting.Cavity.<n>":
+      "AlarmClock CatalyserHeating TemperatureOffsetCelsius TemperatureOffsetFahrenheit",
+    "Cooking.Oven.Setting.Light.Cavity.<n>": "Power VisualFeedback",
+    "Cooking.Oven.Setting.Light.CavityDoor.<n>": "Brightness Power",
+    "Cooking.Oven.Status.Camera.<n>": "HigherFrequency",
+    "Cooking.Oven.Status.Cavity.<n>":
+      "ActiveProgram AddedGrill AirExchange AutomaticDoorOpeningAfterCooking BaseProgram Browning CavityType CurrentBrowningLevel CurrentMeatprobeTemperature CurrentMeatprobeTemperatureFahrenheit CurrentSmartAccessoryTemperature CurrentSmartAccessoryTemperatureFahrenheit CurrentTemperature CurrentTemperatureFahrenheit DoorState Duration ElapsedProgramTime FastPreHeat FrontPanelOpen HeatupProgress LengthX LengthY Level MeatProbeTemperature MeatProbeTemperatureFahrenheit MeatProbeTemperatureV2 MeatprobePlugged MicrowavePower MistingRunTime OperationState Position ProgramName ProgramProgress PyrolysisLevel RemainingProgramTime RemainingProgramTime.AutoCounting RemainingProgramTimeEstimatedMax RemainingProgramTimeEstimatedMin RemainingProgramTimeEstimationState RemainingProgramTimeIsEstimated Rotisserie SearingStep Selectable SelectedProgram SetpointTemperature SetpointTemperatureFahrenheit SmartAccessoryPlugged StartInRelative Startable State SteamAssistLevel SteamBoost SteamRemoval SubsequentCookingDuration UsedHeatingMode WarmingLevel WasteWaterTankFull WasteWaterTankUnplugged WaterTankEmpty WaterTankUnplugged Weight WeightPounds",
+    "Cooking.Oven.Status.Server.Cavity.<n>":
+      "BakingSensorFinishConditionCounter BakingSensorOxygen BakingSensorOxygenManipulated BakingSensorParameters BakingSensorStatus CurrentCavityTemperatureCelsius CurrentMeatProbeTemperatureCelsius CurrentMicrowavePower DoorState EstimatedMeatProbeTimeRequired EstimatedTimeRequired ForecastTimeStamp HeatingModeAddedSteamTime HeatingModeFanDirection HeatingModeFanSpeed MeatProbeSetpointTemperatureCelsius MeatProbeType MicrowavePower OperationState ProgramUid Pt500Temperature SensorForecastDataPackage SetpointTemperatureCelsius SteamAssistLevel SteamBoost",
+    "Refrigeration.Common.Setting.Preset.<n>": "Humidity Name PresetType TemperatureCelsius TemperatureFahrenheit Used",
+    "Refrigeration.Common.Status.Camera.<n>": "Enabled State Target",
+  };
+  const LANGUAGES = readdirSync(join(__dirname, "../../admin/i18n")).map(f => f.replace(".json", ""));
+  const VALUES = Object.entries(FIELDS).flatMap(([part, fields]) =>
+    fields
+      .split(" ")
+      .flatMap(field => expandBshItem({ key: `${part}.${field}`.replace("<n>", "001"), value: undefined }, true)),
+  );
+
+  it("in all eleven languages, by a text of its own", () => {
+    expect(LANGUAGES).toHaveLength(11);
+    expect(VALUES).toHaveLength(141);
+    const open: string[] = [];
+    for (const { channel, id, common, nameSource } of VALUES) {
+      const texts = [common.name, common.desc] as Array<Record<string, string> | undefined>;
+      if (nameSource !== "i18n" || texts.some(text => LANGUAGES.some(lang => !text?.[lang]?.trim()))) {
+        open.push(`${channel}.${id}`);
+      }
+    }
+    expect(open).toEqual([]);
+  });
+
+  it("with no name twice within one folder", () => {
+    const twice: string[] = [];
+    for (const lang of LANGUAGES) {
+      const byName = new Map<string, string>();
+      for (const { channel, id, common } of VALUES) {
+        const name = `${channel}: ${(common.name as Record<string, string>)[lang].toLowerCase()}`;
+        const other = byName.get(name);
+        if (other !== undefined && other !== id) {
+          twice.push(`${lang} ${name}: ${other}, ${id}`);
+        }
+        byName.set(name, id);
+      }
+    }
+    expect(twice).toEqual([]);
   });
 });
 
