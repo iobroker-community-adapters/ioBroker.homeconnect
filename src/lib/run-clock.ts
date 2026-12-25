@@ -5,8 +5,12 @@
 // Which times count, and in which direction, is the rule of the Home Connect app: where the appliance has the feature
 // `<time>.AutoCounting`, that alone decides; else the elapsed time of hob, hood and oven and the remaining time of an
 // oven, both only in the operation state Run. The calculation is the last value plus or minus the seconds since it
-// came, never below 0. The stopwatch of a hob counts the same way while its state is
-// Running; it is no part of a program and runs without one.
+// came, never below 0. It is handed on only when the event stream gives a sign of life: a connection that broke is
+// noticed two minutes later, and until then nobody would hear a pause or an end. The stopwatch of a hob counts the same
+// way while its state is Running; it is no part of a program and runs without one. A numbered part with a program of its
+// own (a cooking zone) counts by its own operation state; without one only by the feature.
+
+import { partValue } from "./numbered-parts";
 
 /** The suffix of the feature that says whether a time counts by itself. */
 const FLAG_SUFFIX = ".AutoCounting";
@@ -21,17 +25,13 @@ const ELAPSED_TYPES: ReadonlySet<string> = new Set(["Hob", "Cooktop", "Hood", "O
 /** The appliance types whose remaining time counts by itself during a run. */
 const REMAINING_TYPES: ReadonlySet<string> = new Set(["Oven"]);
 
-/** How often a counting time is handed on: the datapoints show whole minutes. */
-export const COUNT_STEP_MS = 60_000;
+/** The datapoints show whole minutes: a counting time is handed on when its minute changes. */
+const MINUTE_S = 60;
 
 /** What the clock needs of its surroundings. */
 export interface RunClockPort {
   /** The present, in ms. */
   now(): number;
-  /** Arm a managed timeout. */
-  setTimer(cb: () => void, ms: number): unknown;
-  /** Cancel a timeout. */
-  clearTimer(handle: unknown): void;
   /** A time counted on: show it. */
   show(deviceId: string, key: string, seconds: number): void;
 }
@@ -44,8 +44,8 @@ interface Reading {
   base: number;
   /** Since when it counts; undefined while it stands. */
   since: number | undefined;
-  /** The armed step. */
-  timer: unknown;
+  /** The minute handed on last. */
+  minute: number;
 }
 
 /**
@@ -72,18 +72,37 @@ function directionOf(key: string): 1 | -1 | undefined {
   return name.includes("elapsed") ? 1 : name.includes("remaining") ? -1 : undefined;
 }
 
+/**
+ * The whole minute a time is shown as.
+ *
+ * @param seconds the time
+ * @returns the minute
+ */
+function minuteOf(seconds: number): number {
+  return Math.round(seconds / MINUTE_S);
+}
+
+/**
+ * Whose operation state a time follows: the appliance's, or that of the numbered part it belongs to.
+ *
+ * @param deviceId the appliance
+ * @param channel the part's folder, e.g. `zones.500`
+ * @returns the owner
+ */
+function ownerOf(deviceId: string, channel: string | undefined): string {
+  return channel === undefined ? deviceId : `${deviceId}|${channel}`;
+}
+
 /** Counts the run times of all appliances on between two values Home Connect sends. */
 export class RunClock {
   /** `<device>|<key>` → the time. */
   private readonly readings = new Map<string, Reading>();
   /** `<device>|<key>` → what the appliance's own feature says about the time. */
   private readonly flags = new Map<string, boolean>();
-  /** The appliances with a running program, with their type. */
+  /** The appliances and numbered parts with a running program, with the appliance's type. */
   private readonly running = new Map<string, string>();
-  /** The appliances without a program under way — nothing counts there. */
+  /** The appliances and numbered parts without a program under way — nothing counts there. */
   private readonly resting = new Set<string>();
-  /** Whether the live connection is gone: then no counted time is shown. */
-  private held = false;
 
   /** @param port what the clock needs of its surroundings */
   public constructor(private readonly port: RunClockPort) {}
@@ -104,12 +123,13 @@ export class RunClock {
     const place = `${deviceId}|${key}`;
     let reading = this.readings.get(place);
     if (reading?.sent !== value) {
-      this.port.clearTimer(reading?.timer);
-      reading = { sent: value, base: value, since: undefined, timer: undefined };
+      reading = { sent: value, base: value, since: undefined, minute: 0 };
       this.readings.set(place, reading);
     }
     this.judge(deviceId, key, reading);
-    return this.counted(key, reading);
+    const seconds = this.counted(key, reading);
+    reading.minute = minuteOf(seconds);
+    return seconds;
   }
 
   /**
@@ -141,25 +161,27 @@ export class RunClock {
   }
 
   /**
-   * The appliance's operation state changed.
+   * The operation state of the appliance, or of one of its numbered parts, changed.
    *
    * @param deviceId the appliance
    * @param type its type
    * @param state the short, lower-case operation state
    * @param atRest whether no program is under way — then nothing of the last run counts any more
+   * @param part the numbered part's folder, when the state is that of a part
    */
-  public state(deviceId: string, type: string | undefined, state: string, atRest: boolean): void {
+  public state(deviceId: string, type: string | undefined, state: string, atRest: boolean, part?: string): void {
+    const owner = ownerOf(deviceId, part);
     if (atRest) {
-      this.resting.add(deviceId);
-      this.running.delete(deviceId);
-      this.dropReadings(deviceId, false);
+      this.resting.add(owner);
+      this.running.delete(owner);
+      this.dropReadings(deviceId, false, part);
       return;
     }
-    this.resting.delete(deviceId);
+    this.resting.delete(owner);
     if (state === "run") {
-      this.running.set(deviceId, type ?? "");
+      this.running.set(owner, type ?? "");
     } else {
-      this.running.delete(deviceId);
+      this.running.delete(owner);
     }
     for (const [place, reading] of this.readings) {
       if (place.startsWith(`${deviceId}|`)) {
@@ -169,24 +191,19 @@ export class RunClock {
   }
 
   /**
-   * The live connection to Home Connect went or came back. While it is gone nobody hears a pause or an end, and an
-   * outage changes no value but the reachability: the times stand. Once it is back they show the time that passed.
-   *
-   * @param on whether it is gone
+   * The event stream gave a sign of life: the counting times are shown as they stand now, each only when its minute
+   * changed. Without one they stand by themselves — a silent stream may be a broken one, and an outage changes no value
+   * but the reachability — and with the next one they show the time that really passed.
    */
-  public hold(on: boolean): void {
-    if (this.held === on) {
-      return;
-    }
-    this.held = on;
-    if (on) {
-      return;
-    }
+  public heard(): void {
     for (const [place, reading] of this.readings) {
-      if (reading.since !== undefined) {
-        const at = place.indexOf("|");
-        const key = place.slice(at + 1);
-        this.port.show(place.slice(0, at), key, this.counted(key, reading));
+      const at = place.indexOf("|");
+      const key = place.slice(at + 1);
+      const seconds = this.counted(key, reading);
+      const minute = minuteOf(seconds);
+      if (minute !== reading.minute) {
+        reading.minute = minute;
+        this.port.show(place.slice(0, at), key, seconds);
       }
     }
   }
@@ -197,8 +214,13 @@ export class RunClock {
    * @param deviceId the appliance
    */
   public forget(deviceId: string): void {
-    this.running.delete(deviceId);
-    this.resting.delete(deviceId);
+    for (const owners of [this.running, this.resting]) {
+      for (const owner of owners.keys()) {
+        if (owner === deviceId || owner.startsWith(`${deviceId}|`)) {
+          owners.delete(owner);
+        }
+      }
+    }
     this.dropReadings(deviceId, true);
     for (const place of this.flags.keys()) {
       if (place.startsWith(`${deviceId}|`)) {
@@ -213,11 +235,15 @@ export class RunClock {
    *
    * @param deviceId the appliance
    * @param all also the stopwatch, which belongs to no run
+   * @param part only the times of this numbered part
    */
-  private dropReadings(deviceId: string, all: boolean): void {
-    for (const [place, reading] of this.readings) {
-      if (place.startsWith(`${deviceId}|`) && (all || !place.endsWith(`|${STOPWATCH_TIME}`))) {
-        this.port.clearTimer(reading.timer);
+  private dropReadings(deviceId: string, all: boolean, part?: string): void {
+    for (const place of this.readings.keys()) {
+      if (!place.startsWith(`${deviceId}|`)) {
+        continue;
+      }
+      const key = place.slice(deviceId.length + 1);
+      if ((all || key !== STOPWATCH_TIME) && (part === undefined || partValue(key)?.channel === part)) {
         this.readings.delete(place);
       }
     }
@@ -225,9 +251,6 @@ export class RunClock {
 
   /** Stop counting everywhere. */
   public stop(): void {
-    for (const reading of this.readings.values()) {
-      this.port.clearTimer(reading.timer);
-    }
     this.readings.clear();
     this.flags.clear();
     this.running.clear();
@@ -242,14 +265,15 @@ export class RunClock {
    * @returns whether it does
    */
   private counts(deviceId: string, key: string): boolean {
-    if (key !== STOPWATCH_TIME && this.resting.has(deviceId)) {
+    const owner = ownerOf(deviceId, partValue(key)?.channel);
+    if (key !== STOPWATCH_TIME && (this.resting.has(deviceId) || this.resting.has(owner))) {
       return false;
     }
     const flag = this.flags.get(`${deviceId}|${key}`);
     if (flag !== undefined) {
       return flag;
     }
-    const type = this.running.get(deviceId);
+    const type = this.running.get(owner);
     return (
       type !== undefined &&
       ((key.endsWith(".ElapsedProgramTime") && ELAPSED_TYPES.has(type)) ||
@@ -268,35 +292,10 @@ export class RunClock {
     const counts = this.counts(deviceId, key);
     if (counts && reading.since === undefined) {
       reading.since = this.port.now();
-      this.arm(deviceId, key, reading);
     } else if (!counts && reading.since !== undefined) {
       reading.base = this.counted(key, reading);
       reading.since = undefined;
-      this.port.clearTimer(reading.timer);
-      reading.timer = undefined;
     }
-  }
-
-  /**
-   * Hand the time on after the next step.
-   *
-   * @param deviceId the appliance
-   * @param key the time's key
-   * @param reading the time
-   */
-  private arm(deviceId: string, key: string, reading: Reading): void {
-    const passed = this.port.now() - (reading.since ?? this.port.now());
-    // steps from the moment the value came, so a late timer does not add up
-    const next = COUNT_STEP_MS - (passed % COUNT_STEP_MS);
-    reading.timer = this.port.setTimer(() => {
-      const seconds = this.counted(key, reading);
-      if (!this.held) {
-        this.port.show(deviceId, key, seconds);
-      }
-      if (seconds > 0 || directionOf(key) === 1) {
-        this.arm(deviceId, key, reading);
-      }
-    }, next);
   }
 
   /**

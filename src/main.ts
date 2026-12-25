@@ -1313,6 +1313,7 @@ class Homeconnect extends utils.Adapter {
     this.eventStream = this.makeEventStream({
       baseUrl: DEFAULT_BASE_URL,
       getAccessToken: () => this.authCtl?.accessToken,
+      onTraffic: () => this.sync?.noteTraffic(),
       onEvent: ev => {
         this.recorder.stream(ev);
         this.sync?.handleStreamEvent(ev);
@@ -1320,7 +1321,6 @@ class Homeconnect extends utils.Adapter {
       onConnected: (connected, quietSince) => {
         this.recorder.streamState(connected ? "opened" : "lost", connected ? undefined : this.eventStream?.lastError);
         this.streamUp = connected;
-        this.sync?.noteStream(connected);
         void this.publishConnection();
         this.noteStreamState(connected, quietSince);
       },

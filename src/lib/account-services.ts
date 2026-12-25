@@ -7,7 +7,7 @@
 
 import { type CameraKind, type MediaItem, mediaListPath, mediaPath, parseMediaItems, reportedMedia } from "./camera";
 import { type ApplianceDescription, readDescription } from "./device-description";
-import { isRecord } from "./pure-helpers";
+import { cleanLabel, isRecord } from "./pure-helpers";
 
 /** The two regions of the services host. */
 export type ServiceRegion = "eu" | "na";
@@ -209,6 +209,34 @@ export function parseFavorites(body: unknown): AppFavorite[] | undefined {
 export function favoriteSegment(favoriteId: string): string | undefined {
   const hex = favoriteId.toLowerCase().replace(/[^0-9a-f]/g, "");
   return hex.length >= 8 ? `f${hex.slice(0, 8)}` : undefined;
+}
+
+/**
+ * What each favourite is called in the names of its datapoints: its own name. The app allows two of the same name; the
+ * second one carries a number, or two datapoints of one appliance would share a name. The order is that of the ids and
+ * not of the list, so a favourite keeps its number while the list changes its order.
+ *
+ * @param favorites the account's favourites
+ * @returns the name by the favourite's id; one without a name has none
+ */
+export function favoriteNames(favorites: readonly AppFavorite[]): Map<string, string> {
+  const same = (haId: string, name: string): string => `${haId} ${name.toLowerCase()}`;
+  const given = new Set(favorites.map(f => same(f.haId, cleanLabel(f.name))));
+  const taken = new Set<string>();
+  const names = new Map<string, string>();
+  for (const { id, haId, name } of [...favorites].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    const label = cleanLabel(name);
+    if (label.length === 0) {
+      continue;
+    }
+    let own = label;
+    for (let n = 2; taken.has(same(haId, own)) || (own !== label && given.has(same(haId, own))); n++) {
+      own = `${label} (${n})`;
+    }
+    taken.add(same(haId, own));
+    names.set(id, own);
+  }
+  return names;
 }
 
 /**

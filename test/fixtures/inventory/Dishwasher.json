@@ -267,6 +267,48 @@
         "allowedvalues": ["BSH.Common.EnumType.PowerState.On", "BSH.Common.EnumType.PowerState.Off"],
         "access": "readWrite"
       }
+    },
+    {
+      "key": "BSH.Common.Setting.Favorite.001.Functionality",
+      "value": "BSH.Common.EnumType.Favorite.Functionality.Program",
+      "constraints": {
+        "allowedvalues": [
+          "BSH.Common.EnumType.Favorite.Functionality.Off",
+          "BSH.Common.EnumType.Favorite.Functionality.Program"
+        ],
+        "access": "readWrite"
+      }
+    },
+    {
+      "key": "BSH.Common.Setting.Favorite.001.Name",
+      "value": "",
+      "constraints": {
+        "min": 0,
+        "max": 30,
+        "access": "readWrite"
+      }
+    },
+    {
+      "key": "BSH.Common.Setting.Favorite.001.Program",
+      "value": [
+        {
+          "key": "Dishcare.Dishwasher.Program.Eco50",
+          "options": [
+            {
+              "key": "Dishcare.Dishwasher.Option.SilenceOnDemand",
+              "value": false
+            },
+            {
+              "key": "BSH.Common.Option.SmartEnergyService.SmartStartEnabled",
+              "value": false
+            }
+          ],
+          "name": "Eco 50°"
+        }
+      ],
+      "constraints": {
+        "access": "readWrite"
+      }
     }
   ],
   "programs": [
@@ -678,5 +720,10 @@
       "value": 1800,
       "unit": "seconds"
     }
-  ]
+  ],
+  "sources": {
+    "BSH.Common.Setting.Favorite.001.Functionality": "diagnostics report of a dishwasher, 2026-12-15",
+    "BSH.Common.Setting.Favorite.001.Name": "diagnostics report of a dishwasher, 2026-12-15",
+    "BSH.Common.Setting.Favorite.001.Program": "diagnostics report of a dishwasher, 2026-12-15; the report carried PreRinse, here it is the first program of this fixture"
+  }
 }

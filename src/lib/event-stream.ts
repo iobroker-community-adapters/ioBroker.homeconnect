@@ -122,6 +122,8 @@ export interface EventStreamDeps {
   baseUrl: string;
   /** The current access token, or undefined if not signed in yet. */
   getAccessToken: () => string | undefined;
+  /** Called with every piece the open connection delivers, a KEEP-ALIVE too, before its events: it is alive. */
+  onTraffic?: () => void;
   /** Called with each non-KEEP-ALIVE event. */
   onEvent: (event: SseEvent) => void;
   /**
@@ -444,6 +446,7 @@ export class EventStream {
         return;
       }
       this.armKeepAlive();
+      this.deps.onTraffic?.();
       for (const ev of parser.push(decoder.decode(value, { stream: true }))) {
         if (ev.event !== "KEEP-ALIVE") {
           this.deps.onEvent(ev);

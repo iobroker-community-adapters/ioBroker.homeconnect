@@ -30,6 +30,7 @@ src/lib/api-limits.ts           → liest `api-limits.json`, die eine Quelle all
 src/lib/appliance-sync.ts       → Gerätebaum, Schreibpfad, Migrationen, Laufzeit-Zustand je Gerät (EIN Port, injizierte Timer)
 src/lib/value-transformer.ts    → BSH-Schlüssel und -Wert → Datenpunkt (`expandBshItem`, `stateIdForKey`, Definitionen, Einheiten, Rollen)
 src/lib/tree-layout.ts          → welcher Datenpunkt unter `run`, `counters` oder `status` steht
+src/lib/numbered-parts.ts       → welcher Schlüssel zu einem nummerierten Geräteteil gehört (Nr. 56, H-15): Kanal, Id, Lage, was wegfällt; `lookUp` fragt die Tabellen auch ohne Nummer
 src/lib/run-values.ts           → Laufwerte, die unter einem `.Option.`-Schlüssel kommen (Nr. 49); sein Kanal `status` wird über `tree-layout.ts` zu `run`
 src/lib/run-clock.ts            → zählt Laufzeiten und die Stoppuhr weiter (Nr. 53)
 src/lib/run-ordinal.ts          → Kanalnamen des Verlaufs: `latest`, `previous`, `thirdLatest` …, und zurück zur Zahl
@@ -96,7 +97,7 @@ _Die Nummern stehen fest, Code und Verlauf verweisen auf sie._
 1. **Node-`fetch` statt axios** — keine Extra-Dependency, Zeitgrenze über `AbortSignal.timeout`.
 2. **Eigener SSE-Parser statt `eventsource`** — der Alt-Adapter hatte dort ein Listener-Leck.
 3. **Der Login liegt verschlüsselt** in `login.json`, nie im Klartext und nicht mehr in einem Datenpunkt; ein alter `auth.session` zieht beim Start einmal um.
-4. **Sprechende State-IDs, ein Kanal je Gruppe gleicher Art**, darin jeder Wert ein einfacher Datenpunkt: `status` (Gerät), `run` (laufendes Programm), `doors`, `events`, `counters`; ein älterer Baum zieht beim Start um.
+4. **Sprechende State-IDs, ein Kanal je Gruppe gleicher Art**, darin jeder Wert ein einfacher Datenpunkt: `status` (Gerät), `run` (laufendes Programm), `doors`, `events`, `counters`, dazu die Ordner der Geräteteile (Nr. 56); ein älterer Baum zieht beim Start um.
 5. **Ein `applyBshItem`-Pfad für REST und Strom** — auch aktives und gewähltes Programm laufen als synthetische Items hindurch.
 6. **Der Strom setzt nur Werte, REST besitzt die Metadaten** — der Strom legt ein Objekt höchstens neu an; Ausnahmen sind ein neu gesehener Listenwert (Nr. 42) und die einmalige Namens-Auffrischung. Aufgefrischt wird durch Zusammenführen (`metaSignature`), nie durch Löschen; ein Datenpunkt verschwindet nie, weil er in einer Antwort fehlt.
 7. **Optionen gehen nur an `selected/options`**, und nur die des gewählten Programms.
@@ -135,7 +136,7 @@ _Die Nummern stehen fest, Code und Verlauf verweisen auf sie._
 37. **Ein 1.6.x-Baum gibt ab, was an ihm hängt** — Räume, Funktionen und Aliase ziehen zum Nachfolger, sobald das Gerät vollständig gelesen ist; eine Aufzeichnung nur, wo genau ein Nachfolger gleichen Typs lebt, sie entscheidet nie und steht in keiner Logzeile.
 38. **Eine unbestätigte Anmeldung fragt höchstens eine Stunde nach Links** (`SIGN_IN_WINDOW_MS`, H-10).
 39. **Eine abgelehnte Anmeldung sagt, was Home Connect geantwortet hat** — Wortlaut in `auth.lastError`, Hinweis in Log und Panel; ein Ausfall (Status 0, 5xx) ist keine Ablehnung und steht nur auf debug. Nötig ist nur die Client ID, das Secret geht nur mit, wenn eines eingetragen ist.
-40. **Kodierte Gerätedaten werden entschlüsselt, nie roh gezeigt** (H-01: `history.*`, `statistics.<programm>.*`, `status.errorCodes`, Favoriten-Programme); eine unbekannte Form schreibt nichts und meldet sich einmal je Lauf auf info.
+40. **Kodierte Gerätedaten werden entschlüsselt, nie roh gezeigt** (H-01: `history.*`, `statistics.<programm>.*`, `status.errorCodes`, das Programm eines Favoriten und einer geplanten Aufgabe, Listen wie deren Wochentage); eine unbekannte Form schreibt nichts und meldet sich einmal je Lauf auf info.
 41. **Wertebeschriftungen kommen aus der eigenen Tabelle in Systemsprache**, die Cloud füllt nur Lücken, das Kürzel ist nie eine Beschriftung.
 42. **Jede Aufzählung trägt eine Liste, die ihren Wert enthält** — Cloud-Liste > Katalog > gesehene Werte (`native.seenValues`, nur wachsend).
 43. **Programmnummern: gelernt vor beschrieben vor Nummer** — das im Lauf gesehene Programm (`native.programUids`) schlägt die Starttabelle, sonst `program<nummer>`; die Statistik-Id ist das Wertende des Programmschlüssels und zieht beim Lernen um. Ein widerlegter Tabellen-Eintrag wird einzeln nach Messung korrigiert, der alte steht in `FORMER_PROGRAM_UIDS`.
@@ -151,9 +152,15 @@ _Die Nummern stehen fest, Code und Verlauf verweisen auf sie._
 50. **Der Diagnosebericht liest live, ohne den Baum zu ändern** — über `readRaw` mit demselben Budget, aber ohne Abgleich und Speicher; er fragt nicht bei Stopp, Sperre, fehlender Anmeldung oder zu langer Fehlerserie.
 51. **Die Kontodienste der App erscheinen nur im App-Zugang und werden gefragt wie die App sie fragt** — `programs.recommendedStart` (nur bei Ready mit gewähltem Programm und Startaufschub, nie bei eigener Smart-Start-Option), `programs.dryRecommendation` (Trockner), `appFavorites` (nur reine App-Favoriten, entfernt nur nach einer vollständigen Liste). Sie laufen neben dem Durchgang, nie in ihm.
 52. **Ein Ereignis, dessen Ende niemand hörte, wird im App-Zugang nachgetragen** — `settleEvents` liest nach jedem Durchgang einmal die Meldezentrale; der neueste Eintrag entscheidet, außer der Datenpunkt änderte sich danach oder der Strom sprach inzwischen; ein fehlender Eintrag sagt nichts und legt nichts an.
-53. **Was das Gerät den Empfänger zählen lässt, zählt der Adapter** — das Merkmal `<Zeit>.AutoCounting` entscheidet, sonst verstrichene Zeit an Kochfeld, Haube und Backofen und Restzeit am Backofen; nur im Lauf, nie für ein getrenntes Gerät, nie solange der Ereignisstrom weg ist (danach steht die wirklich vergangene Zeit da), nie für Waschmaschine, Trockner und Geschirrspüler (sie schicken ihre Zeiten selbst).
+53. **Was das Gerät den Empfänger zählen lässt, zählt der Adapter** — das Merkmal `<Zeit>.AutoCounting` entscheidet, sonst verstrichene Zeit an Kochfeld, Haube und Backofen und Restzeit am Backofen; nur im Lauf, nie für ein getrenntes Gerät, weitergezeigt nur mit einem Lebenszeichen des Ereignisstroms (`onTraffic` → `heard`, höchstens einmal je Minute) — schweigt er, steht die Zeit, danach steht die wirklich vergangene da, nie für Waschmaschine, Trockner und Geschirrspüler (sie schicken ihre Zeiten selbst).
 54. **Ein abgelehnter Start lässt nur die Option weg, die die Ablehnung nennt** — `retryWithoutRefused`, höchstens drei nacheinander, nie eine Startzeitvorwahl; nennt die Ablehnung keine, bleibt der eine Versuch mit den Vorgaben.
 55. **Läuft ein Programm und der Betriebszustand folgt nicht binnen 10 s, liest der Adapter ihn einmal nach** (`questionState`) — übernommen wird nur der Betriebszustand, ein Zustand aus dem Strom gewinnt, erst das nächste gemeldete Programm fragt wieder.
+56. **Ein nummerierter Geräteteil mit mehreren Werten hat einen Ordner** (H-15) — `zones.<Nr>`, `favorites.<Nr>`, `favoriteGroups.<Nr>`, `cavities.<Nr>`, `cavityDoors.<Nr>`, `presets.<Nr>`, `scheduledTasks.<Nr>`, die Kameras unter `camera.<Nr>` neben dem Bild-Knopf, sonst der Name des Teils in der Mehrzahl; `partValue()` entscheidet allein am Schlüssel.
+    - Jeder Wert trägt sein Teil im Namen („Kochzone 500: Leistungsstufe“, `namedInPart`), nie die Lage: sonst hießen zwei Datenpunkte eines Geräts gleich (D19). Ein App-Favorit trägt seinen Namen, der zweite gleichnamige eine Zahl (`favoriteNames`).
+    - Die Nummer steht in `native.<teil>`, die Lage in `native.<teil>Selector`; sie benennt den Ordner und ist kein Datenpunkt, ebenso wenig Form, Größe und Platz einer Kochzone. Ein Teil mit eigenem Namen (Favorit, Gruppe, Voreinstellung, Aufgabe) heißt wie dieser, ohne ihn „Favorit 1“.
+    - Ob ein Wert eine Einstellung ist, sagt der Schlüssel (`isSettingKey`), nie der Kanal — ein Favorit ist stellbar, obwohl er nicht unter `settings` steht.
+    - Zeiten eines Teils zählen und leeren sich nach dem Betriebszustand des Teils (Nr. 53, C-01); ruht das ganze Gerät, zählt auch kein Teil.
+    - Texte, Einheiten und Listen gelten je Teilart (`<n>` in den Tabellen), sonst die des gleichen Werts am ganzen Gerät.
 
 ## Wertekonvertierung (value-transformer)
 

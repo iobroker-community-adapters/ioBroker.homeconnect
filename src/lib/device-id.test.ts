@@ -3,7 +3,7 @@ import { ID_SCHEME, deviceIdFor, legacyRootOf, modelPart, pieceNumber } from "./
 
 describe("pieceNumber", () => {
   it("takes the whole haId when it is one number", () => {
-    expect(pieceNumber("015090396331005775")).toBe("015090396331005775");
+    expect(pieceNumber("012345678901005775")).toBe("012345678901005775");
   });
 
   it("takes the part after the last hyphen of a brand-model-number haId", () => {
@@ -37,21 +37,21 @@ describe("modelPart", () => {
 
 describe("deviceIdFor", () => {
   it("is the model and the last four characters of the piece number", () => {
-    expect(deviceIdFor({ haId: "015090396331005775", vib: "SX87TX02CE" }, new Set())).toBe("sx87tx02ce-5775");
-    expect(deviceIdFor({ haId: "505090394546005180", vib: "KG49NSBBF" }, new Set())).toBe("kg49nsbbf-5180");
-    expect(deviceIdFor({ haId: "875070392600001079", vib: "WN54C2A40" }, new Set())).toBe("wn54c2a40-1079");
+    expect(deviceIdFor({ haId: "012345678901005775", vib: "SX87TX02CE" }, new Set())).toBe("sx87tx02ce-5775");
+    expect(deviceIdFor({ haId: "567890123456005180", vib: "KG49NSBBF" }, new Set())).toBe("kg49nsbbf-5180");
+    expect(deviceIdFor({ haId: "876543210900001079", vib: "WN54C2A40" }, new Set())).toBe("wn54c2a40-1079");
     expect(deviceIdFor({ haId: "SIEMENS-HCS02DWH1-83D908F0FC7F", vib: "HCS02DWH1" }, new Set())).toBe("hcs02dwh1-fc7f");
   });
 
   it("gives two appliances of one model two ids", () => {
-    const first = deviceIdFor({ haId: "015090396331005775", vib: "SX87TX02CE" }, new Set());
-    const second = deviceIdFor({ haId: "015090396331008812", vib: "SX87TX02CE" }, new Set([first]));
+    const first = deviceIdFor({ haId: "012345678901005775", vib: "SX87TX02CE" }, new Set());
+    const second = deviceIdFor({ haId: "012345678901008812", vib: "SX87TX02CE" }, new Set([first]));
     expect([first, second]).toEqual(["sx87tx02ce-5775", "sx87tx02ce-8812"]);
   });
 
   it("gives the whole piece number when another appliance of the model holds the same four characters", () => {
-    expect(deviceIdFor({ haId: "015090396331015775", vib: "SX87TX02CE" }, new Set(["sx87tx02ce-5775"]))).toBe(
-      "sx87tx02ce-015090396331015775",
+    expect(deviceIdFor({ haId: "012345678901015775", vib: "SX87TX02CE" }, new Set(["sx87tx02ce-5775"]))).toBe(
+      "sx87tx02ce-012345678901015775",
     );
   });
 
@@ -68,7 +68,7 @@ describe("deviceIdFor", () => {
 
 describe("legacyRootOf", () => {
   it("is the haId as the community 1.6.x adapter used it: without a trailing -001", () => {
-    expect(legacyRootOf("015090396331005775")).toBe("015090396331005775");
+    expect(legacyRootOf("012345678901005775")).toBe("012345678901005775");
     expect(legacyRootOf("SIEMENS-HCS02DWH1-83D908F0FC7F")).toBe("SIEMENS-HCS02DWH1-83D908F0FC7F");
     expect(legacyRootOf("BOSCH-HCS06COM1-A1B2C3-001")).toBe("BOSCH-HCS06COM1-A1B2C3");
   });

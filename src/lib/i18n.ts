@@ -18,6 +18,30 @@ export function tName(key: I18nKey, ...args: (string | number)[]): ioBroker.Stri
 }
 
 /**
+ * The name of a value of one part among several: the part, a colon, the value ("Cooking zone 500: Power level") — put
+ * together per language from the two texts, so no language has to bend one of them. Without it the same value of two
+ * parts, or of a part and the whole appliance, would carry one name.
+ *
+ * @param part the part's name, with what tells it from the others
+ * @param value the value's own name
+ * @returns the name to store
+ */
+export function namedInPart(
+  part: ioBroker.StringOrTranslated,
+  value: ioBroker.StringOrTranslated,
+): ioBroker.StringOrTranslated {
+  if (typeof part === "string" && typeof value === "string") {
+    return `${part}: ${value}`;
+  }
+  const inLanguage = (text: ioBroker.StringOrTranslated, lang: ioBroker.Languages): string =>
+    typeof text === "string" ? text : (text[lang] ?? text.en);
+  const languages = [part, value].flatMap(t => (typeof t === "string" ? [] : (Object.keys(t) as ioBroker.Languages[])));
+  return Object.fromEntries(
+    [...new Set(languages)].map(lang => [lang, `${inLanguage(part, lang)}: ${inLanguage(value, lang)}`]),
+  ) as unknown as ioBroker.Translated;
+}
+
+/**
  * Resolve a key to a text in the system language — for an answer the user reads at once (the connection test), not
  * for an object name.
  *

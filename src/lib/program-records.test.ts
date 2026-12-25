@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  decodeEnumList,
   decodeErrorCodes,
-  decodeFavoriteProgram,
-  decodeFavoriteProgramKey,
+  decodeStoredProgram,
+  decodeStoredProgramKey,
   decodeHistoryMinutes,
   decodeHistoryUids,
   decodeProgramDetails,
@@ -74,7 +75,7 @@ describe("program records", () => {
     // The same holds for the other JSON records the stream may send parsed.
     expect(decodeErrorCodes(["E15"])).toBe("E15");
     expect(decodeErrorCodes({ length: 0, list: [] })).toBe("");
-    expect(decodeFavoriteProgram({ length: 1, list: [{ program: 8200 }] })).toBe(8200);
+    expect(decodeStoredProgram({ length: 1, list: [{ program: 8200 }] })).toBe(8200);
   });
 
   it("reads the fault codes as one text, empty when there is none", () => {
@@ -88,11 +89,11 @@ describe("program records", () => {
 
   it("reads the program a favourite slot holds", () => {
     // Local form (hcpy2-0/hcpy#116, zibous allMandatoryValues.json:117).
-    expect(decodeFavoriteProgram('{"length":1,"list":[{"program":8200,"options":[{"uid":5136,"value":false}]}]}')).toBe(
+    expect(decodeStoredProgram('{"length":1,"list":[{"program":8200,"options":[{"uid":5136,"value":false}]}]}')).toBe(
       8200,
     );
-    expect(decodeFavoriteProgram("null")).toBeUndefined();
-    expect(decodeFavoriteProgram('{"list":[{"program":"x"}]}')).toBeUndefined();
+    expect(decodeStoredProgram("null")).toBeUndefined();
+    expect(decodeStoredProgram('{"list":[{"program":"x"}]}')).toBeUndefined();
   });
 
   it("reads the program key a favourite slot holds in the cloud's program-record form", () => {
@@ -107,12 +108,12 @@ describe("program records", () => {
         name: "Vorspülen",
       },
     ];
-    expect(decodeFavoriteProgramKey(record)).toBe("Dishcare.Dishwasher.Program.PreRinse");
-    expect(decodeFavoriteProgramKey(JSON.stringify(record))).toBe("Dishcare.Dishwasher.Program.PreRinse");
-    expect(decodeFavoriteProgramKey([{ key: "Dishcare.Dishwasher.Option.SilenceOnDemand" }])).toBeUndefined();
-    expect(decodeFavoriteProgramKey([{ key: 42 }])).toBeUndefined();
-    expect(decodeFavoriteProgramKey({ length: 1, list: [{ program: 8200 }] })).toBeUndefined();
-    expect(decodeFavoriteProgramKey("null")).toBeUndefined();
+    expect(decodeStoredProgramKey(record)).toBe("Dishcare.Dishwasher.Program.PreRinse");
+    expect(decodeStoredProgramKey(JSON.stringify(record))).toBe("Dishcare.Dishwasher.Program.PreRinse");
+    expect(decodeStoredProgramKey([{ key: "Dishcare.Dishwasher.Option.SilenceOnDemand" }])).toBeUndefined();
+    expect(decodeStoredProgramKey([{ key: 42 }])).toBeUndefined();
+    expect(decodeStoredProgramKey({ length: 1, list: [{ program: 8200 }] })).toBeUndefined();
+    expect(decodeStoredProgramKey("null")).toBeUndefined();
   });
 
   it("decodes a value of another shape to nothing — never to a guess, never raw", () => {
@@ -134,5 +135,25 @@ describe("program records", () => {
     expect(decodeErrorCodes('{"code":1}')).toBeUndefined();
     expect(decodeErrorCodes('[{"code":1}]')).toBeUndefined();
     expect(decodeErrorCodes("E15")).toBeUndefined();
+  });
+});
+
+describe("a list the appliance keeps as one value", () => {
+  const monday = "BSH.Common.EnumType.Weekdays.Monday";
+
+  it.each([
+    [[monday]],
+    [JSON.stringify([monday])],
+    [{ length: 1, list: [monday] }],
+    [`{"length":1,"list":["${monday}"]}`],
+  ])("reads %j", value => {
+    expect(decodeEnumList(value)).toEqual([monday]);
+  });
+
+  it("reads an empty list, and nothing else", () => {
+    expect(decodeEnumList([])).toEqual([]);
+    for (const other of [monday, "[broken", "", 5, null, undefined, ["text"], [monday, 5], { x: 1 }]) {
+      expect(decodeEnumList(other)).toBeUndefined();
+    }
   });
 });

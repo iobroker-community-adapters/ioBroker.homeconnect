@@ -6,45 +6,29 @@ const REMAINING = "BSH.Common.Option.RemainingProgramTime";
 
 describe("RunClock", () => {
   let now = 0;
-  let timers: Array<{ at: number; cb: () => void }> = [];
   let shown: Array<[string, number]> = [];
   let clock: RunClock;
 
   beforeEach(() => {
     now = 1_000_000;
-    timers = [];
     shown = [];
     clock = new RunClock({
       now: () => now,
-      setTimer: (cb, ms) => {
-        const timer = { at: now + ms, cb };
-        timers.push(timer);
-        return timer;
-      },
-      clearTimer: handle => {
-        timers = timers.filter(t => t !== handle);
-      },
       show: (_device, key, seconds) => shown.push([key.slice(key.lastIndexOf(".") + 1), seconds]),
     });
   });
 
   /**
-   * Let time pass and fire what is due on the way.
+   * Let time pass; the stream gives its sign of life at the end of every minute and of the rest.
    *
    * @param seconds how much
    */
   function pass(seconds: number): void {
     const end = now + seconds * 1000;
-    for (;;) {
-      const due = timers.filter(t => t.at <= end).sort((a, b) => a.at - b.at)[0];
-      if (!due) {
-        break;
-      }
-      timers = timers.filter(t => t !== due);
-      now = due.at;
-      due.cb();
+    while (now < end) {
+      now = Math.min(now + 60_000, end);
+      clock.heard();
     }
-    now = end;
   }
 
   it("counts the remaining time of an oven down and the elapsed one up while it runs", () => {
@@ -87,7 +71,6 @@ describe("RunClock", () => {
     }
     pass(600);
     expect(shown).toEqual([]);
-    expect(timers).toEqual([]);
   });
 
   it("halts in a pause and goes on from there", () => {
@@ -111,7 +94,6 @@ describe("RunClock", () => {
       ["RemainingProgramTime", 30],
       ["RemainingProgramTime", 0],
     ]);
-    expect(timers).toEqual([]);
   });
 
   it("counts on when a read repeats the last value, starts anew with one the stream brings", () => {
@@ -123,7 +105,6 @@ describe("RunClock", () => {
     expect(clock.value("oven", REMAINING, 600)).toBe(600);
     shown = [];
     pass(60);
-    // one timer, not the old one beside it
     expect(shown).toEqual([["RemainingProgramTime", 540]]);
   });
 
@@ -144,15 +125,77 @@ describe("RunClock", () => {
     expect(shown).toHaveLength(1);
   });
 
+  describe("a numbered part with a program of its own (H-15)", () => {
+    const zone = (n: number, time: string): string => `Cooking.Hob.Status.Zone.${n}.${time}`;
+
+    it("counts by the part's own state, not by that of the appliance", () => {
+      clock.state("hob", "Hob", "run", false);
+      clock.value("hob", zone(100, "ElapsedProgramTime"), 0);
+      clock.value("hob", zone(200, "ElapsedProgramTime"), 600);
+      pass(60);
+      expect(shown).toEqual([]);
+      clock.state("hob", "Hob", "run", false, "zones.100");
+      pass(60);
+      expect(shown).toEqual([["ElapsedProgramTime", 60]]);
+      clock.state("hob", "Hob", "pause", false, "zones.100");
+      pass(60);
+      expect(shown).toHaveLength(1);
+    });
+
+    it("drops the times of the part that comes to rest, no other", () => {
+      for (const n of [100, 200]) {
+        clock.state("hob", "Hob", "run", false, `zones.${n}`);
+        clock.value("hob", zone(n, "ElapsedProgramTime"), n);
+      }
+      clock.value("hob", ELAPSED, 0);
+      clock.flag("hob", ELAPSED, true);
+      clock.state("hob", "Hob", "inactive", true, "zones.100");
+      pass(60);
+      expect(shown).toEqual([
+        ["ElapsedProgramTime", 260],
+        ["ElapsedProgramTime", 60],
+      ]);
+      // what is still reported of the resting part stands, even where the appliance lets it count
+      shown = [];
+      clock.flag("hob", zone(100, "ElapsedProgramTime"), true);
+      clock.value("hob", zone(100, "ElapsedProgramTime"), 0);
+      clock.state("hob", "Hob", "ready", true);
+      pass(120);
+      expect(shown).toEqual([]);
+    });
+
+    it("lets nothing count on a resting appliance, and forgets the part's state with the appliance", () => {
+      clock.state("hob", "Hob", "run", false, "zones.100");
+      clock.state("hob", "Hob", "ready", true);
+      clock.value("hob", zone(100, "ElapsedProgramTime"), 0);
+      pass(60);
+      expect(shown).toEqual([]);
+      clock.forget("hob");
+      clock.value("hob", zone(100, "ElapsedProgramTime"), 0);
+      pass(60);
+      expect(shown).toEqual([]);
+      clock.state("hob", "Hob", "inactive", true, "zones.100");
+      clock.forget("hob");
+      clock.flag("hob", zone(100, "ElapsedProgramTime"), true);
+      clock.value("hob", zone(100, "ElapsedProgramTime"), 0);
+      pass(60);
+      expect(shown).toEqual([["ElapsedProgramTime", 60]]);
+    });
+  });
+
   it("forgets the run when the appliance comes to rest, and everything when it stops", () => {
     clock.state("oven", "Oven", "run", false);
     clock.value("oven", REMAINING, 600);
     clock.state("oven", "Oven", "ready", true);
-    expect(timers).toEqual([]);
+    pass(60);
+    expect(shown).toEqual([]);
     clock.state("oven", "Oven", "run", false);
+    pass(60);
+    expect(shown).toEqual([]);
     clock.value("oven", REMAINING, 600);
     clock.stop();
-    expect(timers).toEqual([]);
+    pass(60);
+    expect(shown).toEqual([]);
   });
 
   it("keeps the appliance's own word over the rest between two runs, and counts nothing in it", () => {
@@ -184,33 +227,50 @@ describe("RunClock", () => {
     expect(shown).toHaveLength(2);
     clock.flag("hob", STOPWATCH_TIME, true);
     clock.forget("hob");
-    expect(timers).toEqual([]);
+    pass(60);
+    expect(shown).toHaveLength(2);
   });
 
-  it("shows nothing while the live connection is gone, and the time that really passed once it is back", () => {
+  it("shows nothing while the stream is silent, and the time that really passed with its next sign of life", () => {
     clock.state("oven", "Oven", "run", false);
     clock.value("oven", REMAINING, 600);
     clock.value("washer", REMAINING, 900);
     pass(60);
     expect(shown).toEqual([["RemainingProgramTime", 540]]);
-    clock.hold(true);
-    // the stream says so before every attempt to come back
-    clock.hold(true);
-    pass(150);
+    // a broken connection is noticed after 130 s only
+    now += 118_000;
     expect(shown).toHaveLength(1);
-    clock.hold(false);
-    // only the counting time, and at once
-    expect(shown.slice(1)).toEqual([["RemainingProgramTime", 390]]);
-    clock.hold(false);
-    expect(shown).toHaveLength(2);
-    pass(30);
-    expect(shown.slice(2)).toEqual([["RemainingProgramTime", 360]]);
+    clock.heard();
+    // only the counting time
+    expect(shown.slice(1)).toEqual([["RemainingProgramTime", 422]]);
+  });
+
+  it("writes once a minute at most, however much the stream delivers", () => {
+    clock.state("oven", "Oven", "run", false);
+    clock.value("oven", REMAINING, 600);
+    for (let second = 0; second < 60; second++) {
+      now += 1000;
+      clock.heard();
+      clock.heard();
+    }
+    // the shown minute turns once, where the datapoint rounds
+    expect(shown).toEqual([["RemainingProgramTime", 569]]);
+  });
+
+  it("does not write the minute again that a read just showed", () => {
+    clock.state("oven", "Oven", "run", false);
+    clock.value("oven", REMAINING, 600);
+    now += 118_000;
+    expect(clock.value("oven", REMAINING, 600)).toBe(482);
+    clock.heard();
+    expect(shown).toEqual([]);
   });
 
   it("leaves every other number alone", () => {
     clock.state("oven", "Oven", "run", false);
     expect(clock.value("oven", "Cooking.Oven.Option.SetpointTemperature", 200)).toBe(200);
-    expect(timers).toEqual([]);
+    pass(60);
+    expect(shown).toEqual([]);
   });
 });
 

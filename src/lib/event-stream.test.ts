@@ -221,6 +221,51 @@ describe("EventStream reconnect/backoff", () => {
   });
 });
 
+describe("EventStream sign of life", () => {
+  it("reports every piece the connection delivers, before its events, and none for the connect alone", async () => {
+    const seen: string[] = [];
+    const h = harness({ onTraffic: () => seen.push("traffic"), onEvent: ev => seen.push(ev.event ?? "") });
+    let deliver: (text: string) => void = () => {};
+    const body = {
+      getReader: () => ({
+        read: () =>
+          new Promise(resolve => {
+            deliver = text => resolve({ done: false, value: new TextEncoder().encode(text) });
+          }),
+      }),
+    } as unknown as ReadableStream<Uint8Array>;
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, body }));
+    const es = new EventStream(h.deps);
+    es.start();
+    await flush();
+    expect(h.connected).toEqual([true]);
+    // connected, but nothing heard yet
+    expect(seen).toEqual([]);
+    deliver("event:KEEP-ALIVE\ndata:\n\n");
+    await flush();
+    expect(seen).toEqual(["traffic"]);
+    deliver("event:STATUS\ndata:{}\n\nevent:NOTIFY\ndata:{}\n\n");
+    await flush();
+    expect(seen).toEqual(["traffic", "traffic", "STATUS", "NOTIFY"]);
+    es.stop();
+  });
+
+  it("is silent when the connection ends", async () => {
+    const onTraffic = vi.fn();
+    const h = harness({ onTraffic });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => Promise.resolve({ ok: true, body: bodyLasting(h.clock, 70_000) })),
+    );
+    const es = new EventStream(h.deps);
+    es.start();
+    await flush();
+    expect(h.connected).toEqual([true, false]);
+    expect(onTraffic).not.toHaveBeenCalled();
+    es.stop();
+  });
+});
+
 describe("EventStream lifecycle guards", () => {
   it("a second start does not open a second connection", async () => {
     const h = harness();

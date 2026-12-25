@@ -7,15 +7,16 @@
 // string, so nothing is lost — the mapping is then extended device by device.
 
 import { cleanLabel, humanizeId, isRecord, numberOrUndef, stringArrayOrUndef } from "./pure-helpers";
-import { tName, type I18nKey } from "./i18n";
+import { namedInPart, tName, type I18nKey } from "./i18n";
 import { stateText, DOOR_COMPARTMENT_NAMES } from "./state-texts";
 import { catalogValues, DEFAULT_LABEL_LANGUAGE, noProgramLabel, valueLabel } from "./value-labels";
-import { isProgramRecordKey } from "./program-records";
+import { STORED_PROGRAM_RE, decodeEnumList, isProgramRecordKey } from "./program-records";
 import { FIRMWARE_KEY, isDeviceInternalKey } from "./device-internal";
 import { boundShown, presentationFor, shownUnit, toShown } from "./value-units";
 import { isSwitchKey, switchRole, switchState } from "./switch-values";
 import { isRunValueKey, runValueChannel } from "./run-values";
 import { layoutChannel } from "./tree-layout";
+import { isPartValueLeftOut, lookUp, PART_NAMES, partValue } from "./numbered-parts";
 
 /**
  * Where a state's display name came from — decides whether a later label may
@@ -212,7 +213,9 @@ function lowerFirst(s: string): string {
  * "BSH.Common.Status.OperationState" → { channel: "status", id: "operationState" };
  * "BSH.Common.Option.RemainingProgramTime" → { channel: "run", id: "remainingProgramTime" } (tree-layout.ts);
  * "Refrigeration.Common.Setting.Light.Internal.Brightness" → { channel: "settings", id: "lightInternalBrightness" };
- * "BSH.Common.Event.Favorite.001.ExternalTrigger" → { channel: "events", id: "favorite001ExternalTrigger" }.
+ * "BSH.Common.Event.Favorite.001.ExternalTrigger" → { channel: "events", id: "favorite001ExternalTrigger" };
+ * a value of a numbered part lives in the part's folder (H-15): "Cooking.Hob.Status.Zone.500.PowerLevel" →
+ * { channel: "zones.500", id: "powerLevel" }.
  * The old second-to-last rule sent every nested key into a wrong "misc" channel
  * (and thereby also mis-derived its writability).
  *
@@ -222,6 +225,10 @@ function lowerFirst(s: string): string {
 export function stateIdForKey(key: string): { channel: string; id: string } {
   if (key === UNNAMED_EVENT_KEY) {
     return { channel: "events", id: "unnamedEvent" };
+  }
+  const part = partValue(key);
+  if (part) {
+    return { channel: part.channel, id: part.id };
   }
   const parts = key.split(".");
   for (let i = 0; i < parts.length - 1; i++) {
@@ -235,6 +242,16 @@ export function stateIdForKey(key: string): { channel: string; id: string } {
     }
   }
   return { channel: "misc", id: lowerFirst(parts[parts.length - 1] ?? key) };
+}
+
+/**
+ * Whether a key is a setting — also one that lives in the folder of a numbered part (`favorites.001.name`, H-15).
+ *
+ * @param key the fully-qualified BSH key
+ * @returns whether Home Connect offers it under `/settings`
+ */
+export function isSettingKey(key: string): boolean {
+  return key.split(".").find(segment => KIND_TO_CHANNEL[segment] !== undefined) === "Setting";
 }
 
 /**
@@ -292,7 +309,42 @@ const PROGRAM_ITEM_NAMES: Record<string, "selectedProgram" | "activeProgram"> = 
 };
 
 /**
- * The display name for a BSH-keyed state, in this order: our own name from the
+ * What a numbered part is called by its kind and number ("Cooking zone 500", "Favourite 1").
+ *
+ * @param folder the channel of the part's kind, e.g. `zones`
+ * @param number the appliance's number of the part
+ * @returns the text
+ */
+export function partText(folder: string, number: string): ioBroker.StringOrTranslated {
+  const plain = /^\d+$/.test(number) ? String(Number(number)) : number;
+  const key = PART_NAMES[folder];
+  // A translation object here too: a plain text as a folder's name is the user's own (see storedPartName).
+  return key ? tName(key, plain) : { en: `${humanizeId(folder)} ${plain}` };
+}
+
+/**
+ * The display name and the explanation for a BSH-keyed state. A value of a numbered part carries its part in the name:
+ * an appliance has two zones with a power level each, and an operation state of its own next to theirs — two datapoints
+ * of one appliance never share a name. It is the number and not the position: the position comes later than the value,
+ * can be missing, and two zones can have the same.
+ *
+ * @param key the fully-qualified BSH key
+ * @param apiName the item's `name` off the wire, if any
+ * @param id the derived state id
+ * @returns the name, its source, and the desc
+ */
+function itemLabel(
+  key: string,
+  apiName: string | undefined,
+  id: string,
+): { name: ioBroker.StringOrTranslated; nameSource: NameSource; desc: ioBroker.StringOrTranslated | undefined } {
+  const label = valueNameOf(key, apiName, id);
+  const part = partValue(key);
+  return part ? { ...label, name: namedInPart(partText(part.folder, part.number), label.name) } : label;
+}
+
+/**
+ * What a BSH-keyed state shows, in this order: our own name from the
  * text table (it beats the cloud's — the cloud answers in whatever language it
  * likes, ours reaches eleven), the cloud's localized name, and finally a
  * readable English label derived from the id. `desc` is an explanation, never
@@ -303,7 +355,7 @@ const PROGRAM_ITEM_NAMES: Record<string, "selectedProgram" | "activeProgram"> = 
  * @param id the derived state id
  * @returns the name, its source, and the desc
  */
-function itemLabel(
+function valueNameOf(
   key: string,
   apiName: string | undefined,
   id: string,
@@ -317,7 +369,7 @@ function itemLabel(
     // a name of ours reaches every language, a cloud name only one.
     return { name: tName(texts.name), nameSource: "i18n", desc };
   }
-  const own = PROGRAM_ITEM_NAMES[key];
+  const own = lookUp(PROGRAM_ITEM_NAMES, key);
   if (own) {
     return { name: tName(own), nameSource: "i18n", desc };
   }
@@ -433,13 +485,32 @@ export function firmwareUpdateButton(): TransformedState {
  * - a door status becomes boolean `doorOpen` (+ `doorLocked` on appliance types
  *   whose door locks), a per-compartment door becomes `door<Compartment>Open`;
  * - the operation state additionally feeds the derived boolean `programRunning`;
- * - the commands that install a firmware update are the one button `info.firmwareUpdate`.
+ * - the commands that install a firmware update are the one button `info.firmwareUpdate`;
+ * - of a numbered part (H-15), what only draws a cooktop and the position that names the folder expand to nothing.
  *
  * @param item the BSH status / setting / option / event item
  * @param lockableDoor whether the appliance type has a lockable door
  * @returns the transformed states ready to create and set
  */
 export function expandBshItem(item: BshItem, lockableDoor: boolean): TransformedState[] {
+  const part = partValue(item.key);
+  if (part && isPartValueLeftOut(part)) {
+    return [];
+  }
+  // The program of a favourite or a scheduled task comes as a record: the sync decodes it, only its place and its texts are known here.
+  if (STORED_PROGRAM_RE.test(item.key)) {
+    const { channel, id } = stateIdForKey(item.key);
+    const { name, nameSource, desc } = itemLabel(item.key, undefined, id);
+    return [
+      {
+        channel,
+        id,
+        common: { name, desc, type: "string", role: "text", read: true, write: false },
+        nameSource,
+        value: undefined,
+      },
+    ];
+  }
   // An encoded program record has no datapoint of its own (see program-records.ts):
   // its readable datapoints come from the decoder, and an old raw one is migrated away.
   if (isProgramRecordKey(item.key)) {
@@ -667,7 +738,7 @@ function allowedStates(
  */
 function isWritable(key: string): boolean {
   const { channel, id } = stateIdForKey(key);
-  return channel === "settings" || (channel === "programs" && id === "selectedProgram");
+  return isSettingKey(key) || (channel === "programs" && id === "selectedProgram");
 }
 
 /** The keys whose text is an RGB colour (`#rrggbb`). */
@@ -737,6 +808,18 @@ function transformValue(item: BshItem): {
       common: { ...booleanCommon(name, writable ? "switch" : "indicator", writable), desc },
       nameSource,
       value,
+    };
+  }
+
+  // A list the appliance keeps as one value (the weekdays of a scheduled task) reads as its labels. It is no selection
+  // of one value, so nothing can be chosen here.
+  const list = decodeEnumList(value);
+  if (list) {
+    const lang = item.lang ?? DEFAULT_LABEL_LANGUAGE;
+    return {
+      common: { name, desc, type: "string", role: "text", read: true, write: false },
+      nameSource,
+      value: list.map(v => valueLabel(v, lang, undefined, key)).join(", "),
     };
   }
 

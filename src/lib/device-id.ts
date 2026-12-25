@@ -53,7 +53,7 @@ export function modelPart(source: ApplianceIdSource): string {
 /**
  * The part of the haId that names this one appliance: the segment after the last hyphen
  * (`SIEMENS-HCS02DWH1-83D908F0FC7F` → `83d908f0fc7f`), or the whole id when it has none
- * (`015090396331005775`), letters and digits only, lower-case.
+ * (`012345678901005775`), letters and digits only, lower-case.
  *
  * @param haId the appliance's haId
  * @returns the piece number, or undefined when nothing usable is left
@@ -84,7 +84,7 @@ function counted(base: string, taken: ReadonlySet<string>): string {
  * The id an appliance gets: its model and the last four characters of its piece number
  * (`sx87tx02ce-5775`). Short, and unique: two appliances of one model differ in their number.
  * Should another appliance of the same model already hold the same four characters, this one
- * gets the whole piece number (`sx87tx02ce-015090396331015775`).
+ * gets the whole piece number (`sx87tx02ce-012345678901015775`).
  *
  * @param source what the appliance tells about itself
  * @param taken the ids other appliances hold

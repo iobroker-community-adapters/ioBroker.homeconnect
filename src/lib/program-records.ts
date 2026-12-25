@@ -24,7 +24,8 @@
 // - `BSH.Common.Setting.Favorite.NNN.Program`: `{"length":1,"list":[{"program":8200,
 //   "options":[…]}]}` (`contentType: programInstructionList`) — the favourite's program; over the
 //   cloud also a list of program records `[{"key":"Dishcare.Dishwasher.Program.PreRinse","options":[…],
-//   "name":"…"}]` (a dishwasher, 2026-12-15).
+//   "name":"…"}]` (a dishwasher, 2026-12-15). The program of a scheduled task (`…ScheduledTask.NNN.Program`) and a hob's
+//   own suggestions for a favourite (`…Favorite.Suggestion.Program.PanBoost`) are the same kind of value.
 
 import { isRecord } from "./pure-helpers";
 
@@ -37,8 +38,12 @@ export const PROGRAM_DETAILS_RE = /^LaundryCare\.Common\.Status\.Program\.Detail
 export const SESSION_SUMMARY_KEY = "BSH.Common.Status.ProgramSessionSummary.Latest";
 /** The appliance's current fault codes. */
 export const ERROR_CODES_KEY = "BSH.Common.Status.ErrorCodesList";
-/** The program of a favourite slot (`…Favorite.001.Program`). */
-export const FAVORITE_PROGRAM_RE = /^BSH\.Common\.Setting\.Favorite\.(\d+)\.Program$/;
+/**
+ * A program stored in the appliance: in a favourite slot, in a scheduled task (`…Favorite.001.Program`), or as its own
+ * suggestion for a favourite (`…Favorite.Suggestion.Program.PanBoost`). All hold the same record.
+ */
+export const STORED_PROGRAM_RE =
+  /^BSH\.Common\.Setting\.(?:Favorite|ScheduledTask)\.\d+\.Program$|\.Status\.Favorite\.Suggestion\.Program\.[A-Za-z]+$/;
 
 /** Feature numbers of the figures a run summary carries about its run. */
 export const RUN_DETAIL = {
@@ -63,7 +68,7 @@ export function isProgramRecordKey(key: string): boolean {
     key === SESSION_SUMMARY_KEY ||
     key === ERROR_CODES_KEY ||
     PROGRAM_DETAILS_RE.test(key) ||
-    FAVORITE_PROGRAM_RE.test(key)
+    STORED_PROGRAM_RE.test(key)
   );
 }
 
@@ -218,12 +223,30 @@ export function decodeErrorCodes(value: unknown): string | undefined {
 }
 
 /**
- * The program number a favourite slot holds.
+ * The values of a list the appliance keeps as one value (the weekdays of a scheduled task): the list itself, its JSON
+ * text, or `{"length":1,"list":[…]}`.
+ *
+ * @param value the value off the wire
+ * @returns the full enum values, or undefined when it is no list of them
+ */
+export function decodeEnumList(value: unknown): string[] | undefined {
+  if (typeof value === "string" && !/^\s*[[{]/.test(value)) {
+    return undefined;
+  }
+  const parsed = parseJson(value);
+  const list = isRecord(parsed) ? parsed.list : parsed;
+  return Array.isArray(list) && list.every(v => typeof v === "string" && v.includes(".EnumType."))
+    ? (list as string[])
+    : undefined;
+}
+
+/**
+ * The program number a favourite slot or a scheduled task holds.
  *
  * @param value the `Favorite.NNN.Program` value (JSON text, or the stream's parsed object)
  * @returns the program number, or undefined for another shape
  */
-export function decodeFavoriteProgram(value: unknown): number | undefined {
+export function decodeStoredProgram(value: unknown): number | undefined {
   const parsed = parseJson(value);
   const first = isRecord(parsed) && Array.isArray(parsed.list) ? parsed.list[0] : undefined;
   const program = isRecord(first) ? first.program : undefined;
@@ -231,12 +254,12 @@ export function decodeFavoriteProgram(value: unknown): number | undefined {
 }
 
 /**
- * The program key a favourite slot holds in the cloud's program-record form.
+ * The program key a favourite slot or a scheduled task holds in the cloud's program-record form.
  *
  * @param value the `Favorite.NNN.Program` value (JSON text, or the stream's parsed list)
  * @returns the full program key, or undefined for another shape
  */
-export function decodeFavoriteProgramKey(value: unknown): string | undefined {
+export function decodeStoredProgramKey(value: unknown): string | undefined {
   const parsed = parseJson(value);
   const first = Array.isArray(parsed) ? parsed[0] : undefined;
   const key = isRecord(first) ? first.key : undefined;

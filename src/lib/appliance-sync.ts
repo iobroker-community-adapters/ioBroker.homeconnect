@@ -6,12 +6,14 @@
 
 import {
   transformItem,
+  partText,
   expandBshItem,
   FIRMWARE_UPDATE_COMMANDS,
   firmwareUpdateAvailableState,
   firmwareUpdateButton,
   SOFTWARE_UPDATE_EVENT_KEY,
   isDoorStatusKey,
+  isSettingKey,
   transformOptionDefinition,
   shortEnum,
   shortEnumIn,
@@ -40,8 +42,9 @@ import { isRecord, cleanLabel, humanizeId, coerceForType, slugOf } from "./pure-
 import { ID_SCHEME, deviceIdFor, legacyRootOf } from "./device-id";
 import type { MoveOptions, MoveResult } from "./datapoint-move";
 import { LEGACY_LEAF, planLegacyCleanup } from "./legacy-cleanup";
-import { tName, type I18nKey } from "./i18n";
+import { namedInPart, tName, type I18nKey } from "./i18n";
 import { stateText } from "./state-texts";
+import { isPartPosition, partValue, type PartValue } from "./numbered-parts";
 import { FORMER_PROGRAM_UIDS, PROGRAM_UIDS } from "./program-uids";
 import { isSwitchKey, POWER_STATE_KEY, switchRole, switchState } from "./switch-values";
 import {
@@ -67,11 +70,11 @@ import {
   decodeHistoryMinutes,
   decodeHistoryUids,
   decodeProgramDetails,
-  decodeFavoriteProgram,
-  decodeFavoriteProgramKey,
+  decodeStoredProgram,
+  decodeStoredProgramKey,
   decodeSessionSummary,
   ERROR_CODES_KEY,
-  FAVORITE_PROGRAM_RE,
+  STORED_PROGRAM_RE,
   HISTORY_TIME_KEY,
   HISTORY_UID_KEY,
   isProgramRecordKey,
@@ -86,6 +89,7 @@ import { countedTimeOf, RunClock, STOPWATCH_STATE, STOPWATCH_TIME } from "./run-
 import { isRunValueKey } from "./run-values";
 import {
   bareId,
+  favoriteNames,
   favoriteSegment,
   OWN_SMART_START_KEY,
   type AppFavorite,
@@ -278,6 +282,8 @@ interface DeviceRecords {
 const HISTORY_PROGRAM_NAMES: readonly I18nKey[] = ["histProgram1", "histProgram2", "histProgram3", "histProgram4"];
 const HISTORY_DURATION_NAMES: readonly I18nKey[] = ["histDuration1", "histDuration2", "histDuration3", "histDuration4"];
 const HISTORY_RUN_NAMES: readonly I18nKey[] = ["histRun1", "histRun2", "histRun3", "histRun4"];
+/** The decoded program of a favourite where it stood before the favourites had folders. */
+const OLD_FAVORITE_PROGRAM = /^settings\.favorite(\d+)Program$/;
 /** An old history datapoint that counted the runs (`history.program3`), before decision 48. */
 const NUMBERED_HISTORY = /^([^.]+)\.history\.(program|duration)(\d+)$/;
 /** A datapoint of the old `lastRun` channel: the last run lives in `history.latest` (krobi 2026-10-20). */
@@ -515,6 +521,8 @@ function isSetDelay(option: { key: string; value: ioBroker.StateValue }): boolea
   return START_VALUE_KEYS.has(option.key) && typeof option.value === "number" && option.value > 0;
 }
 
+/** The fields of a numbered part that only mean something while its own program is under way (C-01). */
+const PART_RUN_FIELDS = ["RemainingProgramTime", "ProgramProgress"] as const;
 /** The run values that only mean something while a program is under way (under `run`, tree-layout.ts). */
 const RUN_VALUE_KEYS: ReadonlyMap<string, string> = new Map([
   ["BSH.Common.Option.RemainingProgramTime", "run.remainingProgramTime"],
@@ -536,7 +544,56 @@ const CHANNEL_KEYS: Record<string, I18nKey> = {
   commands: "channelCommands",
   history: "channelHistory",
   camera: "channelCamera",
+  zones: "channelZones",
+  favorites: "channelFavorites",
+  cavities: "channelCavities",
+  presets: "channelPresets",
+  favoriteGroups: "channelFavoriteGroups",
+  cavityDoors: "channelCavityDoors",
+  scheduledTasks: "channelScheduledTasks",
 };
+
+/** The name of a numbered part's folder by the position the appliance reports for it (`ZoneSelector`, `CavitySelector`). */
+const PART_POSITIONS: Record<string, Record<string, I18nKey>> = {
+  zones: {
+    Center: "zoneCenter",
+    FrontCenter: "zoneFrontCenter",
+    FrontLeft: "zoneFrontLeft",
+    FrontRight: "zoneFrontRight",
+    Left: "zoneLeft",
+    Rear: "zoneRear",
+    RearLeft: "zoneRearLeft",
+    RearRight: "zoneRearRight",
+    Right: "zoneRight",
+  },
+  cavities: {
+    Bottom: "cavityBottom",
+    BottomLeft: "cavityBottomLeft",
+    BottomRight: "cavityBottomRight",
+    Center: "cavityCenter",
+    Left: "cavityLeft",
+    Main: "cavityMain",
+    Right: "cavityRight",
+    Secondary: "cavitySecondary",
+    Top: "cavityTop",
+    TopLeft: "cavityTopLeft",
+    TopRight: "cavityTopRight",
+  },
+};
+
+/**
+ * The name of a numbered part's folder: its position where the appliance reported one, else its kind and number
+ * ("Cooking zone front left", "Favourite 1").
+ *
+ * @param folder the channel of the part's kind, e.g. `zones`
+ * @param number the appliance's number of the part
+ * @param position the full value of its position, when known
+ * @returns the name to store
+ */
+function partName(folder: string, number: string, position: string | undefined): ioBroker.StringOrTranslated {
+  const place = position === undefined ? undefined : PART_POSITIONS[folder]?.[position.split(".").at(-1) ?? ""];
+  return place ? tName(place) : partText(folder, number);
+}
 
 /**
  * The display name of a channel object: a translation object for the known
@@ -802,12 +859,6 @@ export class ApplianceSync {
   /** Counts the run times on that an appliance leaves to the receiver (oven, hob, hood). */
   private readonly runClock = new RunClock({
     now: () => Date.now(),
-    setTimer: (cb, ms) => this.port.setTimer(cb, ms),
-    clearTimer: handle => {
-      if (handle !== undefined) {
-        this.port.clearTimer(handle);
-      }
-    },
     show: (deviceId, key, seconds) => void this.guarded(() => this.showCounted(deviceId, key, seconds)),
   });
   /** device id → its last written reachable value, the single source for the instance summary. */
@@ -920,6 +971,10 @@ export class ApplianceSync {
   private readonly snapshotTimers = new Map<string, unknown>();
   /** The favourites saved in the app, by their channel below the device (`<device>.appFavorites.<segment>`). */
   private readonly appFavorites = new Map<string, AppFavorite>();
+  /** The folders of numbered parts (`<device>.zones.500`) with the position or label they are named by. */
+  private readonly partFolders = new Map<string, { position?: string; label?: string }>();
+  /** The folders of numbered parts whose own operation state leaves no program under way. */
+  private readonly partsAtRest = new Set<string>();
   /** Appliances whose `appFavorites` folder was written in this run. */
   private readonly appFavoriteFolders = new Set<string>();
   /** Appliances whose setting cache has unsaved entries — persisted once per sync, not per setting. */
@@ -981,13 +1036,9 @@ export class ApplianceSync {
    */
   constructor(private readonly port: AdapterPort) {}
 
-  /**
-   * The event stream went or came back: without it no time is counted on (decision 53).
-   *
-   * @param up whether it is up
-   */
-  noteStream(up: boolean): void {
-    this.runClock.hold(!up);
+  /** The event stream gave a sign of life: only then a counted time moves on (decision 53). */
+  noteTraffic(): void {
+    this.runClock.heard();
   }
 
   /**
@@ -1323,10 +1374,10 @@ export class ApplianceSync {
         const defGeneration = typeof native.defGeneration === "number" ? native.defGeneration : undefined;
         // The pattern is type-filtered to states, so common is a StateCommon.
         let common = (obj.common ?? {}) as Partial<ioBroker.StateCommon>;
-        const [stateDevice, stateChannel] = rel.split(".");
+        const [stateDevice] = rel.split(".");
         if (
-          stateChannel === "settings" &&
           bshKey !== undefined &&
+          isSettingKey(bshKey) &&
           common.write === true &&
           !this.settingGranted(stateDevice ?? "", bshKey)
         ) {
@@ -1535,6 +1586,46 @@ export class ApplianceSync {
   }
 
   /**
+   * Note the operation state of a numbered part that has one (a cooking zone): its times count and mean something only
+   * while its own program is under way.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param part the part's value
+   * @param value what the appliance sent
+   * @returns whether the value says that the part is at rest
+   */
+  private notePartState(deviceId: string, part: PartValue, value: unknown): boolean {
+    if (part.field !== "OperationState" || typeof value !== "string" || value.length === 0) {
+      return false;
+    }
+    const state = shortEnum(value);
+    const rest = !PROGRAM_UNDER_WAY.has(state);
+    const rel = `${deviceId}.${part.channel}`;
+    if (rest) {
+      this.partsAtRest.add(rel);
+    } else {
+      this.partsAtRest.delete(rel);
+    }
+    this.runClock.state(deviceId, this.typeByDeviceId.get(deviceId), state, rest, part.channel);
+    return rest;
+  }
+
+  /**
+   * Write "no value" to the times of a numbered part whose program is over.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param channel the part's folder below the appliance
+   */
+  private async emptyPartRunValues(deviceId: string, channel: string): Promise<void> {
+    for (const field of PART_RUN_FIELDS) {
+      const rel = `${deviceId}.${channel}.${field.charAt(0).toLowerCase()}${field.slice(1)}`;
+      if (this.knownStates.has(rel)) {
+        await this.port.setStateChanged(rel, { val: null, ack: true });
+      }
+    }
+  }
+
+  /**
    * At the start, an appliance that was left at rest gets the same treatment as one that just came to rest —
    * its stored operation state decides; the first sync or event corrects it either way.
    */
@@ -1545,6 +1636,20 @@ export class ApplianceSync {
         const deviceId = rel.split(".")[0];
         if (typeof stored === "string" && stored.length > 0 && this.noteOperationState(deviceId, stored)) {
           await this.emptyRunValues(deviceId);
+        }
+      } catch (e) {
+        this.port.log.debug(`reading the stored operation state of ${rel} failed: ${errText(e)}`);
+      }
+    }
+    for (const [rel, { bshKey }] of [...this.knownStates]) {
+      const part = bshKey === undefined ? undefined : partValue(bshKey);
+      if (part?.field !== "OperationState") {
+        continue;
+      }
+      try {
+        const deviceId = rel.split(".")[0];
+        if (this.notePartState(deviceId, part, (await this.port.getState(rel))?.val)) {
+          await this.emptyPartRunValues(deviceId, part.channel);
         }
       } catch (e) {
         this.port.log.debug(`reading the stored operation state of ${rel} failed: ${errText(e)}`);
@@ -1878,7 +1983,7 @@ export class ApplianceSync {
           parts.length === 2
             ? channelName(parts[1])
             : parts.length === 3
-              ? this.nestedChannelName(parts[0], parts[1], parts[2])
+              ? (this.storedPartName(rel, obj) ?? this.nestedChannelName(parts[0], parts[1], parts[2]))
               : undefined;
         if (fresh === undefined || sameName(obj.common?.name, fresh)) {
           continue;
@@ -1888,6 +1993,112 @@ export class ApplianceSync {
     } catch (e) {
       this.port.log.debug(`refreshing the channel names failed: ${errText(e)}`);
     }
+  }
+
+  /**
+   * The name of a numbered part's folder from what its object remembers: the position in `native`, or the label the
+   * user gave the part, which stands in the name itself (a plain text; every name of the adapter's is a translation).
+   *
+   * @param rel the namespace-relative channel id
+   * @param obj the stored channel
+   * @returns its name, or undefined when the channel is no part's folder
+   */
+  private storedPartName(rel: string, obj: ioBroker.Object): ioBroker.StringOrTranslated | undefined {
+    const [, folder, number] = rel.split(".");
+    const native = (obj.native ?? {}) as Record<string, unknown>;
+    const field = Object.keys(native).find(k => native[k] === number);
+    if (folder === undefined || field === undefined) {
+      return undefined;
+    }
+    const position = stringOrUndef(native[`${field}Selector`]);
+    // A part with a position (a zone, a cavity) has no name of the user's: a plain text there is an older version's.
+    const label = PART_POSITIONS[folder] ? undefined : stringOrUndef(obj.common?.name);
+    this.partFolders.set(rel, { position, label });
+    return label ?? partName(folder, number, position);
+  }
+
+  /**
+   * Take what names a numbered part's folder: its position (`ZoneSelector`) or the name the user gave it. A folder that
+   * stands already gets the new name; one that does not is created with it.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param part the part's value
+   * @param value what the appliance sent
+   */
+  private async namePart(deviceId: string, part: PartValue, value: unknown): Promise<void> {
+    const position = isPartPosition(part);
+    if (typeof value !== "string" || (!position && part.field !== "Name")) {
+      return;
+    }
+    const rel = `${deviceId}.${part.channel}`;
+    const before = this.partFolders.get(rel);
+    const text = position ? value : cleanLabel(value);
+    if (position && text.length === 0) {
+      return;
+    }
+    const now = position ? { ...before, position: text } : { ...before, label: text.length > 0 ? text : undefined };
+    if (before?.position === now.position && before?.label === now.label) {
+      return;
+    }
+    this.partFolders.set(rel, now);
+    if ([...this.knownStates.keys()].some(id => id.startsWith(`${rel}.`))) {
+      await this.port.extendObject(rel, this.partFolder(rel, part));
+    }
+  }
+
+  /**
+   * The folder object of a numbered part: the number the appliance gives it, and the position it is named by.
+   *
+   * @param rel the namespace-relative channel id
+   * @param part a value of the part
+   * @returns the object to write
+   */
+  private partFolder(rel: string, part: PartValue): ioBroker.PartialObject {
+    const { position, label } = this.partFolders.get(rel) ?? {};
+    const field = part.part.charAt(0).toLowerCase() + part.part.slice(1);
+    return {
+      type: "channel",
+      common: { name: label ?? partName(part.folder, part.number, position) },
+      native: { [field]: part.number, ...(position === undefined ? {} : { [`${field}Selector`]: position }) },
+    };
+  }
+
+  /**
+   * Write the channel a datapoint lives in — once per run. A numbered part's folder stands in the channel of its kind,
+   * which is written first.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param channel the channel path below the appliance
+   * @param bshKey the datapoint's BSH key, if it has one
+   * @param label the channel's name when it is none of the fixed channels (a program's statistics)
+   */
+  private async writeChannel(
+    deviceId: string,
+    channel: string,
+    bshKey: string | undefined,
+    label?: ioBroker.StringOrTranslated,
+  ): Promise<void> {
+    const rel = `${deviceId}.${channel}`;
+    if (this.writtenChannels.has(rel)) {
+      return;
+    }
+    const part = bshKey === undefined ? undefined : partValue(bshKey);
+    if (part) {
+      await this.writeChannel(deviceId, part.folder, undefined);
+      let named: { position?: string; label?: string } | undefined;
+      do {
+        // A name that arrives while the folder is being written is taken at once: later it would be no news.
+        named = this.partFolders.get(rel);
+        await this.port.extendObject(rel, this.partFolder(rel, part));
+      } while (named !== this.partFolders.get(rel));
+    } else {
+      await this.port.extendObject(rel, {
+        type: "channel",
+        common: { name: label ?? channelName(channel) },
+        native: {},
+      });
+    }
+    this.writtenChannels.add(rel);
   }
 
   /**
@@ -2348,7 +2559,12 @@ export class ApplianceSync {
           migrated += await this.replaceState(rel, [], channelPath, remaining, drainedCandidates);
           continue;
         }
-        const native = (obj.native ?? {}) as { bshKey?: unknown };
+        const stored = (obj.native as { bshKey?: unknown } | undefined)?.bshKey;
+        // The decoded program of a favourite carried no key while it stood under the settings.
+        const slot = OLD_FAVORITE_PROGRAM.exec(parts.slice(1).join("."))?.[1];
+        const native = {
+          bshKey: stored ?? (slot === undefined ? undefined : `BSH.Common.Setting.Favorite.${slot}.Program`),
+        };
         if (typeof native.bshKey !== "string") {
           continue;
         }
@@ -2399,7 +2615,12 @@ export class ApplianceSync {
         // Same shape, new place: the same datapoint, which moves with all that hangs on it. Anything else is replaced —
         // so is the second of two old datapoints with one place (the two install commands of a firmware update; the list
         // is sorted by id, so the one over the cloud comes first): one datapoint lives on, not two.
-        const same = expanded.length === 1 && expanded[0].common.type === oldCommon.type && !movedTo.has(targets[0]);
+        const same =
+          expanded.length === 1 &&
+          expanded[0].common.type === oldCommon.type &&
+          !movedTo.has(targets[0]) &&
+          // A favourite's program an older version stored under its key is the raw record: never shown (decision 40).
+          !(stored !== undefined && isProgramRecordKey(native.bshKey));
         if (same) {
           movedTo.add(targets[0]);
         }
@@ -2445,11 +2666,7 @@ export class ApplianceSync {
           // datapoints; a user's own datapoints live under 0_userdata).
           common.name = t.common.name;
           common.desc = t.common.desc;
-          await this.port.extendObject(`${deviceId}.${t.channel}`, {
-            type: "channel",
-            common: { name: channelName(t.channel) },
-            native: {},
-          });
+          await this.writeChannel(deviceId, t.channel, native.bshKey);
           await this.port.extendObject(newRel, {
             type: "state",
             common,
@@ -2460,7 +2677,7 @@ export class ApplianceSync {
           // of the old id and took the new one's parent with it). An event or door that was a channel of its own
           // (test build of 2026-10-15) becomes a datapoint of `events`/`doors` again — the channel object at its id
           // is replaced by the state written above, the old `.active`/`.open` child is deleted.
-          const targetChannel = `${deviceId}.${t.channel}`;
+          const targetChannel = `${deviceId}.${t.channel.split(".")[0]}`;
           remaining.set(targetChannel, (remaining.get(targetChannel) ?? 0) + 1);
           if (!same && shape === value && t.value !== null && t.value !== undefined) {
             await this.port.setState(newRel, { val: t.value, ack: true });
@@ -3016,14 +3233,7 @@ export class ApplianceSync {
     // A channel is written once per run, not once per datapoint created in it
     // (the status channel of a fresh appliance was written dozens of times).
     // Its name is kept current at start (refreshChannelNames).
-    if (!this.writtenChannels.has(`${deviceId}.${channel}`)) {
-      await this.port.extendObject(`${deviceId}.${channel}`, {
-        type: "channel",
-        common: { name: channelLabel ?? channelName(channel) },
-        native: {},
-      });
-      this.writtenChannels.add(`${deviceId}.${channel}`);
-    }
+    await this.writeChannel(deviceId, channel, native.bshKey, channelLabel);
     await this.port.extendObject(fullId, {
       type: "state",
       common,
@@ -3249,6 +3459,13 @@ export class ApplianceSync {
     this.programDefs.delete(deviceId);
     this.forgetAccountServices(deviceId);
     this.runClock.forget(deviceId);
+    for (const parts of [this.partFolders, this.partsAtRest]) {
+      for (const rel of [...parts.keys()]) {
+        if (rel.startsWith(`${deviceId}.`)) {
+          parts.delete(rel);
+        }
+      }
+    }
     this.cancelStateQuestion(deviceId);
     this.unsupportedPrograms.delete(haId);
     this.cancelNotReadyRetry(deviceId);
@@ -3656,6 +3873,11 @@ export class ApplianceSync {
     }
     const shownValue = staleRead ? value : this.countedOn(deviceId, raw.key, value, raw.unit);
     const { channel: itemChannel, id: itemId } = statePathForKey(raw.key);
+    const part = partValue(raw.key);
+    if (part && !staleRead) {
+      await this.namePart(deviceId, part, value);
+    }
+    const partResting = part !== undefined && !staleRead && this.notePartState(deviceId, part, value);
     const programRoot = raw.key === SELECTED_PROGRAM_KEY || raw.key === ACTIVE_PROGRAM_KEY;
     let constraints = parseConstraints(raw.constraints);
     if (!programRoot && !constraints?.allowedvalues) {
@@ -3667,7 +3889,7 @@ export class ApplianceSync {
         constraints = { ...constraints, allowedvalues: kept };
       }
     }
-    if (itemChannel === "settings" && constraints?.access === undefined && !this.settingDefs.get(deviceId)?.[raw.key]) {
+    if (isSettingKey(raw.key) && constraints?.access === undefined && !this.settingDefs.get(deviceId)?.[raw.key]) {
       // Whether a setting may be written says only its definition (decision 27): until Home Connect
       // delivered it — the single-setting read failed, waits after a refusal, or a stream value came
       // first — the setting reads as read-only, never as writable on the adapter's own assumption.
@@ -3756,7 +3978,18 @@ export class ApplianceSync {
         // A value left over from the last run: the metadata still counts, the value is not shown (decision 48).
         t.value = undefined;
       }
+      if (
+        part &&
+        PART_RUN_FIELDS.some(field => field === part.field) &&
+        this.partsAtRest.has(`${deviceId}.${part.channel}`)
+      ) {
+        // The same for a part with a program of its own: a cooking zone that is off has no time left (C-01).
+        t.value = undefined;
+      }
       await this.applyTransformedState(deviceId, raw.key, t, valueless ? "values" : source);
+    }
+    if (part && partResting) {
+      await this.emptyPartRunValues(deviceId, part.channel);
     }
     if (restingNow) {
       await this.emptyRunValues(deviceId);
@@ -3933,26 +4166,33 @@ export class ApplianceSync {
       if (!this.syncing.has(deviceId)) {
         await this.drawHistorySoon(deviceId);
       }
-    } else if (FAVORITE_PROGRAM_RE.test(key)) {
+    } else if (STORED_PROGRAM_RE.test(key)) {
       // The appliance's own form names the program by its number, the cloud's by its key.
-      const uid = decodeFavoriteProgram(value);
-      const programKey = uid === undefined ? decodeFavoriteProgramKey(value) : undefined;
+      const uid = decodeStoredProgram(value);
+      const programKey = uid === undefined ? decodeStoredProgramKey(value) : undefined;
       if (uid === undefined && programKey === undefined) {
         return this.reportUnreadable(deviceId, key, value);
       }
-      const slot = FAVORITE_PROGRAM_RE.exec(key)?.[1] ?? "";
+      const [own] = expandBshItem({ key, value: undefined }, false);
+      const { channel, id } = own;
+      // Nobody chooses here: the list names the stored program, not every program of the appliance.
+      const shown =
+        uid === undefined ? this.programKeyValue(deviceId, programKey ?? "") : this.programValue(deviceId, uid);
+      const known = this.programStates(deviceId, uid === undefined ? [] : [uid], programKey);
       await this.applyRecordState(
         deviceId,
-        "settings",
-        `favorite${slot}Program`,
+        channel,
+        id,
         {
-          name: tName("favProgram", slot),
-          desc: tName("favProgramDesc"),
+          name: own.common.name,
+          desc: own.common.desc,
           type: "string",
           role: "text",
-          states: this.programStates(deviceId, uid === undefined ? [] : [uid], programKey),
+          states: { [shown]: known[shown] },
         },
-        uid === undefined ? this.programKeyValue(deviceId, programKey ?? "") : this.programValue(deviceId, uid),
+        shown,
+        undefined,
+        key,
       );
     } else if (key === ERROR_CODES_KEY) {
       const codes = decodeErrorCodes(value);
@@ -4009,6 +4249,7 @@ export class ApplianceSync {
    * @param shape the name, desc, type, role and optional unit / list
    * @param value the value to set
    * @param channelLabel the channel's name, when it is not one of the fixed channels
+   * @param bshKey the key, when the value has a place of its own by it (a favourite's program)
    */
   private async applyRecordState(
     deviceId: string,
@@ -4017,6 +4258,7 @@ export class ApplianceSync {
     shape: Pick<ioBroker.StateCommon, "name" | "desc" | "type" | "role" | "unit" | "states">,
     value: ioBroker.StateValue,
     channelLabel?: ioBroker.StringOrTranslated,
+    bshKey?: string,
   ): Promise<void> {
     const common: ioBroker.StateCommon = { read: true, write: false, ...shape };
     for (const k of ["unit", "states", "desc"] as const) {
@@ -4026,7 +4268,7 @@ export class ApplianceSync {
     }
     await this.applyTransformedState(
       deviceId,
-      undefined,
+      bshKey,
       { channel, id, common, nameSource: "i18n", value },
       "sync",
       channelLabel,
@@ -4695,7 +4937,7 @@ export class ApplianceSync {
             known,
             t.nameSource,
             // The settings list names no bounds: they are gone only when the setting's own definition says so.
-            t.channel !== "settings" || this.settingDefs.get(deviceId)?.[bshKey ?? ""] !== undefined,
+            bshKey === undefined || !isSettingKey(bshKey) || this.settingDefs.get(deviceId)?.[bshKey] !== undefined,
           ))
         ) {
           known.bshKey = bshKey;
@@ -5488,7 +5730,9 @@ export class ApplianceSync {
       const rel = this.relId(id);
       const parts = rel.split(".");
       const deviceId = parts[0];
-      const channel = parts[1];
+      const meta = this.knownStates.get(rel);
+      // A setting is a setting wherever it stands — a favourite's name lives in the favourite's folder (H-15).
+      const channel = meta?.bshKey !== undefined && isSettingKey(meta.bshKey) ? "settings" : parts[1];
       const stateId = parts.slice(2).join(".");
       if (!deviceId || !channel || stateId.length === 0) {
         return;
@@ -5519,7 +5763,6 @@ export class ApplianceSync {
         this.port.log.debug(`Write to ${rel} ignored (not a writable option of the selected program).`);
         return;
       }
-      const meta = this.knownStates.get(rel);
       // A setting is written only where its datapoint is writable — that is, where Home Connect described it so
       // (decision 27). A script write to a read-only one would only produce a server-side error: it is not sent.
       if (channel === "settings" && meta?.write !== true) {
@@ -5934,6 +6177,7 @@ export class ApplianceSync {
       return;
     }
     const keep = new Set<string>();
+    const names = favoriteNames(list);
     for (const favorite of list) {
       const deviceId = this.deviceIdByHaId.get(favorite.haId);
       const segment = favoriteSegment(favorite.id);
@@ -5944,6 +6188,7 @@ export class ApplianceSync {
       keep.add(base);
       this.appFavorites.set(base, favorite);
       const label = cleanLabel(favorite.name);
+      const part = tName("partAppFavorite", (names.get(favorite.id) ?? segment).replace(/\$/g, "$$$$"));
       if (!this.appFavoriteFolders.has(deviceId)) {
         await this.port.extendObject(`${deviceId}.appFavorites`, {
           type: "folder",
@@ -5961,29 +6206,26 @@ export class ApplianceSync {
         native: { favoriteId: favorite.id, program: favorite.program, options: JSON.stringify(favorite.options) },
       });
       this.writtenChannels.add(base);
-      if (!this.knownStates.has(`${base}.name`)) {
-        await this.createState(
-          deviceId,
-          `appFavorites.${segment}`,
-          "name",
-          {
-            name: tName("appFavoriteName"),
-            desc: tName("appFavoriteNameDesc"),
-            type: "string",
-            role: "text",
-            read: true,
-            write: false,
-          },
-          {},
-          "i18n",
-        );
+      const nameCommon: ioBroker.StateCommon = {
+        name: namedInPart(part, tName("appFavoriteName")),
+        desc: tName("appFavoriteNameDesc"),
+        type: "string",
+        role: "text",
+        read: true,
+        write: false,
+      };
+      const known = this.knownStates.get(`${base}.name`);
+      if (known) {
+        await this.refreshLabel(`${base}.name`, known, nameCommon, "i18n");
+      } else {
+        await this.createState(deviceId, `appFavorites.${segment}`, "name", nameCommon, {}, "i18n");
       }
       await this.port.setStateChanged(`${base}.name`, { val: label, ack: true });
       await this.ensureButton(
         deviceId,
         `appFavorites.${segment}`,
         "start",
-        tName("appFavoriteStart"),
+        namedInPart(part, tName("appFavoriteStart")),
         "i18n",
         undefined,
         tName("appFavoriteStartDesc"),

@@ -58,6 +58,114 @@
     {
       "key": "BSH.Common.Status.StopWatchState",
       "value": "BSH.Common.EnumType.StopWatchState.Off"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.ZoneSelector",
+      "value": "Cooking.Hob.EnumType.ZoneSelector.Center"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.Shape",
+      "value": "Cooking.Hob.EnumType.Shape.Round"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.LengthX",
+      "value": 240,
+      "unit": "mm"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.LengthY",
+      "value": 240,
+      "unit": "mm"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.State",
+      "value": "Cooking.Hob.EnumType.ZoneState.Active"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.Type",
+      "value": "Cooking.Hob.EnumType.ZoneType.Cooking"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.OperationState",
+      "value": "BSH.Common.EnumType.OperationState.Run"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.PowerLevel",
+      "value": "Cooking.Hob.EnumType.PowerLevel.70"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.SelectedProgram",
+      "value": "Cooking.Hob.Program.PowerLevelMode"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.ProgramName",
+      "value": ""
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.ProgramProgress",
+      "value": 40,
+      "unit": "%"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.RemainingProgramTime",
+      "value": 425,
+      "unit": "seconds"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.RemainingProgramTime.AutoCounting",
+      "value": true
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.Position",
+      "value": {
+        "x": 19.24,
+        "y": 39.115,
+        "angleX": 0
+      }
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.FryingSensorLevel",
+      "value": "Cooking.Hob.EnumType.FryingSensorLevel.Off"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.Duration",
+      "value": 0,
+      "unit": "seconds"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.ElapsedProgramTime",
+      "value": 0,
+      "unit": "seconds"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.ElapsedProgramTime.AutoCounting",
+      "value": false
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.ActiveProgram",
+      "value": "Cooking.Hob.Program.PowerLevelMode"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.BaseProgram",
+      "value": "Cooking.Hob.Program.PowerLevelMode"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.CookingSensorLevel",
+      "value": "Cooking.Hob.EnumType.CookingSensorLevel.Off"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.CurrentTemperature",
+      "value": 0,
+      "unit": "°C"
+    },
+    {
+      "key": "Cooking.Hob.Status.Zone.500.HeatupProgress",
+      "value": 0,
+      "unit": "%"
+    },
+    {
+      "key": "BSH.Common.Status.WiFiSignalStrength",
+      "value": -42
     }
   ],
   "settings": [
@@ -487,5 +595,31 @@
       "value": 1800,
       "unit": "seconds"
     }
-  ]
+  ],
+  "sources": {
+    "Cooking.Hob.Status.Zone.500.ZoneSelector": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.Shape": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.LengthX": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.LengthY": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.State": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.Type": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.OperationState": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.PowerLevel": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.SelectedProgram": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.ProgramName": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.ProgramProgress": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.RemainingProgramTime": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.RemainingProgramTime.AutoCounting": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
+    "Cooking.Hob.Status.Zone.500.Position": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json, recorded at zone 200",
+    "Cooking.Hob.Status.Zone.500.FryingSensorLevel": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json, recorded at zone 200",
+    "Cooking.Hob.Status.Zone.500.Duration": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json, recorded at zone 200",
+    "Cooking.Hob.Status.Zone.500.ElapsedProgramTime": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json, recorded at zone 200",
+    "Cooking.Hob.Status.Zone.500.ElapsedProgramTime.AutoCounting": "not recorded: the type is that of the appliance's own description (https://github.com/Asmir1975/homeconnect_direct tests/fixtures/pid775hc1e_zones.json), the value its empty one",
+    "Cooking.Hob.Status.Zone.500.ActiveProgram": "not recorded: a running zone runs the program it has selected, see SelectedProgram",
+    "Cooking.Hob.Status.Zone.500.BaseProgram": "not recorded: a running zone runs the program it has selected, see SelectedProgram",
+    "Cooking.Hob.Status.Zone.500.CookingSensorLevel": "not recorded: the type is that of the appliance's own description (https://github.com/Asmir1975/homeconnect_direct tests/fixtures/pid775hc1e_zones.json), the value its empty one",
+    "Cooking.Hob.Status.Zone.500.CurrentTemperature": "not recorded: the type is that of the appliance's own description (https://github.com/Asmir1975/homeconnect_direct tests/fixtures/pid775hc1e_zones.json), the value its empty one",
+    "Cooking.Hob.Status.Zone.500.HeatupProgress": "not recorded: the type is that of the appliance's own description (https://github.com/Asmir1975/homeconnect_direct tests/fixtures/pid775hc1e_zones.json), the value its empty one",
+    "BSH.Common.Status.WiFiSignalStrength": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json"
+  }
 }

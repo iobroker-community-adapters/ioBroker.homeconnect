@@ -6,6 +6,7 @@
 // last reported, and otherwise Off where the appliance offers it, else Standby.
 
 import { ENUM_TYPE_VALUES, KEY_ENUM_TYPES, KEY_VALUE_NAMES } from "./enum-catalog";
+import { lookUp } from "./numbered-parts";
 
 /** Value tails that mean "off" — MainsOff too (the appliance off at the mains). */
 const OFF_TAILS = ["off", "standby", "mainsoff"] as const;
@@ -48,8 +49,8 @@ function tail(value: string): string {
  * @returns whether the key's datapoint is a boolean
  */
 export function isSwitchKey(key: string): boolean {
-  const type = KEY_ENUM_TYPES[key];
-  return isSwitchValueSet(type !== undefined ? ENUM_TYPE_VALUES[type] : KEY_VALUE_NAMES[key]);
+  const type = lookUp(KEY_ENUM_TYPES, key);
+  return isSwitchValueSet(type !== undefined ? ENUM_TYPE_VALUES[type] : lookUp(KEY_VALUE_NAMES, key));
 }
 
 /**

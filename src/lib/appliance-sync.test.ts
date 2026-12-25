@@ -502,7 +502,7 @@ const flush = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5)
  */
 async function notify(
   sync: ApplianceSync,
-  items: Array<{ key: string; value: unknown }>,
+  items: Array<{ key: string; value: unknown; unit?: string }>,
   haId = "HA-1",
 ): Promise<void> {
   sync.handleStreamEvent({ event: "NOTIFY", data: JSON.stringify({ haId, items }), id: undefined });
@@ -1892,13 +1892,13 @@ describe("ApplianceSync run times an appliance leaves to the receiver", () => {
   });
 
   /**
-   * One minute passes: every armed step falls due.
+   * One minute passes, then the stream gives a sign of life.
    *
-   * @param port the port whose timers fire
+   * @param sync the sync it reaches
    */
-  async function minute(port: FakePort): Promise<void> {
+  async function minute(sync: ApplianceSync): Promise<void> {
     now += 60_000;
-    port.fire();
+    sync.noteTraffic();
     await flush();
   }
 
@@ -1919,35 +1919,51 @@ describe("ApplianceSync run times an appliance leaves to the receiver", () => {
   it("counts an oven's times on, minute by minute, and stops with the run", async () => {
     const { port, sync, run } = await running("Oven");
     expect(port.states.get(`${run}.remainingProgramTime`)).toBe(60);
-    await minute(port);
-    await minute(port);
+    await minute(sync);
+    await minute(sync);
     expect(port.states.get(`${run}.remainingProgramTime`)).toBe(58);
     expect(port.states.get(`${run}.elapsedProgramTime`)).toBe(2);
     expect(port.acks.get(`${run}.elapsedProgramTime`)).toBe(true);
 
+    // the connection breaks, and nobody knows yet: no value changes
+    now += 118_000;
+    port.fire();
+    await flush();
+    expect(port.states.get(`${run}.remainingProgramTime`)).toBe(58);
+    expect(port.states.get(`${run}.elapsedProgramTime`)).toBe(2);
+    sync.noteTraffic();
+    await flush();
+    expect(port.states.get(`${run}.remainingProgramTime`)).toBe(56);
+    expect(port.states.get(`${run}.elapsedProgramTime`)).toBe(4);
+
+    // the piece that brings the end is a sign of life too: the end has the last word
+    now += 60_000;
+    sync.noteTraffic();
     await notify(sync, [state("Ready")]);
-    expect(port.pendingTimers()).toEqual([]);
+    expect(port.states.get(`${run}.remainingProgramTime`)).toBeNull();
+    await minute(sync);
+    expect(port.states.get(`${run}.elapsedProgramTime`)).toBe(5);
     // C-01: no remaining time outside a run
     expect(port.states.get(`${run}.remainingProgramTime`)).toBeNull();
   });
 
   it("does not count for an appliance that sends its times itself", async () => {
-    const { port, run } = await running("Dishwasher");
-    await minute(port);
+    const { port, sync, run } = await running("Dishwasher");
+    await minute(sync);
     expect(port.states.get(`${run}.remainingProgramTime`)).toBe(60);
     expect(port.states.get(`${run}.elapsedProgramTime`)).toBe(0);
   });
 
   it("does not put a counted time back when a read repeats the last value", async () => {
     const { port, sync, run } = await running("Oven");
-    await minute(port);
+    await minute(sync);
     port.getResponses.set("/api/homeappliances/HA-1/programs/active", {
       key: "Cooking.Oven.Program.HeatingMode.HotAir",
       options: [{ key: REMAINING, value: 3600, unit: "seconds" }],
     });
     await sync.syncAppliances();
     expect(port.states.get(`${run}.remainingProgramTime`)).toBe(59);
-    await notify(sync, [{ key: REMAINING, value: 3600, unit: "seconds" } as { key: string; value: unknown }]);
+    await notify(sync, [{ key: REMAINING, value: 3600, unit: "seconds" }]);
     expect(port.states.get(`${run}.remainingProgramTime`)).toBe(60);
   });
 
@@ -1974,21 +1990,24 @@ describe("ApplianceSync run times an appliance leaves to the receiver", () => {
     expect(port.objects.has("geraet-1.commands.stopWatchReset")).toBe(true);
     const running = "BSH.Common.EnumType.StopWatchState.Running";
     await notify(sync, [{ key: "BSH.Common.Status.StopWatchState", value: running }]);
-    await minute(port);
+    await minute(sync);
     expect(port.states.get("geraet-1.status.stopWatchTime")).toBe(3);
   });
 
   it("stops when the appliance goes offline, when it leaves the account and when the adapter stops", async () => {
     for (const end of ["DISCONNECTED", "DEPAIRED", "stop"]) {
-      const { port, sync } = await running("Oven");
-      expect(port.pendingTimers().length).toBeGreaterThan(0);
+      const { port, sync, run } = await running("Oven");
       if (end === "stop") {
         sync.stop();
       } else {
         sync.handleStreamEvent({ event: end, id: "", data: JSON.stringify({ haId: "HA-1" }) });
         await flush();
       }
-      expect(port.pendingTimers()).toEqual([]);
+      const before = port.states.get(`${run}.elapsedProgramTime`);
+      const written = vi.spyOn(port, "setStateChanged");
+      await minute(sync);
+      expect(written).not.toHaveBeenCalled();
+      expect(port.states.get(`${run}.elapsedProgramTime`)).toBe(before);
     }
   });
 });
@@ -3559,8 +3578,8 @@ describe("parseAppliancePath", () => {
       haId: "BOSCH-HCS06COM1-A/B",
       subpath: "/programs/available/P.X",
     });
-    expect(parseAppliancePath("/api/homeappliances/015090396331005775")).toEqual({
-      haId: "015090396331005775",
+    expect(parseAppliancePath("/api/homeappliances/012345678901005775")).toEqual({
+      haId: "012345678901005775",
       subpath: "",
     });
   });
@@ -3777,7 +3796,7 @@ describe("ApplianceSync device ids — the model and four characters of the appl
   it("names the device folder after the model code and the haId's last four characters, the app name stays the name", async () => {
     const port = new FakePort();
     const sync = new ApplianceSync(port);
-    appliance(port, "015090396331005775", "Geschirrspüler", { enumber: "SX87TX02CE/60", vib: "SX87TX02CE" });
+    appliance(port, "012345678901005775", "Geschirrspüler", { enumber: "SX87TX02CE/60", vib: "SX87TX02CE" });
     await sync.syncAppliances();
 
     // The E-number names the MODEL — every machine of that model carries it. The last
@@ -3785,14 +3804,14 @@ describe("ApplianceSync device ids — the model and four characters of the appl
     expect(port.objects.has("sx87tx02ce-5775")).toBe(true);
     expect(port.objects.get("sx87tx02ce-5775")?.common?.name).toBe("Geschirrspüler");
     // Decided under the current rule — the mark rides in the same write as the device object.
-    expect(port.objects.get("sx87tx02ce-5775")?.native).toMatchObject({ idScheme: 3, haId: "015090396331005775" });
+    expect(port.objects.get("sx87tx02ce-5775")?.native).toMatchObject({ idScheme: 3, haId: "012345678901005775" });
     expect(port.objects.has("sx87tx02ce-60")).toBe(false);
   });
 
   it("takes the E-number without its variant when the record has no model code", async () => {
     const port = new FakePort();
     const sync = new ApplianceSync(port);
-    appliance(port, "875070392600001079", "Waschtrockner", { type: "WasherDryer", enumber: "WN54C2A40/05" });
+    appliance(port, "876543210900001079", "Waschtrockner", { type: "WasherDryer", enumber: "WN54C2A40/05" });
     await sync.syncAppliances();
     expect(port.objects.has("wn54c2a40-1079")).toBe(true);
   });
@@ -3817,26 +3836,26 @@ describe("ApplianceSync device ids — the model and four characters of the appl
       [`${NS}.sx87tx02ce-5775`]: {
         type: "device",
         common: { name: "Spüler oben" },
-        native: { haId: "015090396331005775", vib: "SX87TX02CE", idScheme: 3 },
+        native: { haId: "012345678901005775", vib: "SX87TX02CE", idScheme: 3 },
       },
     });
     await sync.primeFromObjects();
-    appliance(port, "015090396331005775", "Spüler oben", { vib: "SX87TX02CE" });
-    appliance(port, "015090396331015775", "Spüler unten", { vib: "SX87TX02CE" });
+    appliance(port, "012345678901005775", "Spüler oben", { vib: "SX87TX02CE" });
+    appliance(port, "012345678901015775", "Spüler unten", { vib: "SX87TX02CE" });
     await sync.syncAppliances();
 
     // The pinned one keeps its id; the newcomer gets the long form — never the same tree.
     expect(port.objects.get("sx87tx02ce-5775")?.common?.name).toBe("Spüler oben");
-    expect(port.objects.get("sx87tx02ce-015090396331015775")?.common?.name).toBe("Spüler unten");
+    expect(port.objects.get("sx87tx02ce-012345678901015775")?.common?.name).toBe("Spüler unten");
   });
 
   it("keeps the id when the appliance is renamed in the app — only the name follows", async () => {
     const port = new FakePort();
     const sync = new ApplianceSync(port);
-    appliance(port, "015090396331005775", "Geschirrspüler", { vib: "SX87TX02CE" });
+    appliance(port, "012345678901005775", "Geschirrspüler", { vib: "SX87TX02CE" });
     await sync.syncAppliances();
     port.getResponses.set("/api/homeappliances", {
-      homeappliances: [{ haId: "015090396331005775", name: "Spüler Küche", connected: true, vib: "SX87TX02CE" }],
+      homeappliances: [{ haId: "012345678901005775", name: "Spüler Küche", connected: true, vib: "SX87TX02CE" }],
     });
     await sync.syncAppliances();
     expect([...port.objects.keys()].filter(k => !k.includes("."))).toEqual(["sx87tx02ce-5775"]);
@@ -3861,7 +3880,7 @@ describe("ApplianceSync.migrateDeviceIds", () => {
       [full]: {
         type: "device",
         common: { name: "Geschirrspüler", statusStates: { onlineId: `${full}.info.reachable` } },
-        native: { haId: "015090396331005775", type: "Dishwasher", enumber: "SX87TX02CE/60", vib: "SX87TX02CE" },
+        native: { haId: "012345678901005775", type: "Dishwasher", enumber: "SX87TX02CE/60", vib: "SX87TX02CE" },
       },
       [`${full}.settings`]: { type: "channel", common: { name: "Settings" }, native: {} },
       [`${full}.settings.childLock`]: {
@@ -3898,7 +3917,7 @@ describe("ApplianceSync.migrateDeviceIds", () => {
     const device = port.objects.get("sx87tx02ce-5775") as ioBroker.Object;
     expect(device.common.name).toBe("Geschirrspüler");
     expect(device.common.statusStates?.onlineId).toBe(`${NEW}.info.reachable`);
-    expect(device.native).toMatchObject({ idScheme: 3, haId: "015090396331005775" });
+    expect(device.native).toMatchObject({ idScheme: 3, haId: "012345678901005775" });
     expect(device.native.movingTo).toBeUndefined();
     // The recording goes on in its series under the old id.
     expect(port.objects.get("sx87tx02ce-5775.settings.childLock")?.common).toMatchObject({
@@ -3934,7 +3953,7 @@ describe("ApplianceSync.migrateDeviceIds", () => {
       [`${NS}.anything-else`]: {
         type: "device",
         common: { name: "Geschirrspüler" },
-        native: { haId: "015090396331005775", vib: "SX87TX02CE", idScheme: 3 },
+        native: { haId: "012345678901005775", vib: "SX87TX02CE", idScheme: 3 },
       },
     });
     const sync = new ApplianceSync(port);
@@ -3947,7 +3966,7 @@ describe("ApplianceSync.migrateDeviceIds", () => {
   it("only marks a tree whose id already follows the rule", async () => {
     const port = new FakePort();
     seed(port, {
-      [NEW]: { type: "device", common: { name: "Spüler" }, native: { haId: "015090396331005775", vib: "SX87TX02CE" } },
+      [NEW]: { type: "device", common: { name: "Spüler" }, native: { haId: "012345678901005775", vib: "SX87TX02CE" } },
     });
     const sync = new ApplianceSync(port);
     await sync.migrateDeviceIds();
@@ -3973,7 +3992,7 @@ describe("ApplianceSync.migrateDeviceIds", () => {
       [`${NS}.geschirrspueler`]: {
         type: "device",
         common: { name: "Geschirrspüler" },
-        native: { haId: "015090396331005775", enumber: "SX87TX02CE/60" },
+        native: { haId: "012345678901005775", enumber: "SX87TX02CE/60" },
       },
       // Another appliance a user happened to NAME like the dishwasher's new id.
       [NEW]: { type: "device", common: { name: "Fridge" }, native: { haId: "HA-BBBB2222", enumber: "KG49NSBBF/03" } },
@@ -3981,7 +4000,7 @@ describe("ApplianceSync.migrateDeviceIds", () => {
     const sync = new ApplianceSync(port);
     await sync.migrateDeviceIds();
 
-    expect(port.objects.get("sx87tx02ce-015090396331005775")?.common?.name).toBe("Geschirrspüler");
+    expect(port.objects.get("sx87tx02ce-012345678901005775")?.common?.name).toBe("Geschirrspüler");
     expect(port.objects.get("kg49nsbbf-2222")?.common?.name).toBe("Fridge");
     expect(port.objects.has("geschirrspueler")).toBe(false);
     expect(port.objects.has("sx87tx02ce-5775")).toBe(false);
@@ -3993,18 +4012,18 @@ describe("ApplianceSync.migrateDeviceIds", () => {
       [`${NS}.sx87tx02ce-60`]: {
         type: "device",
         common: { name: "Unten" },
-        native: { haId: "015090396331015775", enumber: "SX87TX02CE/60" },
+        native: { haId: "012345678901015775", enumber: "SX87TX02CE/60" },
       },
       [`${NS}.sx87tx02ce-60-5775`]: {
         type: "device",
         common: { name: "Oben" },
-        native: { haId: "015090396331005775", enumber: "SX87TX02CE/60" },
+        native: { haId: "012345678901005775", enumber: "SX87TX02CE/60" },
       },
     });
     const sync = new ApplianceSync(port);
     await sync.migrateDeviceIds();
     expect(port.objects.get("sx87tx02ce-5775")?.common?.name).toBe("Oben");
-    expect(port.objects.get("sx87tx02ce-015090396331015775")?.common?.name).toBe("Unten");
+    expect(port.objects.get("sx87tx02ce-012345678901015775")?.common?.name).toBe("Unten");
   });
 
   it("finishes a journaled move whose copy was complete, and keeps the newer value", async () => {
@@ -4017,7 +4036,7 @@ describe("ApplianceSync.migrateDeviceIds", () => {
       [NEW]: {
         type: "device",
         common: { name: "Geschirrspüler" },
-        native: { haId: "015090396331005775", vib: "SX87TX02CE", idScheme: 3 },
+        native: { haId: "012345678901005775", vib: "SX87TX02CE", idScheme: 3 },
       },
       [`${NEW}.settings.childLock`]: { type: "state", common: { name: "Moved" }, native: {} },
     });
@@ -4038,10 +4057,10 @@ describe("ApplianceSync.migrateDeviceIds", () => {
     eNumberTree(port);
     // Decided in a run where another dishwasher of the model held the short id — that one is gone.
     const old = port.objects.get("sx87tx02ce-60") as ioBroker.Object;
-    old.native.movingTo = "sx87tx02ce-015090396331005775";
+    old.native.movingTo = "sx87tx02ce-012345678901005775";
     port.primeDevices[OLD] = structuredClone(old);
     await port.resume();
-    expect(port.objects.has("sx87tx02ce-015090396331005775.settings.childLock")).toBe(true);
+    expect(port.objects.has("sx87tx02ce-012345678901005775.settings.childLock")).toBe(true);
     const sync = new ApplianceSync(port);
     await sync.migrateDeviceIds();
     // Everything is still there, and the recording goes on in its first series.
@@ -4095,7 +4114,7 @@ describe("ApplianceSync.migrateDeviceIds", () => {
 });
 
 describe("ApplianceSync priming around an unfinished move", () => {
-  const HA = "015090396331005775";
+  const HA = "012345678901005775";
   /** Both trees of an appliance whose move stopped in the middle. */
   const halfMoved = (): FakePort => {
     const port = new FakePort();
@@ -7577,7 +7596,7 @@ describe("findings of the 2026-09-24 audit — rules the needle run showed untes
 });
 
 describe("ApplianceSync trees of the previous adapter generation (community 1.6.x)", () => {
-  const ROOT = "015090396331005775";
+  const ROOT = "012345678901005775";
   const OLD = `${NS}.${ROOT}`;
 
   /**
@@ -7740,7 +7759,7 @@ describe("ApplianceSync trees of the previous adapter generation (community 1.6.
     });
     expect([...port.objects.keys()].filter(k => k.startsWith(ROOT))).toEqual([]);
     expect(port.logs.filter(l => l.includes("previous adapter generation"))).toEqual([
-      "info: Geschirrspüler (sx87tx02ce-5775): took over the object tree 015090396331005775 of the previous adapter generation" +
+      "info: Geschirrspüler (sx87tx02ce-5775): took over the object tree 012345678901005775 of the previous adapter generation" +
         " — 1 room/function entry carried to the new datapoints.",
     ]);
   });
@@ -7785,7 +7804,7 @@ describe("ApplianceSync trees of the previous adapter generation (community 1.6.
     expect((port.foreign.get("enum.functions.buttons")?.common as { members: string[] }).members).toEqual([STOP]);
     expect((port.foreign.get("alias.0.kitchen.stop")?.common as { alias: unknown }).alias).toEqual({ id: STOP });
     expect(port.logs.filter(l => l.includes("previous adapter generation"))).toEqual([
-      "info: Spüler (sx87tx02ce-5775): took over the object tree 015090396331005775 of the previous adapter generation" +
+      "info: Spüler (sx87tx02ce-5775): took over the object tree 012345678901005775 of the previous adapter generation" +
         " — 1 room/function entry carried to the new datapoints.",
     ]);
   });
@@ -7913,7 +7932,7 @@ describe("ApplianceSync trees of the previous adapter generation (community 1.6.
     await sync.syncAppliances();
     expect(port.objects.has(ROOT)).toBe(false);
     expect(port.logs).toContain(
-      "info: Removed the object tree 015090396331005775 of the previous adapter generation — its appliance is not on the Home Connect account.",
+      "info: Removed the object tree 012345678901005775 of the previous adapter generation — its appliance is not on the Home Connect account.",
     );
   });
 
@@ -7991,7 +8010,7 @@ describe("ApplianceSync.migrateRenamedStates carries what is attached", () => {
 });
 
 describe("ApplianceSync rules the needle run of 2026-09-26 isolates", () => {
-  const ROOT = "015090396331005775";
+  const ROOT = "012345678901005775";
   const OLD = `${NS}.${ROOT}`;
 
   it("removes a legacy tree right away whose recording settings are empty", async () => {
@@ -9635,10 +9654,29 @@ describe("decoded program records (decision 40)", () => {
     const sync = new ApplianceSync(port);
     await sync.syncAppliances();
     // 8200 is pre-rinse by the dishwashers' own descriptions.
-    expect(port.states.get("spueler-1.settings.favorite001Program")).toBe("prerinse");
-    const fav = port.objects.get("spueler-1.settings.favorite001Program")?.common as ioBroker.StateCommon;
+    expect(port.states.get("spueler-1.favorites.001.program")).toBe("prerinse");
+    const fav = port.objects.get("spueler-1.favorites.001.program")?.common as ioBroker.StateCommon;
     expect(fav.states).toMatchObject({ prerinse: "Vorspülen" });
     expect(fav.write).toBe(false);
+  });
+
+  it("names the program a hob suggests for a favourite, each under a name of its own", async () => {
+    const port = new FakePort();
+    const suggestion = (name: string): object => ({
+      key: `Cooking.Hob.Status.Favorite.Suggestion.Program.${name}`,
+      value: '{"length":1,"list":[{"program":12289,"options":[{"uid":5123,"value":20}]}]}',
+    });
+    appliance(port, "HA-1", "Hob", { type: "Hob", status: [suggestion("PanBoost"), suggestion("KeepWarm")] });
+    await new ApplianceSync(port).syncAppliances();
+    const ids = [...port.objects.keys()].filter(id => id.includes("uggestion"));
+    expect(ids.sort()).toEqual([
+      "hob-1.status.favoriteSuggestionProgramKeepWarm",
+      "hob-1.status.favoriteSuggestionProgramPanBoost",
+    ]);
+    for (const id of ids) {
+      expect(port.states.get(id)).toMatch(/^[a-z0-9.]+$/);
+    }
+    expect(sharedNames(port, "hob-1")).toEqual([]);
   });
 
   it("names the program of a favourite slot the cloud sends as a program record", async () => {
@@ -9663,8 +9701,8 @@ describe("decoded program records (decision 40)", () => {
     });
     const sync = new ApplianceSync(port);
     await sync.syncAppliances();
-    expect(port.states.get("spueler-1.settings.favorite001Program")).toBe("prerinse");
-    const fav = port.objects.get("spueler-1.settings.favorite001Program")?.common as ioBroker.StateCommon;
+    expect(port.states.get("spueler-1.favorites.001.program")).toBe("prerinse");
+    const fav = port.objects.get("spueler-1.favorites.001.program")?.common as ioBroker.StateCommon;
     expect(fav.states).toMatchObject({ prerinse: "Vorspülen" });
     expect(fav.write).toBe(false);
     expect(port.logs.filter(l => l.includes("cannot read yet"))).toEqual([]);
@@ -9814,7 +9852,7 @@ describe("object writes per start (every fixture appliance type)", () => {
   const MAX_OBJECT_WRITES = 3;
   for (const file of readdirSync(DIR).filter(f => f.endsWith(".json"))) {
     const type = file.replace(/\.json$/, "");
-    it(`writes no object of a ${type} more than ${MAX_OBJECT_WRITES} times`, async () => {
+    it(`writes no object of a ${type} more than ${MAX_OBJECT_WRITES} times, and gives no two datapoints one name`, async () => {
       const fixture = JSON.parse(readFileSync(join(DIR, file), "utf8")) as {
         status: Array<Record<string, unknown>>;
         settings: Array<Record<string, unknown>>;
@@ -9853,6 +9891,8 @@ describe("object writes per start (every fixture appliance type)", () => {
       }
       const over = [...counts].filter(([, n]) => n > MAX_OBJECT_WRITES).map(([id, n]) => `${id}: ${n}`);
       expect(over).toEqual([]);
+      const [deviceId] = [...port.objects.keys()].filter(id => !id.includes(".") && id !== "info");
+      expect(sharedNames(port, deviceId)).toEqual([]);
     });
   }
 });
@@ -11043,6 +11083,43 @@ describe("ApplianceSync: a re-read after an outage is routine", () => {
   });
 });
 
+/** The languages the adapter names its datapoints in. */
+const NAME_LANGUAGES = readdirSync(join(__dirname, "../../admin/i18n"))
+  .filter(f => f.endsWith(".json"))
+  .map(f => f.replace(".json", ""));
+
+/**
+ * The names two datapoints of one appliance share, in any language, compared the way the admin shows them (a missing
+ * language in English, no upper or lower case, single blanks).
+ *
+ * @param port the port with the tree
+ * @param deviceId the appliance
+ * @returns one line per name that stands twice
+ */
+function sharedNames(port: FakePort, deviceId: string): string[] {
+  const out: string[] = [];
+  for (const lang of NAME_LANGUAGES) {
+    const byName = new Map<string, string[]>();
+    for (const [id, obj] of port.objects) {
+      if (obj.type !== "state" || !id.startsWith(`${deviceId}.`)) {
+        continue;
+      }
+      const name = obj.common?.name as string | Record<string, string> | undefined;
+      const shown = (typeof name === "string" ? name : (name?.[lang] ?? name?.en ?? ""))
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+      byName.set(shown, [...(byName.get(shown) ?? []), id]);
+    }
+    for (const [name, ids] of byName) {
+      if (ids.length > 1) {
+        out.push(`${lang} "${name}": ${ids.join(", ")}`);
+      }
+    }
+  }
+  return out;
+}
+
 describe("ApplianceSync account services of the app access (2026-12-17)", () => {
   const ECO = "Dishcare.Dishwasher.Program.Eco50";
   const QUICK = "Dishcare.Dishwasher.Program.Quick45";
@@ -11542,6 +11619,57 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       expect(port.objects.has("sx87-1.appFavorites.f3f2a9c1e.start")).toBe(false);
     });
 
+    it("names every value by its favourite, two of the same name by a number, and follows a new name", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      const base = "/api/homeappliances/HA-1";
+      const slot = (n: number, field: string, value: string): object => ({
+        key: `BSH.Common.Setting.Favorite.00${n}.${field}`,
+        value,
+      });
+      port.getResponses.set(`${base}/settings`, {
+        settings: [1, 2].flatMap(n => [
+          slot(n, "Name", ""),
+          slot(n, "Functionality", "BSH.Common.EnumType.Favorite.Functionality.Off"),
+          slot(n, "Program", '{"length":1,"list":[{"program":8200}]}'),
+        ]),
+      });
+      const [first, second, third] = ["1111aaaa", "2222bbbb", "3333cccc"].map(
+        id => `${id}-0b7d-4e55-9a10-2c3d4e5f6a7b`,
+      );
+      // the user's own text may look like a placeholder, like a favourite of the appliance, or like the number given here
+      port.fake.list = [
+        favorite({ id: second, name: "pots  $& %s" }),
+        favorite({ id: first, name: "Pots $& %s" }),
+        favorite({ id: third, name: "Favorit 1" }),
+      ];
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      const de = (id: string): unknown =>
+        (port.objects.get(`sx87-1.appFavorites.${id}`)?.common?.name as Record<string, string>).de;
+      expect(de("f1111aaaa.name")).toBe("App-Favorit Pots $& %s: Name");
+      expect(de("f2222bbbb.name")).toBe("App-Favorit pots $& %s (2): Name");
+      expect(de("f2222bbbb.start")).toBe("App-Favorit pots $& %s (2): Starten");
+      expect(sharedNames(port, "sx87-1")).toEqual([]);
+
+      port.fake.list = [favorite({ id: second, name: "Glasses" }), favorite({ id: first, name: "Glasses (2)" })];
+      port.fake.list.push(favorite({ id: third, name: "Glasses" }));
+      await sync.syncAppliances();
+      await flush();
+      expect(de("f1111aaaa.start")).toBe("App-Favorit Glasses (2): Starten");
+      expect(de("f2222bbbb.name")).toBe("App-Favorit Glasses: Name");
+      expect(de("f3333cccc.name")).toBe("App-Favorit Glasses (3): Name");
+      expect(sharedNames(port, "sx87-1")).toEqual([]);
+
+      // a favourite without a name is told by its id
+      port.fake.list = [favorite({ id: first, name: " " })];
+      await sync.syncAppliances();
+      await flush();
+      expect(de("f1111aaaa.name")).toBe("App-Favorit f1111aaaa: Name");
+      expect(port.states.get("sx87-1.appFavorites.f1111aaaa.name")).toBe("");
+    });
+
     it("shows no favourite of an appliance the account does not list", async () => {
       const port = new AppPort();
       readyDishwasher(port);
@@ -11857,6 +11985,510 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       await flush();
       await flush();
       expect(port.files.size).toBe(0);
+    });
+  });
+});
+
+describe("ApplianceSync: numbered parts have a folder of their own (H-15)", () => {
+  const ZONE = "Cooking.Hob.Status.Zone.500";
+  const FAV = "BSH.Common.Setting.Favorite.001";
+  const run = (state: string): { key: string; value: string } => ({
+    key: `${ZONE}.OperationState`,
+    value: `BSH.Common.EnumType.OperationState.${state}`,
+  });
+  const de = (port: FakePort, id: string): unknown => (port.objects.get(id)?.common?.name as { de?: string })?.de;
+
+  /**
+   * What a start finds: every object the last run wrote.
+   *
+   * @param port the port
+   */
+  function restart(port: FakePort): void {
+    const of = (type: string): Record<string, ioBroker.Object> =>
+      Object.fromEntries(
+        [...port.objects].filter(([, o]) => o.type === type).map(([id, o]) => [`${NS}.${id}`, o as ioBroker.Object]),
+      );
+    port.primeDevices = of("device");
+    port.primeChannels = of("channel");
+    port.primeStates = of("state");
+  }
+
+  /**
+   * A dishwasher with one favourite.
+   *
+   * @param port the port
+   * @param label the favourite's name
+   */
+  function favourite(port: FakePort, label: string): void {
+    appliance(port, "HA-1", "Spueler", {
+      type: "Dishwasher",
+      status: [],
+      settings: [
+        { key: `${FAV}.Name`, value: label, constraints: { access: "readWrite" } },
+        {
+          key: `${FAV}.Functionality`,
+          value: "BSH.Common.EnumType.Favorite.Functionality.Program",
+          constraints: {
+            access: "readWrite",
+            allowedvalues: [
+              "BSH.Common.EnumType.Favorite.Functionality.Off",
+              "BSH.Common.EnumType.Favorite.Functionality.Program",
+            ],
+          },
+        },
+      ],
+      available: [],
+    });
+  }
+
+  it("gives no two datapoints of a hob with two zones one name, in any language", async () => {
+    const port = new FakePort();
+    const shared = [
+      ["OperationState", "BSH.Common.EnumType.OperationState.Run"],
+      ["ActiveProgram", "Cooking.Hob.Program.PowerLevelMode"],
+      ["SelectedProgram", "Cooking.Hob.Program.PowerLevelMode"],
+      ["BaseProgram", "Cooking.Hob.Program.PowerLevelMode"],
+      ["ProgramName", "Soup"],
+      ["Duration", 600],
+      ["ElapsedProgramTime", 180],
+      ["ElapsedProgramTime.AutoCounting", true],
+      ["RemainingProgramTime", 420],
+      ["RemainingProgramTime.AutoCounting", true],
+      ["ProgramProgress", 40],
+    ];
+    const own = [
+      ["State", "Cooking.Hob.EnumType.ZoneState.Active"],
+      ["PowerLevel", "Cooking.Hob.EnumType.PowerLevel.70"],
+      ["FryingSensorLevel", "Cooking.Hob.EnumType.FryingSensorLevel.Off"],
+      ["CookingSensorLevel", "Cooking.Hob.EnumType.CookingSensorLevel.Off"],
+      ["CurrentTemperature", 80],
+      ["HeatupProgress", 10],
+      ["Type", "Cooking.Hob.EnumType.ZoneType.Cooking"],
+    ];
+    appliance(port, "HA-1", "Hob", {
+      type: "Hob",
+      status: [
+        { key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Run" },
+        ...["100", "500"].flatMap(n => [
+          ...[...shared, ...own].map(([field, value]) => ({ key: `Cooking.Hob.Status.Zone.${n}.${field}`, value })),
+          // two zones of the same position: the number tells their values apart
+          { key: `Cooking.Hob.Status.Zone.${n}.ZoneSelector`, value: "Cooking.Hob.EnumType.ZoneSelector.Center" },
+        ]),
+      ],
+      settings: [{ key: "BSH.Common.Setting.AlarmClock", value: 0 }],
+    });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    await notify(
+      sync,
+      shared.slice(3).map(([field, value]) => ({ key: `BSH.Common.Option.${field}`, value })),
+    );
+    expect([...port.objects.keys()].filter(id => id.startsWith("hob-1.zones.500."))).toHaveLength(18);
+    expect(de(port, "hob-1.zones.500")).toBe("Kochzone Mitte");
+    expect(de(port, "hob-1.zones.500.powerLevel")).toBe("Kochzone 500: Leistungsstufe");
+    expect(de(port, "hob-1.zones.100.operationState")).toBe("Kochzone 100: Betriebszustand");
+    expect(de(port, "hob-1.status.operationState")).toBe("Betriebszustand");
+    expect(sharedNames(port, "hob-1")).toEqual([]);
+  });
+
+  it("gives no two datapoints of an oven with a second cavity, a door light and a camera one name", async () => {
+    const port = new FakePort();
+    const status = ["001", "002"].flatMap(n => [
+      ...["CurrentTemperature", "CurrentTemperatureFahrenheit", "ElapsedProgramTime", "SetpointTemperature"].map(
+        field => ({ key: `Cooking.Oven.Status.Cavity.${n}.${field}`, value: 80 }),
+      ),
+      { key: `Cooking.Oven.Status.Cavity.${n}.DoorState`, value: "BSH.Common.EnumType.DoorState.Closed" },
+      { key: `Cooking.Oven.Status.Cavity.${n}.OperationState`, value: "BSH.Common.EnumType.OperationState.Run" },
+      // the server's own reading of the same value is no second door state
+      { key: `Cooking.Oven.Status.Server.Cavity.${n}.DoorState`, value: "BSH.Common.EnumType.DoorState.Closed" },
+      { key: `Cooking.Oven.Status.Server.Cavity.${n}.OperationState`, value: "BSH.Common.EnumType.OperationState.Run" },
+      { key: `BSH.Common.Status.Camera.${n}.State`, value: "BSH.Common.EnumType.Camera.State.Available" },
+    ]);
+    appliance(port, "HA-1", "Oven", {
+      type: "Oven",
+      status: [{ key: "BSH.Common.Status.DoorState", value: "BSH.Common.EnumType.DoorState.Closed" }, ...status],
+      settings: ["001", "002"].flatMap(n => [
+        { key: `Cooking.Oven.Setting.Light.Cavity.${n}.Power`, value: true },
+        { key: `Cooking.Oven.Setting.Light.CavityDoor.${n}.Power`, value: true },
+        { key: `Cooking.Oven.Setting.Cavity.${n}.AlarmClock`, value: 0 },
+      ]),
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(de(port, "oven-1.cavityDoors")).toBe("Garraumtüren");
+    expect(de(port, "oven-1.cavityDoors.001")).toBe("Garraumtür 1");
+    expect(de(port, "oven-1.camera")).toBe("Kamera");
+    expect(de(port, "oven-1.camera.001")).toBe("Kamera 1");
+    expect(port.states.get("oven-1.camera.001.state")).toBe("available");
+    expect(de(port, "oven-1.cavities.002.currentTemperature")).toMatch(/^Garraum 2: /);
+    expect(sharedNames(port, "oven-1")).toEqual([]);
+  });
+
+  it("names the folder of a favourite group, a preset and a scheduled task, with the user's name where it has one", async () => {
+    const port = new FakePort();
+    port.language = "de";
+    const TASK = "BSH.Common.Setting.ScheduledTask";
+    appliance(port, "HA-1", "Robot", {
+      type: "CleaningRobot",
+      settings: [
+        { key: "BSH.Common.Setting.Favorite.Group.001.Name", value: "Morning" },
+        { key: "BSH.Common.Setting.Favorite.Group.002.Used", value: false },
+        { key: "Refrigeration.Common.Setting.Preset.003.Name", value: "Fish" },
+        { key: `${TASK}.001.Name`, value: "" },
+        { key: `${TASK}.001.Program`, value: '{"length":1,"list":[{"program":8200,"options":[]}]}' },
+        {
+          key: `${TASK}.001.ScheduledWeekDays`,
+          value: ["BSH.Common.EnumType.Weekdays.Monday", "BSH.Common.EnumType.Weekdays.Friday"],
+          constraints: { access: "readWrite" },
+        },
+        {
+          key: `${TASK}.002.Program`,
+          value: [{ key: "ConsumerProducts.CleaningRobot.Program.Cleaning.CleanAll", options: [] }],
+        },
+        { key: `${TASK}.002.ScheduledWeekDays`, value: '{"length":1,"list":["BSH.Common.EnumType.Weekdays.Sunday"]}' },
+        { key: `${TASK}.003.Program`, value: '{"unknown":"form"}' },
+      ],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(de(port, "robot-1.favoriteGroups")).toBe("Favoritengruppen");
+    expect(port.objects.get("robot-1.favoriteGroups.001")?.common?.name).toBe("Morning");
+    expect(port.objects.get("robot-1.favoriteGroups.001")?.native).toEqual({ favoriteGroup: "001" });
+    expect(port.states.get("robot-1.favoriteGroups.001.name")).toBe("Morning");
+    expect(de(port, "robot-1.favoriteGroups.002")).toBe("Favoritengruppe 2");
+    expect([...port.objects.keys()].filter(id => /\.(groups|favorites)\b/.test(id))).toEqual([]);
+    expect(port.objects.get("robot-1.presets.003")?.common?.name).toBe("Fish");
+    expect(de(port, "robot-1.scheduledTasks")).toBe("Geplante Aufgaben");
+    expect(de(port, "robot-1.scheduledTasks.001")).toBe("Geplante Aufgabe 1");
+    // the program and the days are read, never shown as the block they come in
+    expect(port.states.get("robot-1.scheduledTasks.001.program")).toBe("program8200");
+    expect(port.states.get("robot-1.scheduledTasks.002.program")).toBe("cleanall");
+    expect(port.states.get("robot-1.scheduledTasks.003.program")).toBeUndefined();
+    expect(de(port, "robot-1.scheduledTasks.001.program")).toBe("Geplante Aufgabe 1: Programm");
+    expect((port.objects.get("robot-1.scheduledTasks.001.program")?.common?.desc as Record<string, string>).de).toMatch(
+      /geplante Aufgabe/,
+    );
+    expect(port.states.get("robot-1.scheduledTasks.001.scheduledWeekDays")).toBe("Monday, Friday");
+    expect(port.states.get("robot-1.scheduledTasks.002.scheduledWeekDays")).toBe("Sunday");
+    expect(
+      (port.objects.get("robot-1.scheduledTasks.001.scheduledWeekDays")?.common as ioBroker.StateCommon).write,
+    ).toBe(false);
+    expect(sharedNames(port, "robot-1")).toEqual([]);
+  });
+
+  it("brings the name with the number to a zone and a favourite that stand already", async () => {
+    const port = new FakePort();
+    favourite(port, "Gläser");
+    await new ApplianceSync(port).syncAppliances();
+    const id = "spueler-1.favorites.001.action";
+    const stored = port.objects.get(id) as { common: { name: unknown } };
+    stored.common.name = { de: "Aktion beim Drücken", en: "Action on press" };
+    restart(port);
+    const again = new ApplianceSync(port);
+    await again.primeFromObjects();
+    expect(de(port, id)).toBe("Favorit 1: Aktion beim Drücken");
+    // and once only
+    port.extendCalls.length = 0;
+    restart(port);
+    await new ApplianceSync(port).primeFromObjects();
+    expect(port.extendCalls.filter(call => call.startsWith("spueler-1.favorites"))).toEqual([]);
+  });
+
+  it("creates the channel, the folder with number and position, and names it by the position", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Hob", {
+      type: "Hob",
+      status: [
+        { key: `${ZONE}.State`, value: "Cooking.Hob.EnumType.ZoneState.Active" },
+        { key: `${ZONE}.ZoneSelector`, value: "Cooking.Hob.EnumType.ZoneSelector.Center" },
+        { key: `${ZONE}.Shape`, value: "Cooking.Hob.EnumType.Shape.Round" },
+        { key: "Cooking.Hob.Status.Zone.120.State", value: "Cooking.Hob.EnumType.ZoneState.Off" },
+      ],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(port.objects.get("hob-1.zones")).toMatchObject({ type: "channel", native: {} });
+    expect(de(port, "hob-1.zones")).toBe("Kochzonen");
+    expect(port.objects.get("hob-1.zones.500")).toMatchObject({
+      type: "channel",
+      native: { zone: "500", zoneSelector: "Cooking.Hob.EnumType.ZoneSelector.Center" },
+    });
+    expect(de(port, "hob-1.zones.500")).toBe("Kochzone Mitte");
+    expect(de(port, "hob-1.zones.120")).toBe("Kochzone 120");
+    expect(port.objects.get("hob-1.zones.120")?.native).toEqual({ zone: "120" });
+    expect([...port.objects.keys()].filter(id => id.startsWith("hob-1.zones.500."))).toEqual(["hob-1.zones.500.state"]);
+    expect(port.states.get("hob-1.zones.500.state")).toBe("active");
+    // the parent is written before its child, and each once more at most: for the position that came after
+    const written = port.extendCalls.filter(id => /^hob-1\.zones(\.500)?$/.test(id));
+    expect(written).toEqual(["hob-1.zones", "hob-1.zones.500", "hob-1.zones.500"]);
+  });
+
+  it("creates no folder for a position alone, but remembers it", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Hob", {
+      type: "Hob",
+      status: [{ key: `${ZONE}.ZoneSelector`, value: "Cooking.Hob.EnumType.ZoneSelector.FrontLeft" }],
+    });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    expect([...port.objects.keys()].filter(id => id.includes("zones"))).toEqual([]);
+    await notify(sync, [{ key: `${ZONE}.State`, value: "Cooking.Hob.EnumType.ZoneState.Off" }]);
+    expect(de(port, "hob-1.zones.500")).toBe("Kochzone vorne links");
+  });
+
+  it("takes a position that arrives while the folder is being written", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Hob", { type: "Hob", status: [] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    const write = port.extendObject.bind(port);
+    let first = true;
+    port.extendObject = async (id, obj) => {
+      await write(id, obj);
+      if (id === "hob-1.zones.500" && first) {
+        first = false;
+        await notify(sync, [{ key: `${ZONE}.ZoneSelector`, value: "Cooking.Hob.EnumType.ZoneSelector.Center" }]);
+      }
+    };
+    await notify(sync, [{ key: `${ZONE}.State`, value: "Cooking.Hob.EnumType.ZoneState.Off" }]);
+    await flush();
+    await flush();
+    expect(de(port, "hob-1.zones.500")).toBe("Kochzone Mitte");
+  });
+
+  it("names a favourite by its label and by its number without one", async () => {
+    const port = new FakePort();
+    favourite(port, "");
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    expect(port.objects.get("spueler-1.favorites.001")).toMatchObject({ type: "channel", native: { favorite: "001" } });
+    expect(de(port, "spueler-1.favorites.001")).toBe("Favorit 1");
+    await notify(sync, [{ key: `${FAV}.Name`, value: "Gläser" }]);
+    expect(port.objects.get("spueler-1.favorites.001")?.common?.name).toBe("Gläser");
+    await notify(sync, [{ key: `${FAV}.Functionality`, value: "BSH.Common.EnumType.Favorite.Functionality.Off" }]);
+    expect(port.objects.get("spueler-1.favorites.001")?.common?.name).toBe("Gläser");
+    await notify(sync, [{ key: `${FAV}.Name`, value: "" }]);
+    expect(de(port, "spueler-1.favorites.001")).toBe("Favorit 1");
+  });
+
+  it("keeps both names over a restart: the label as it stands, the position from the folder's own note", async () => {
+    const port = new FakePort();
+    seed(port, {
+      [`${NS}.hob-1`]: { type: "device", common: { name: "Hob" }, native: { haId: "HA-1", type: "Hob" } },
+      [`${NS}.hob-1.zones`]: { type: "channel", common: { name: "zones" }, native: {} },
+      [`${NS}.hob-1.zones.500`]: {
+        type: "channel",
+        common: { name: "500" },
+        native: { zone: "500", zoneSelector: "Cooking.Hob.EnumType.ZoneSelector.RearRight" },
+      },
+      [`${NS}.hob-1.favorites`]: { type: "channel", common: { name: "favorites" }, native: {} },
+      [`${NS}.hob-1.favorites.001`]: {
+        type: "channel",
+        common: { name: "Milchreis" },
+        native: { favorite: "001" },
+      },
+    });
+    await new ApplianceSync(port).primeFromObjects();
+    expect(de(port, "hob-1.zones.500")).toBe("Kochzone hinten rechts");
+    expect(port.objects.get("hob-1.favorites.001")?.common?.name).toBe("Milchreis");
+  });
+
+  it("writes a favourite's name and action like every setting", async () => {
+    const port = new FakePort();
+    favourite(port, "");
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    port.userWrite("spueler-1.favorites.001.name", "Töpfe");
+    await sync.handleWrite(`${NS}.spueler-1.favorites.001.name`, "Töpfe");
+    port.userWrite("spueler-1.favorites.001.action", "off");
+    await sync.handleWrite(`${NS}.spueler-1.favorites.001.action`, "off");
+    expect(port.writes.map(w => [w.path, w.body])).toEqual([
+      [`/api/homeappliances/HA-1/settings/${FAV}.Name`, { key: `${FAV}.Name`, value: "Töpfe" }],
+      [
+        `/api/homeappliances/HA-1/settings/${FAV}.Functionality`,
+        { key: `${FAV}.Functionality`, value: "BSH.Common.EnumType.Favorite.Functionality.Off" },
+      ],
+    ]);
+  });
+
+  it("lets a favourite be written only once its own definition says so", async () => {
+    const port = new FakePort();
+    favourite(port, "");
+    port.getResponses.delete(`/api/homeappliances/HA-1/settings/${encodeURIComponent(`${FAV}.Name`)}`);
+    const list = port.getResponses.get("/api/homeappliances/HA-1/settings") as { settings: object[] };
+    list.settings[0] = { key: `${FAV}.Name`, value: "" };
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    expect((port.objects.get("spueler-1.favorites.001.name")?.common as ioBroker.StateCommon).write).toBe(false);
+    await sync.handleWrite(`${NS}.spueler-1.favorites.001.name`, "Töpfe");
+    expect(port.writes).toEqual([]);
+  });
+
+  it("lists for a favourite's program the stored one alone", async () => {
+    const port = new FakePort();
+    port.language = "de";
+    appliance(port, "HA-1", "Spueler", {
+      type: "Dishwasher",
+      status: [],
+      settings: [{ key: `${FAV}.Program`, value: [{ key: "Dishcare.Dishwasher.Program.PreRinse", options: [] }] }],
+      available: ["Dishcare.Dishwasher.Program.Eco50"],
+    });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    await sync.syncAppliances();
+    const list = (): unknown =>
+      (port.objects.get("spueler-1.favorites.001.program")?.common as ioBroker.StateCommon).states;
+    expect(list()).toEqual({ prerinse: "Vorspülen" });
+    const before = structuredClone([...port.objects].filter(([id]) => id.includes("favorites")));
+    restart(port);
+    const again = new ApplianceSync(port);
+    await again.migrateRenamedStates();
+    await again.primeFromObjects();
+    expect([...port.objects].filter(([id]) => id.includes("favorites"))).toEqual(before);
+    await notify(again, [
+      { key: `${FAV}.Program`, value: [{ key: "Dishcare.Dishwasher.Program.Eco50", options: [] }] },
+    ]);
+    expect(port.states.get("spueler-1.favorites.001.program")).toBe("eco50");
+    expect(list()).toMatchObject({ eco50: "Eco 50 °C" });
+    expect(port.objects.get("spueler-1.favorites.001.program")?.native).toMatchObject({ bshKey: `${FAV}.Program` });
+  });
+
+  it("shows no time left and no progress for a zone at rest, whatever arrives, and none of a run the start finds over", async () => {
+    const port = new FakePort();
+    const times = [
+      { key: `${ZONE}.RemainingProgramTime`, value: 600, unit: "seconds" },
+      { key: `${ZONE}.ProgramProgress`, value: 40, unit: "%" },
+      { key: `${ZONE}.ElapsedProgramTime`, value: 60, unit: "seconds" },
+    ];
+    appliance(port, "HA-1", "Hob", { type: "Hob", status: [run("Run"), ...times] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    expect(port.states.get("hob-1.zones.500.remainingProgramTime")).toBe(10);
+    await notify(sync, [run("Inactive")]);
+    expect(port.states.get("hob-1.zones.500.remainingProgramTime")).toBeNull();
+    expect(port.states.get("hob-1.zones.500.programProgress")).toBeNull();
+    expect(port.states.get("hob-1.zones.500.elapsedProgramTime")).toBe(1);
+    await notify(sync, times);
+    expect(port.states.get("hob-1.zones.500.remainingProgramTime")).toBeNull();
+    // another zone and the next run are untouched by it
+    await notify(sync, [
+      { key: "Cooking.Hob.Status.Zone.100.RemainingProgramTime", value: 300, unit: "seconds" },
+      run("Run"),
+      { key: `${ZONE}.RemainingProgramTime`, value: 1200, unit: "seconds" },
+    ]);
+    expect(port.states.get("hob-1.zones.100.remainingProgramTime")).toBe(5);
+    expect(port.states.get("hob-1.zones.500.remainingProgramTime")).toBe(20);
+
+    restart(port);
+    port.states.set("hob-1.zones.500.operationState", "finished");
+    port.states.set("hob-1.zones.500.programProgress", 90);
+    await new ApplianceSync(port).primeFromObjects();
+    expect(port.states.get("hob-1.zones.500.programProgress")).toBe(90);
+    port.states.set("hob-1.zones.500.operationState", "inactive");
+    await new ApplianceSync(port).primeFromObjects();
+    expect(port.states.get("hob-1.zones.500.programProgress")).toBeNull();
+  });
+
+  it("forgets the folders of an appliance that left the account", async () => {
+    const port = new FakePort();
+    const status = [
+      { key: `${ZONE}.ZoneSelector`, value: "Cooking.Hob.EnumType.ZoneSelector.Center" },
+      { key: `${ZONE}.ProgramProgress`, value: 40 },
+      run("Inactive"),
+    ];
+    appliance(port, "HA-1", "Hob", { type: "Hob", status });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    expect(port.states.get("hob-1.zones.500.programProgress")).toBeNull();
+    sync.handleStreamEvent({ event: "DEPAIRED", data: JSON.stringify({ haId: "HA-1" }), id: "HA-1" });
+    await flush();
+    expect(port.objects.has("hob-1.zones.500")).toBe(false);
+    port.getResponses.set("/api/homeappliances/HA-1/status", { status: [status[1]] });
+    await sync.syncAppliances();
+    expect(de(port, "hob-1.zones.500")).toBe("Kochzone 500");
+    expect(port.states.get("hob-1.zones.500.programProgress")).toBe(40);
+  });
+
+  describe("an older tree", () => {
+    /**
+     * A tree with the numbered parts where they stood before.
+     *
+     * @param port the port
+     */
+    function old(port: FakePort): void {
+      const state = (bshKey: string | undefined, common: object): object => ({
+        type: "state",
+        common: { name: "x", role: "text", read: true, write: false, type: "string", ...common },
+        native: bshKey === undefined ? {} : { bshKey },
+      });
+      seed(port, {
+        [`${NS}.d`]: { type: "device", common: { name: "D" }, native: { haId: "HA-1", type: "Hob" } },
+        [`${NS}.d.settings`]: { type: "channel", common: { name: "settings" }, native: {} },
+        [`${NS}.d.settings.favorite001Name`]: state(`${FAV}.Name`, { write: true }),
+        [`${NS}.d.settings.favorite001Functionality`]: state(`${FAV}.Functionality`, {
+          write: true,
+          custom: { "influxdb.0": { enabled: true } },
+        }),
+        [`${NS}.d.settings.favorite001Program`]: state(undefined, { states: { eco50: "Eco" } }),
+        [`${NS}.d.settings.favorite002Program`]: state("BSH.Common.Setting.Favorite.002.Program", {}),
+        [`${NS}.d.status`]: { type: "channel", common: { name: "status" }, native: {} },
+        [`${NS}.d.status.zone500PowerLevel`]: state(`${ZONE}.PowerLevel`, {}),
+        [`${NS}.d.status.zone500ZoneSelector`]: state(`${ZONE}.ZoneSelector`, {}),
+        [`${NS}.d.status.zone500LengthX`]: state(`${ZONE}.LengthX`, { type: "number" }),
+        "enum.rooms.kitchen": {
+          type: "enum",
+          common: { name: "Kitchen", members: [`${NS}.d.settings.favorite001Functionality`] },
+          native: {},
+        },
+      });
+      port.states.set("d.settings.favorite001Name", "Gläser");
+      port.states.set("d.settings.favorite001Functionality", "program");
+      port.states.set("d.settings.favorite001Program", "eco50");
+      port.states.set("d.settings.favorite002Program", '{"raw":1}');
+      port.states.set("d.status.zone500PowerLevel", "70");
+    }
+
+    it("moves the favourite and the zone with value, room and recording; the emptied channels go", async () => {
+      const port = new FakePort();
+      old(port);
+      await new ApplianceSync(port).migrateRenamedStates();
+      expect(port.states.get("d.favorites.001.name")).toBe("Gläser");
+      expect(port.states.get("d.favorites.001.action")).toBe("program");
+      expect(port.states.get("d.favorites.001.program")).toBe("eco50");
+      expect(port.states.get("d.zones.500.powerLevel")).toBe("70");
+      expect((port.objects.get("d.favorites.001.name")?.common as ioBroker.StateCommon).write).toBe(true);
+      expect((port.objects.get("d.favorites.001.program")?.common as ioBroker.StateCommon).write).toBe(false);
+      expect(port.objects.get("d.favorites.001.program")?.native).toMatchObject({ bshKey: `${FAV}.Program` });
+      expect(port.objects.get("d.favorites.001.action")?.common?.custom).toEqual({
+        "influxdb.0": { enabled: true, aliasId: `${NS}.d.settings.favorite001Functionality` },
+      });
+      expect((port.foreign.get("enum.rooms.kitchen")?.common as { members: string[] }).members).toEqual([
+        `${NS}.d.favorites.001.action`,
+      ]);
+      expect(port.objects.get("d.favorites.001")).toMatchObject({ type: "channel", native: { favorite: "001" } });
+      expect(port.objects.get("d.zones")).toMatchObject({ type: "channel" });
+      expect(port.objects.has("d.settings")).toBe(false);
+      expect(port.objects.has("d.status")).toBe(false);
+      expect(port.objects.has("d.zones.500")).toBe(true);
+    });
+
+    it("replaces a favourite's program that stood as a raw record, and drops what only draws the cooktop", async () => {
+      const port = new FakePort();
+      old(port);
+      await new ApplianceSync(port).migrateRenamedStates();
+      expect([...port.replaced].sort()).toEqual([
+        "d.settings.favorite002Program",
+        "d.status.zone500LengthX",
+        "d.status.zone500ZoneSelector",
+      ]);
+      expect(port.states.has("d.favorites.002.program")).toBe(false);
+      expect([...port.objects.keys()].filter(id => /zone500|lengthX|zoneSelector/i.test(id))).toEqual([]);
+    });
+
+    it("touches a tree that already has the folders no more", async () => {
+      const port = new FakePort();
+      old(port);
+      await new ApplianceSync(port).migrateRenamedStates();
+      const [moves, replaced] = [port.moves.length, port.replaced.length];
+      await new ApplianceSync(port).migrateRenamedStates();
+      expect([port.moves.length, port.replaced.length]).toEqual([moves, replaced]);
     });
   });
 });

@@ -307,7 +307,7 @@ interface FakeSync {
   markAllUnreachable: ReturnType<typeof vi.fn>;
   stop: ReturnType<typeof vi.fn>;
   handleStreamEvent: ReturnType<typeof vi.fn>;
-  noteStream: ReturnType<typeof vi.fn>;
+  noteTraffic: ReturnType<typeof vi.fn>;
   settled: ReturnType<typeof vi.fn>;
   handleWrite: ReturnType<typeof vi.fn>;
   noteUnsupportedProgram: ReturnType<typeof vi.fn>;
@@ -429,7 +429,7 @@ function setup(config: Record<string, unknown> = {}): Ctx {
       markAllUnreachable: vi.fn(() => Promise.resolve(undefined)),
       stop: vi.fn(),
       handleStreamEvent: vi.fn(),
-      noteStream: vi.fn(),
+      noteTraffic: vi.fn(),
       settled: vi.fn(() => Promise.resolve(undefined)),
       handleWrite: vi.fn(() => Promise.resolve(undefined)),
       noteUnsupportedProgram: vi.fn(),
@@ -966,15 +966,18 @@ describe("Homeconnect sign-in wiring", () => {
     expect(ctx.i.states.get("info.connection")).toEqual({ val: false, ack: true });
   });
 
-  it("tells the appliances when the live connection goes and comes back: nothing is counted on meanwhile", async () => {
+  it("tells the appliances of every sign of life, and of none when the connection only changes", async () => {
     const ctx = setup();
     await ctx.i.onReady();
     await ctx.auths[0].port.onSignedIn();
-    const onConnected = ctx.streams[0].deps.onConnected as (c: boolean) => void;
+    const deps = ctx.streams[0].deps;
+    const onConnected = deps.onConnected as (c: boolean) => void;
     onConnected(true);
     onConnected(false);
     onConnected(true);
-    expect(ctx.syncs[0].noteStream.mock.calls).toEqual([[true], [false], [true]]);
+    expect(ctx.syncs[0].noteTraffic).not.toHaveBeenCalled();
+    deps.onTraffic();
+    expect(ctx.syncs[0].noteTraffic).toHaveBeenCalledTimes(1);
   });
 
   it("info.connection has one owner: a token refresh cannot turn a dead stream green", async () => {

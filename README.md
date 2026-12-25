@@ -161,6 +161,9 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: a sign-in that cannot reach Home Connect no longer tells you to check the Client ID
 - (krobipd) Fixed: a value that ends in a number takes the adapter's own label only within its own family — a hob power level of 9.0 no longer shows "Wash & dry 90'"
 - (krobipd) Fixed: the program statistics of an oven no longer name a dish another oven series numbers the same way — the adapter learns those programs from the finished run
+- (krobipd) New: every cooking zone of a hob has a folder of its own under `zones`, named by its position, where the appliance reports its zones; the name of each value carries the zone's number; the zone's shape, size and position are no datapoints any more — not yet tested with such an appliance
+- (krobipd) Changed: a favourite stored in the appliance has a folder of its own — `settings.favorite001Name` is now `favorites.001.name`, what a press does is `favorites.001.action`, its program `favorites.001.program`; existing ones move there with their rooms, aliases and recording
+- (krobipd) Changed: a second cavity, the light at a cavity door, the presets of a cooling appliance, a group of favourites, a numbered camera and a scheduled task have a folder of their own the same way, the program and the weekdays of a task in readable words — not yet tested with such an appliance
 - (krobipd) Improved: a hob's cooking zone, power level, joined zones, frying sensor level and PowerMove levels get their own names, explanations and value labels in every language
 - (krobipd) Fixed: an ajar door counts as open, no longer as closed
 - (krobipd) Fixed: the diagnostics report blanks the sign-in link and its code, and names Home Connect's last refusal of the sign-in

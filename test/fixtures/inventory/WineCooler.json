@@ -278,6 +278,7 @@
       "constraints": {
         "min": 0,
         "max": 100,
+        "stepsize": 1,
         "access": "readWrite"
       }
     },

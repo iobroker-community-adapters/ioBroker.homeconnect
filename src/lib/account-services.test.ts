@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   AccountServices,
+  type AppFavorite,
+  favoriteNames,
   favoriteSegment,
   isoDuration,
   offsetTime,
@@ -188,6 +190,39 @@ describe("parseFavoriteCommand", () => {
       },
     });
     expect(parseFavoriteCommand(command)).toEqual({ program: "P", options: [{ key: "C", value: "v" }] });
+  });
+});
+
+describe("favoriteNames", () => {
+  const favorite = (id: string, name: string, haId = "HA-1"): AppFavorite => ({
+    id,
+    name,
+    haId,
+    program: "P",
+    options: [],
+  });
+  const names = (...list: AppFavorite[]): Record<string, string> => Object.fromEntries(favoriteNames(list));
+
+  it("numbers the second of two names the admin shows alike, whatever the order of the list", () => {
+    const list = [favorite("b", "pots  big"), favorite("a", "Pots big"), favorite("c", "Pots big")];
+    const wanted = { a: "Pots big", b: "pots big (2)", c: "Pots big (3)" };
+    expect(names(...list)).toEqual(wanted);
+    expect(names(...list.reverse())).toEqual(wanted);
+  });
+
+  it("gives no number a favourite carries in its own name", () => {
+    expect(names(favorite("a", "Pots"), favorite("b", "Pots"), favorite("c", "Pots (2)"))).toEqual({
+      a: "Pots",
+      b: "Pots (3)",
+      c: "Pots (2)",
+    });
+  });
+
+  it("looks at one appliance at a time, and leaves out a favourite without a name", () => {
+    expect(names(favorite("a", "Pots"), favorite("b", "Pots", "HA-2"), favorite("c", " "))).toEqual({
+      a: "Pots",
+      b: "Pots",
+    });
   });
 });
 

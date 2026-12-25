@@ -2,6 +2,8 @@
 // decision 47). Pure — the transformer, the option definitions, the decoded run summary, the priming and the
 // write path all go through this one table, so a value never flips its unit between sync and stream.
 
+import { lookUp } from "./numbered-parts";
+
 /** A number shown in another unit than the one the appliance sends. */
 export interface Presentation {
   /** The unit the datapoint shows. */
@@ -58,7 +60,7 @@ const UNIT_WORDS: Record<string, string> = { seconds: "s", gram: "g" };
  * @returns the presentation, or undefined when the value shows as it comes
  */
 export function presentationFor(key: string | undefined, unit: string | undefined): Presentation | undefined {
-  const p = key === undefined ? undefined : PRESENTATIONS[key];
+  const p = shownPresentation(key);
   return p && unit !== undefined && p.from.includes(unit) ? p : undefined;
 }
 
@@ -70,7 +72,7 @@ export function presentationFor(key: string | undefined, unit: string | undefine
  * @returns the presentation, or undefined
  */
 export function shownPresentation(key: string | undefined): Presentation | undefined {
-  return key === undefined ? undefined : PRESENTATIONS[key];
+  return key === undefined ? undefined : lookUp(PRESENTATIONS, key);
 }
 
 /**

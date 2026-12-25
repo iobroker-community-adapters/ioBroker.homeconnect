@@ -643,7 +643,7 @@ export const KEY_ENUM_TYPES: Readonly<Record<string, string>> = {
  * arrives, so the prefix never has to be guessed.
  */
 export const KEY_VALUE_NAMES: Readonly<Record<string, readonly string[]>> = {
-  "BSH.Common.Setting.Favorite.001.Functionality": ["Off", "Program"],
+  "BSH.Common.Setting.Favorite.<n>.Functionality": ["Off", "Program"],
   "BSH.Common.Setting.Language": [
     "Ar",
     "Az",
@@ -760,6 +760,7 @@ export const KEY_VALUE_NAMES: Readonly<Record<string, readonly string[]>> = {
   "LaundryCare.Common.Setting.SupplyPower.PowerRating": ["10A", "16A"],
   "LaundryCare.Dryer.Option.SteamQuantity": ["Normal", "Strong", "VeryStrong"],
   "LaundryCare.Dryer.Option.Temperature.Level": ["Gentle", "Regular", "Intensive"],
+  "Cooking.Hob.Status.Zone.<n>.State": ["NotSelectable", "Off", "Active", "ResiduelHeat"],
   "LaundryCare.Dryer.Setting.ConnectedDry.ServerOperationState": [
     "Unbound",
     "BoundNoData",

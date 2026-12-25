@@ -13,6 +13,7 @@
 // Every appliance type is first-class here, not only the ones we can test with.
 
 import type { I18nKey } from "./i18n";
+import { lookUp } from "./numbered-parts";
 
 /** The texts for one BSH key: our own name and the explanation. */
 export interface StateText {
@@ -1207,6 +1208,27 @@ export const STATE_TEXTS: Readonly<Record<string, StateText>> = {
     name: "evIDosOpenTray",
     desc: "evIDosOpenTrayDesc",
   },
+  // ─── the numbered parts: a cooking zone, a favourite (H-15). What such a value shares with the whole appliance
+  // (operating state, program, times) takes that value's texts (numbered-parts.ts) ───
+  "Cooking.Hob.Status.Zone.<n>.CookingSensorLevel": {
+    name: "zoneCookingSensorLevel",
+    desc: "zoneCookingSensorLevelDesc",
+  },
+  "Cooking.Hob.Status.Zone.<n>.CurrentTemperature": { name: "zoneTemperature", desc: "zoneTemperatureDesc" },
+  "Cooking.Hob.Status.Zone.<n>.Duration": { name: "zoneDuration", desc: "zoneDurationDesc" },
+  "Cooking.Hob.Status.Zone.<n>.FryingSensorLevel": {
+    name: "optHobFryingSensorLevel",
+    desc: "hobFryingSensorLevelDesc",
+  },
+  "Cooking.Hob.Status.Zone.<n>.HeatupProgress": { name: "zoneHeatup", desc: "zoneHeatupDesc" },
+  "Cooking.Hob.Status.Zone.<n>.JoinZone": { name: "optHobJoinZone", desc: "hobJoinZoneDesc" },
+  "Cooking.Hob.Status.Zone.<n>.PowerLevel": { name: "optHobPowerLevel", desc: "zonePowerLevelDesc" },
+  "Cooking.Hob.Status.Zone.<n>.State": { name: "zoneState", desc: "zoneStateDesc" },
+  "Cooking.Hob.Status.Zone.<n>.Type": { name: "zoneType", desc: "zoneTypeDesc" },
+  "BSH.Common.Setting.Favorite.<n>.Functionality": { name: "favAction", desc: "favActionDesc" },
+  "BSH.Common.Setting.Favorite.<n>.Name": { name: "favName", desc: "favNameDesc" },
+  "BSH.Common.Setting.Favorite.<n>.Program": { name: "favProgram", desc: "favProgramDesc" },
+  "BSH.Common.Setting.ScheduledTask.<n>.Program": { name: "favProgram", desc: "taskProgramDesc" },
   // The encoded program records (history, per-program details, the last run's
   // summary, the fault code list) never become datapoints of their own — they are
   // decoded into readable ones (program-records.ts), which carry their own texts.
@@ -1219,5 +1241,5 @@ export const STATE_TEXTS: Readonly<Record<string, StateText>> = {
  * @returns the texts, or undefined when the adapter has nothing to say about it
  */
 export function stateText(key: string): StateText | undefined {
-  return STATE_TEXTS[key];
+  return lookUp(STATE_TEXTS, key);
 }

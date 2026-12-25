@@ -20,7 +20,7 @@ describe("restLogKey (2026-09-15, F10)", () => {
   it("collapses the appliance id and a trailing item key to the endpoint kind", () => {
     const H = "GET /api/homeappliances";
     expect(restLogKey(`${H}/BOSCH-HCS06COM1-1234/settings/BSH.Common.Setting.PowerState`)).toBe(`${H}/*/settings/*`);
-    expect(restLogKey(`${H}/015090396331005775/programs/available/Dishcare.Dishwasher.Program.Eco50`)).toBe(
+    expect(restLogKey(`${H}/012345678901005775/programs/available/Dishcare.Dishwasher.Program.Eco50`)).toBe(
       `${H}/*/programs/available/*`,
     );
     expect(restLogKey(`PUT ${H.slice(4)}/HA-1/programs/selected/options/BSH.Common.Option.StartInRelative`)).toBe(

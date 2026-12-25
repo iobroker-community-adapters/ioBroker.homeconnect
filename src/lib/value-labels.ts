@@ -7,6 +7,7 @@
 import { humanizeId } from "./pure-helpers";
 import { LABEL_LANGUAGES, VALUE_LABELS } from "./value-label-table";
 import { ENUM_TYPE_VALUES, KEY_ENUM_TYPES, KEY_VALUE_NAMES } from "./enum-catalog";
+import { lookUp } from "./numbered-parts";
 
 /** The language every label falls back to. */
 export const DEFAULT_LABEL_LANGUAGE = "en";
@@ -20,13 +21,18 @@ const LANGUAGE_SETTING_KEY = "BSH.Common.Setting.Language";
  * ("…WasherDryer.Program.Wool.Wool.Wool" and "…Washer.Program.Wool" are both wool).
  * A number names nothing on its own ("…WashAndDry.90" is a program, "…Hob.EnumType.PowerLevel.90"
  * a power level of 9.0), so a numeric tail is looked up with the segment before it
- * ("washanddry.90", "favorite.001"); a bare number has no label.
+ * ("washanddry.90", "favorite.001"); a bare number has no label. A temperature step of a
+ * cooktop's sensor ("…FryingSensorLevel.100dC") reads the same in every language: "100 °C".
  *
  * @param bshValue the full BSH value (or a short value)
  * @param lang the ioBroker system language
  * @returns the label, or undefined when the table has no row for the value
  */
 export function ownValueLabel(bshValue: string, lang: string): string | undefined {
+  const degrees = /(?:^|\.)(\d+)d([CF])$/i.exec(bshValue);
+  if (degrees) {
+    return `${degrees[1]} °${degrees[2].toUpperCase()}`;
+  }
   const row = VALUE_LABELS[labelKey(bshValue)];
   if (!row) {
     return undefined;
@@ -155,11 +161,11 @@ export function valueLabel(bshValue: string, lang: string, cloudLabel?: string, 
  * @returns the full values, or undefined when nothing is known about the key
  */
 export function catalogValues(key: string, value?: unknown): readonly string[] | undefined {
-  const type = KEY_ENUM_TYPES[key];
+  const type = lookUp(KEY_ENUM_TYPES, key);
   if (type !== undefined) {
     return ENUM_TYPE_VALUES[type];
   }
-  const names = KEY_VALUE_NAMES[key];
+  const names = lookUp(KEY_VALUE_NAMES, key);
   if (!names || typeof value !== "string" || !value.includes(".")) {
     return undefined;
   }
