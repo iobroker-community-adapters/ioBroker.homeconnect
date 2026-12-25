@@ -62,7 +62,7 @@ const SINGLE_VALUE_PARTS: ReadonlySet<string> = new Set(["IceMaker"]);
 const OWN_IDS: Readonly<Record<string, string>> = { "Favorite.Functionality": "action" };
 
 /** What only serves to draw a cooktop: a zone's shape, place and size. */
-const DRAWING_FIELDS: ReadonlySet<string> = new Set(["Shape", "Position", "LengthX", "LengthY"]);
+const DRAWING_FIELDS: ReadonlySet<string> = new Set(["Shape", "Position", "Length", "LengthX", "LengthY"]);
 
 /**
  * The value that names the same thing for the whole appliance, by the field of a part's value: a zone's remaining time

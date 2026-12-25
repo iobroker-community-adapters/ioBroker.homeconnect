@@ -1264,13 +1264,17 @@ export const STATE_TEXTS: Readonly<Record<string, StateText>> = {
   "Cooking.Oven.Setting.Cavity.<n>.CatalyserHeating": { name: "cavityCatalyser", desc: "cavityCatalyserDesc" },
   "Cooking.Oven.Setting.Cavity.<n>.TemperatureOffsetCelsius": { name: "cavityOffsetC", desc: "cavityOffsetDesc" },
   "Cooking.Oven.Setting.Cavity.<n>.TemperatureOffsetFahrenheit": { name: "cavityOffsetF", desc: "cavityOffsetDesc" },
+  "Cooking.Oven.Setting.Light.Cavity.<n>.Brightness": {
+    name: "partLightBrightness",
+    desc: "cavityLightBrightnessDesc",
+  },
   "Cooking.Oven.Setting.Light.Cavity.<n>.Power": { name: "partLight", desc: "cavityLightDesc" },
   "Cooking.Oven.Setting.Light.Cavity.<n>.VisualFeedback": {
     name: "cavityLightSignals",
     desc: "cavityLightSignalsDesc",
   },
   "Cooking.Oven.Setting.Light.CavityDoor.<n>.Brightness": {
-    name: "doorLightBrightness",
+    name: "partLightBrightness",
     desc: "doorLightBrightnessDesc",
   },
   "Cooking.Oven.Setting.Light.CavityDoor.<n>.Power": { name: "partLight", desc: "doorLightDesc" },

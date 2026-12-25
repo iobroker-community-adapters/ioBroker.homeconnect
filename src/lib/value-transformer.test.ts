@@ -1144,10 +1144,10 @@ describe("every value of a numbered part is named and explained (H-15)", () => {
     "BSH.Common.Status.Camera.<n>": "State",
     "BSH.Common.Status.Favorite.Group.<n>": "MaxNumberOfFavorites",
     "Cooking.Hob.Status.Zone.<n>":
-      "ActiveProgram BaseProgram CookingSensorLevel CurrentTemperature Duration ElapsedProgramTime ElapsedProgramTime.AutoCounting FryingSensorLevel HeatupProgress OperationState PotIndicator PowerLevel ProgramName ProgramProgress RemainingProgramTime RemainingProgramTime.AutoCounting SelectedProgram State Type",
+      "ActiveProgram BaseProgram CookingSensorLevel CurrentTemperature Duration ElapsedProgramTime ElapsedProgramTime.AutoCounting FryingSensorLevel HeatupProgress JoinZone OperationState PotIndicator PowerLevel ProgramName ProgramProgress RemainingProgramTime RemainingProgramTime.AutoCounting SelectedProgram State Type",
     "Cooking.Oven.Setting.Cavity.<n>":
       "AlarmClock CatalyserHeating TemperatureOffsetCelsius TemperatureOffsetFahrenheit",
-    "Cooking.Oven.Setting.Light.Cavity.<n>": "Power VisualFeedback",
+    "Cooking.Oven.Setting.Light.Cavity.<n>": "Brightness Power VisualFeedback",
     "Cooking.Oven.Setting.Light.CavityDoor.<n>": "Brightness Power",
     "Cooking.Oven.Status.Camera.<n>": "HigherFrequency",
     "Cooking.Oven.Status.Cavity.<n>":
@@ -1166,7 +1166,7 @@ describe("every value of a numbered part is named and explained (H-15)", () => {
 
   it("in all eleven languages, by a text of its own", () => {
     expect(LANGUAGES).toHaveLength(11);
-    expect(VALUES).toHaveLength(141);
+    expect(VALUES).toHaveLength(143);
     const open: string[] = [];
     for (const { channel, id, common, nameSource } of VALUES) {
       const texts = [common.name, common.desc] as Array<Record<string, string> | undefined>;

@@ -79,7 +79,7 @@ describe("numbered parts (H-15)", () => {
     expect(isPartPosition(zone("ZoneSelector"))).toBe(true);
     expect(isPartPosition(zone("State"))).toBe(false);
     expect(isPartPosition(part("Cooking.Oven.Status.Cavity.001.CavitySelector"))).toBe(true);
-    for (const field of ["ZoneSelector", "Shape", "Position", "LengthX", "LengthY"]) {
+    for (const field of ["ZoneSelector", "Shape", "Position", "Length", "LengthX", "LengthY"]) {
       expect(isPartValueLeftOut(zone(field))).toBe(true);
     }
     expect(isPartValueLeftOut(zone("State"))).toBe(false);
