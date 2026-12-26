@@ -89,7 +89,7 @@ describe("object inventory", () => {
     // `currentColor`; the v1.19.0 path form landed in an `<img>` and was black
     // on both dark themes (measured 2026-09-12).
     const devices = Object.entries(inventory).filter(([, o]) => (o as { type?: string }).type === "device");
-    expect(devices.length).toBe(17);
+    expect(new Set(devices.map(([, o]) => o.native?.type)).size).toBe(17);
 
     const iconDir = join(__dirname, "..", "..", "admin", "icons");
     const files = new Map(
