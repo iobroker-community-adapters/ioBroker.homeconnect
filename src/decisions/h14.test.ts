@@ -40,7 +40,7 @@ const { Homeconnect } = mainModule as unknown as { Homeconnect: new () => FakeAd
 /** Let the fire-and-forget chains of the adapter land. */
 const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 5; turn++) {
-    await new Promise(resolve => setTimeout(resolve, 1));
+    await new Promise(resolve => setImmediate(resolve));
   }
 };
 

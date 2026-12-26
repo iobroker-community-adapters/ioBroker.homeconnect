@@ -77,7 +77,7 @@ class Unconfirmed {
         timer.live = false;
         timer.cb();
       }
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise(resolve => setImmediate(resolve));
     }
   }
 }
