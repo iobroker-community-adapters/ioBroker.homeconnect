@@ -105,9 +105,8 @@ import {
   newestPerCamera,
   SNAPSHOT_COMMAND,
   SNAPSHOT_READS_MS,
-  UPLOAD_STATUS_KEY,
 } from "./camera";
-import { announcedEventKeys, type ApplianceDescription, cloudEventKey } from "./device-description";
+import { announcedEventKeys, type ApplianceDescription, cloudEventKey, eventNames } from "./device-description";
 import { runNumber, runSegment } from "./run-ordinal";
 import type { SseEvent } from "./sse-parser";
 import type { JsonResult } from "./http";
@@ -871,6 +870,8 @@ export class ApplianceSync {
    * issued before the stream's newer value must not overwrite it.
    */
   private readonly lastStreamAt = new Map<string, number>();
+  /** `deviceId|first name` → the name an event of two names has its datapoint under ({@link eventKeyFor}). */
+  private readonly eventPlaces = new Map<string, string>();
   /** State id → the last writes of a reported number that are still on their way ({@link oneAfterAnother}). */
   private readonly valueTurns = new Map<string, Promise<unknown>>();
   /** Counts the run times on that an appliance leaves to the receiver (oven, hob, hood). */
@@ -2628,6 +2629,7 @@ export class ApplianceSync {
         }
       }
       const states = await this.port.getForeignObjects(`${this.port.namespace}.*`, "state");
+      await this.joinDoubleEvents(states, typeByDevice);
       // Per device.channel: how many states remain — drained old channels lose their channel object.
       const remaining = new Map<string, number>();
       for (const fullId of Object.keys(states)) {
@@ -2804,6 +2806,44 @@ export class ApplianceSync {
   }
 
   /**
+   * An event the app knows under two names has one datapoint (H-08). An earlier version could make one under each: the
+   * catalogue's ahead, the other when the event came under it. The one made ahead stays, what hangs on the other moves
+   * to it, and the newer of the two values stands.
+   *
+   * @param states the states of this instance by full id — a joined one is taken out
+   * @param typeByDevice the appliance type by device id
+   */
+  private async joinDoubleEvents(
+    states: Record<string, ioBroker.Object>,
+    typeByDevice: ReadonlyMap<string, string>,
+  ): Promise<void> {
+    for (const [fullId, obj] of Object.entries(states)) {
+      const rel = this.relId(fullId);
+      const deviceId = rel.split(".")[0];
+      const key = (obj.native as { bshKey?: unknown } | undefined)?.bshKey;
+      const names = typeof key === "string" ? eventNames(key, typeByDevice.get(deviceId)) : undefined;
+      if (!names || key !== names[0]) {
+        continue;
+      }
+      const stays = `${deviceId}.events.${statePathForKey(names[1]).id}`;
+      if (
+        states[`${this.port.namespace}.${stays}`] === undefined ||
+        this.port.openMove(rel) !== undefined ||
+        this.port.openMove(stays) !== undefined
+      ) {
+        continue;
+      }
+      const [value, there] = [await this.port.getState(rel), await this.port.getState(stays)];
+      if (typeof value?.val === "boolean" && !value.q && value.ts > (there?.ts ?? 0)) {
+        await this.port.setState(stays, { val: value.val, ack: true, ts: value.ts, lc: value.lc });
+      }
+      if (await this.moveTree(rel, stays, true)) {
+        delete states[fullId];
+      }
+    }
+  }
+
+  /**
    * Remove one state that new ones took the place of — its room and function assignments go to them — and account for
    * its channel possibly draining empty (the channel object is removed at the end then). A state the user's deletion
    * options keep stays, and its channel with it.
@@ -2940,7 +2980,7 @@ export class ApplianceSync {
       for (const raw of items) {
         if (isRecord(raw)) {
           if (typeof raw.key === "string") {
-            this.lastStreamAt.set(`${deviceId}|${cloudEventKey(raw.key)}`, now);
+            this.lastStreamAt.set(`${deviceId}|${this.eventKeyFor(deviceId, raw.key)}`, now);
             this.runClock.announce(deviceId, raw.key);
           }
           void this.guarded(() => this.applyBshItem(deviceId, raw, "values"));
@@ -3270,9 +3310,34 @@ export class ApplianceSync {
         return;
       }
       this.describedEvents.set(deviceId, described.events);
-      await this.createEventStates(deviceId, announcedEventKeys(described.events));
+      await this.createEventStates(deviceId, announcedEventKeys(described.events, this.typeByDeviceId.get(deviceId)));
       await this.ensureCamera(deviceId, cameraKind(this.typeByDeviceId.get(deviceId), described.keys));
     });
+  }
+
+  /**
+   * The key an event has its datapoint under: the name the cloud documents. An event the app knows under two names has
+   * one datapoint, which takes a message under either (H-08) — the one that is there, else the one made for the name
+   * that came first.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param key the event key as the appliance, the cloud or the catalogue names it
+   * @returns the key of the datapoint
+   */
+  private eventKeyFor(deviceId: string, key: string): string {
+    const own = cloudEventKey(key);
+    const names = eventNames(own, this.typeByDeviceId.get(deviceId));
+    if (!names) {
+      return own;
+    }
+    const [described, other] = names;
+    const place = `${deviceId}|${described}`;
+    const held = [other, described].find(name =>
+      this.knownStates.has(`${deviceId}.events.${statePathForKey(name).id}`),
+    );
+    const chosen = held ?? this.eventPlaces.get(place) ?? own;
+    this.eventPlaces.set(place, chosen);
+    return chosen;
   }
 
   /**
@@ -3282,10 +3347,11 @@ export class ApplianceSync {
    * @param keys the event keys
    */
   private async createEventStates(deviceId: string, keys: readonly string[]): Promise<void> {
-    for (const key of keys) {
+    for (const announced of keys) {
       if (this.stopped) {
         return;
       }
+      const key = this.eventKeyFor(deviceId, announced);
       const t = transformItem({ key, value: undefined });
       const fullId = `${deviceId}.${t.channel}.${t.id}`;
       const known = this.knownStates.get(fullId);
@@ -3583,9 +3649,11 @@ export class ApplianceSync {
     // object was never written again: channels and states under a missing parent,
     // no online marker link — until the next adapter start.
     this.deviceObjSig.delete(deviceId);
-    for (const key of [...this.lastStreamAt.keys()]) {
-      if (key.startsWith(`${deviceId}|`)) {
-        this.lastStreamAt.delete(key);
+    for (const byKey of [this.lastStreamAt, this.eventPlaces]) {
+      for (const key of [...byKey.keys()]) {
+        if (key.startsWith(`${deviceId}|`)) {
+          byKey.delete(key);
+        }
       }
     }
     this.settingDefs.delete(deviceId);
@@ -3924,20 +3992,11 @@ export class ApplianceSync {
     if (this.stopped || typeof raw.key !== "string") {
       return;
     }
-    // An event under the name the newer refrigerators use lands on the datapoint of its documented name.
-    const cloudKey = cloudEventKey(raw.key);
+    // An event the newer refrigerators or the app name otherwise lands on its one datapoint.
+    const cloudKey = this.eventKeyFor(deviceId, raw.key);
     if (cloudKey !== raw.key) {
       await this.applyBshItem(deviceId, { ...raw, key: cloudKey }, source);
       return;
-    }
-    if (
-      source === "values" &&
-      UPLOAD_STATUS_KEY.test(raw.key) &&
-      typeof raw.value === "string" &&
-      raw.value.endsWith(".Successful")
-    ) {
-      // A cooling appliance reports its pictures uploaded: they are read once.
-      this.readPicturesSoon(deviceId);
     }
     // The type source declares both program roots as `ProgramKey | null`: for
     // them `null` IS the value "no program" and becomes the idle "" — resolved
@@ -6410,9 +6469,12 @@ export class ApplianceSync {
     const newest = new Map<string, ServiceNotification & { deviceId: string }>();
     for (const entry of list ?? []) {
       const deviceId = [...this.deviceIdByHaId].find(([id]) => id === entry.haId || bareId(id) === entry.haId)?.[1];
-      const key = cloudEventKey(entry.key);
+      if (!deviceId) {
+        continue;
+      }
+      const key = this.eventKeyFor(deviceId, entry.key);
       const place = `${deviceId}|${key}`;
-      if (deviceId && entry.at > (newest.get(place)?.at ?? Number.NEGATIVE_INFINITY)) {
+      if (entry.at > (newest.get(place)?.at ?? Number.NEGATIVE_INFINITY)) {
         newest.set(place, { ...entry, key, deviceId });
       }
     }
@@ -6555,20 +6617,6 @@ export class ApplianceSync {
       undefined,
       tName("cameraFetchPictureDesc"),
     );
-  }
-
-  /**
-   * Read an appliance's pictures once, off the caller (a stream event).
-   *
-   * @param deviceId the id-safe device path segment
-   */
-  private readPicturesSoon(deviceId: string): void {
-    const haId = this.haIdByDeviceId.get(deviceId);
-    if (haId && this.cameraByDeviceId.has(deviceId)) {
-      void this.guarded(async () => {
-        await this.readPictures(deviceId, haId);
-      });
-    }
   }
 
   /**

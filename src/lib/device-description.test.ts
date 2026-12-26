@@ -4,6 +4,7 @@ import {
   announcedEventKeys,
   cloudEventKey,
   describedEvents,
+  eventNames,
   eventKeysOf,
   featureKeysOf,
   readDescription,
@@ -134,22 +135,62 @@ describe("announcedEventKeys", () => {
     ).toEqual(["Refrigeration.FridgeFreezer.Event.DoorAlarmFreezer", "Dishcare.Dishwasher.Event.SaltNearlyEmpty"]);
   });
 
-  it("creates no event whose cloud name is not known — numbered oven cavities, the carbon filter of hob and hood", () => {
+  it("creates every described event under the name the description gives it, a second cavity's its own", () => {
+    const described = [
+      "Cooking.Oven.Event.Cavity.001.ProgramFinished",
+      "Cooking.Oven.Event.Cavity.001.CloseDoor",
+      "Cooking.Oven.Event.Cavity.230.ProgramFinished",
+      "Cooking.Hob.Event.CarbonFilterMaxSaturationReached",
+      "Cooking.Common.Event.Hood.GreaseFilterMaxSaturationReached",
+      "Cooking.Oven.Event.PreheatFinished",
+    ];
+    expect(announcedEventKeys(described)).toEqual(described);
+  });
+
+  it("creates an event a description lists under both of its names once, under the first", () => {
     expect(
       announcedEventKeys([
-        "Cooking.Oven.Event.Cavity.001.ProgramFinished",
-        "Cooking.Oven.Event.Cavity.230.EmptyWaterContainer",
-        "Cooking.Hob.Event.CarbonFilterMaxSaturationReached",
-        "Cooking.Common.Event.Hood.CarbonFilterMaxSaturationNearlyReached",
-        "Cooking.Common.Event.Hood.GreaseFilterMaxSaturationReached",
-        "Cooking.Common.Event.Hood.RegenerativeCarbonFilterMaxSaturationReached",
-        "Cooking.Oven.Event.PreheatFinished",
+        "Cooking.Oven.Event.EmptyWaterContainer",
+        "Cooking.Oven.Event.Cavity.001.EmptyWaterContainer",
+        "Cooking.Oven.Event.Cavity.002.EmptyWaterContainer",
+        "Cooking.Oven.Event.Cavity.001.ProgramAborted",
+        "BSH.Common.Event.ProgramAborted",
       ]),
     ).toEqual([
-      "Cooking.Common.Event.Hood.GreaseFilterMaxSaturationReached",
-      "Cooking.Common.Event.Hood.RegenerativeCarbonFilterMaxSaturationReached",
-      "Cooking.Oven.Event.PreheatFinished",
+      "Cooking.Oven.Event.EmptyWaterContainer",
+      "Cooking.Oven.Event.Cavity.002.EmptyWaterContainer",
+      "Cooking.Oven.Event.Cavity.001.ProgramAborted",
     ]);
+  });
+});
+
+describe("eventNames", () => {
+  it("gives the two names of an event of the first cavity, whichever is asked", () => {
+    const names = ["Cooking.Oven.Event.Cavity.001.ProgramFinished", "BSH.Common.Event.ProgramFinished"];
+    expect(eventNames(names[0], "Oven")).toEqual(names);
+    expect(eventNames(names[1], "Oven")).toEqual(names);
+    expect(eventNames("Cooking.Oven.Event.ForceFlushing", "Oven")).toEqual([
+      "Cooking.Oven.Event.Cavity.001.ForceFlushing",
+      "Cooking.Oven.Event.ForceFlushing",
+    ]);
+  });
+
+  it("knows no second name for another cavity, nor for an event the app names once", () => {
+    expect(eventNames("Cooking.Oven.Event.Cavity.230.ProgramFinished", "Oven")).toBeUndefined();
+    expect(eventNames("Cooking.Oven.Event.Cavity.001.CloseDoor", "Oven")).toBeUndefined();
+    expect(eventNames("Cooking.Oven.Event.PreheatFinished", "Oven")).toBeUndefined();
+  });
+
+  it("knows the second name of the carbon filter on a hob only — a hood's own event is no hob's", () => {
+    const names = [
+      "Cooking.Hob.Event.CarbonFilterMaxSaturationReached",
+      "Cooking.Common.Event.Hood.CarbonFilterMaxSaturationReached",
+    ];
+    for (const type of ["Hob", "Cooktop"]) {
+      expect(eventNames(names[0], type)).toEqual(names);
+      expect(eventNames(names[1], type)).toEqual(names);
+    }
+    expect(eventNames(names[1], "Hood")).toBeUndefined();
   });
 });
 

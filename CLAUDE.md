@@ -55,8 +55,8 @@ src/lib/log-dedup.ts            → Schlüssel und Kategorie der REST-Fehler fü
 src/lib/pure-helpers.ts         → Typ-Wächter der API-Grenze, `cleanLabel`, `humanizeId`, `coerceForType`
 src/lib/i18n.ts                 → `tName()` mit `I18nKey` aus `admin/i18n/en.json` (Tippfehler = Compile-Fehler)
 src/lib/account-services.ts     → nur App-Zugang (Nr. 51/52): Dienste auf `{eu|na}.services.home-connect.com`, eine Anfrage zugleich, jede Formabweichung = nichts, bei 401 nie ein eigener Refresh
-src/lib/device-description.ts   → nur App-Zugang: die eigene Gerätebeschreibung (iddf, ZIP mit XML) → Ereignisse und Merkmale; ohne Beschreibung nichts vorab, nie der Katalog; `UNSETTLED_EVENT` = Cloudname ungemessen, wird nicht angelegt
-src/lib/camera.ts               → nur App-Zugang: Kamerabild als Datei `<gerät>/camera/<kamera>.jpg` der Instanz, gelesen auf Knopfdruck, nach Schnappschuss (10/20/40 s) und nach gemeldetem Upload, nie im Takt
+src/lib/device-description.ts   → nur App-Zugang: die eigene Gerätebeschreibung (iddf, ZIP mit XML) → Ereignisse und Merkmale; ohne Beschreibung nichts vorab, nie der Katalog; `eventNames` = zwei Namen eines Ereignisses, ein Datenpunkt (ohne Garraum gilt der erste)
+src/lib/camera.ts               → nur App-Zugang: Kamerabild als Datei `<gerät>/camera/<kamera>.jpg` der Instanz, gelesen auf Knopfdruck und nach Schnappschuss (10/20/40 s), nie im Takt
 src/lib/diagnostics/            → Diagnosebericht (Nr. 50): eigen `traffic-recorder.ts` (Mitschnitt nur im Speicher, nie Kopfzeilen oder Token) und `report-source.ts` (Live-Lesen, Platzhalter für Geheimnisse, haId, Namen), der Rest Flotten-Master
 src-admin/                      → Anmelde-Panel (`SignIn.tsx`) und Diagnosekarte, React per Module Federation, Admin 8; Build → `admin/custom` (getrackt)
 ```

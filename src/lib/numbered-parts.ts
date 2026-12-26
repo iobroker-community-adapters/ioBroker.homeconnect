@@ -3,7 +3,8 @@
 // `zones` (`Cooking.Hob.Status.Zone.500.PowerLevel` → `zones.500.powerLevel`), every favourite under `favorites`
 // (`BSH.Common.Setting.Favorite.001.Name` → `favorites.001.name`), a second cavity, the presets of a refrigerator and
 // scheduled tasks the same way. Its id is the appliance's number, its name the position or the label. Events stay single
-// datapoints under `events` — an event key is no part value here. The dosing tanks of a washer carry their number inside
+// datapoints under `events` — an event key is no part value here; an oven's event of one cavity carries the cavity in
+// its name and finds its texts without the number (cavityEvent). The dosing tanks of a washer carry their number inside
 // a name (`…Setting.IDos1BaseLevel`), so they stay settings. Pure: which key belongs to which part, nothing else.
 
 import type { I18nKey } from "./i18n";
@@ -31,11 +32,14 @@ export interface PartValue {
 /** `<family>.<Status|Setting>.[<group>.]<Part>.<number>.<field>`; a flex zone's surface has a number of its own kind. */
 const PART_KEY = /^(.+\.(?:Status|Setting)\.((?:[A-Za-z]+\.)*?)([A-Za-z]+)\.)(\d{1,3}|F\d{2})\.(.+)$/;
 
+/** The channel of the cavities — an event of one cavity is named by it, like a value in it. */
+const CAVITIES = "cavities";
+
 /**
  * The parts whose channel is not simply the part's name with an "s". The numbered cameras stand in the one channel
  * `camera`, next to what the adapter offers for all of them (the button that fetches their pictures).
  */
-const FOLDERS: Readonly<Record<string, string>> = { Cavity: "cavities", Camera: "camera" };
+const FOLDERS: Readonly<Record<string, string>> = { Cavity: CAVITIES, Camera: "camera" };
 
 /** The parts that only the word before them names: `Favorite.Group.001` is a group of favourites. */
 const NAMED_WITH_GROUP: Readonly<Record<string, string>> = { "Favorite.Group": "FavoriteGroup" };
@@ -87,6 +91,34 @@ const SAME_VALUE: Readonly<Record<string, string>> = {
   StartInRelative: "BSH.Common.Option.StartInRelative",
 };
 
+/** An oven's event of one cavity: `Cooking.Oven.Event.Cavity.001.ProgramFinished`. */
+const CAVITY_EVENT = /^(.+\.Event\.Cavity\.)(\d{3})\.(.+)$/;
+
+/**
+ * The events of a cavity the Home Connect app also names without one, by what stands behind the cavity's number. The
+ * other events of a cavity it names only this way.
+ */
+export const EVENT_WITHOUT_CAVITY: Readonly<Record<string, string>> = {
+  AlarmClockElapsed: "BSH.Common.Event.AlarmClockElapsed",
+  ApplianceModuleError: "Cooking.Oven.Event.ApplianceModuleError",
+  BakingSensorProgramAborted: "Cooking.Oven.Event.BakingSensorProgramAborted",
+  CavityHeatup: "Cooking.Oven.Event.CavityHeatup",
+  CavityTemperatureTooHigh: "Cooking.Oven.Event.CavityTemperatureTooHigh",
+  CloseFrontPanel: "Cooking.Oven.Event.CloseFrontPanel",
+  DescalingRequest: "Cooking.Oven.Event.DescalingRequest",
+  EmptyWaterContainer: "Cooking.Oven.Event.EmptyWaterContainer",
+  FastPreheatFinished: "Cooking.Oven.Event.FastPreheatFinished",
+  ForceFlushing: "Cooking.Oven.Event.ForceFlushing",
+  InsertWaterContainer: "Cooking.Oven.Event.InsertWaterContainer",
+  MeatprobeIncompatibleOperation: "Cooking.Oven.Event.MeatprobeIncompatibleOperation",
+  OperatingTimeLimitReached: "Cooking.Oven.Event.OperatingTimeLimitReached",
+  OvenLockWhileCoolingDown: "Cooking.Oven.Event.OvenLockWhileCoolingDown",
+  ProgramAborted: "BSH.Common.Event.ProgramAborted",
+  ProgramFinished: "BSH.Common.Event.ProgramFinished",
+  RegularPreheatFinished: "Cooking.Oven.Event.RegularPreheatFinished",
+  SubsequentCookingRequest: "Cooking.Oven.Event.SubsequentCookingRequest",
+};
+
 /**
  * Join key segments into one speaking camelCase id: ["Light", "Power"] → "lightPower".
  *
@@ -126,6 +158,22 @@ export function partValue(key: string): PartValue | undefined {
 }
 
 /**
+ * The cavity an event belongs to.
+ *
+ * @param key the fully-qualified BSH key
+ * @returns the cavity, the key without its number and the name the app gives the event besides, or undefined for every
+ *   other key
+ */
+export function cavityEvent(
+  key: string,
+): { folder: string; number: string; pattern: string; same: string | undefined } | undefined {
+  const m = CAVITY_EVENT.exec(key);
+  return m
+    ? { folder: CAVITIES, number: m[2], pattern: `${m[1]}<n>.${m[3]}`, same: EVENT_WITHOUT_CAVITY[m[3]] }
+    : undefined;
+}
+
+/**
  * Whether a part's value is the position its folder is named by (`ZoneSelector`, `CavitySelector`) — it becomes the
  * folder's name and no datapoint.
  *
@@ -152,7 +200,7 @@ export function isPartValueLeftOut(value: PartValue): boolean {
 
 /**
  * The keys a table is asked with for one key, the most telling first: the key itself, the key without its number, and
- * the value that names the same thing for the whole appliance.
+ * the value or event that names the same thing for the whole appliance.
  *
  * @param key the fully-qualified BSH key
  * @returns the keys to look up
@@ -160,7 +208,8 @@ export function isPartValueLeftOut(value: PartValue): boolean {
 export function lookupKeys(key: string): readonly string[] {
   const value = partValue(key);
   if (!value) {
-    return [key];
+    const event = cavityEvent(key);
+    return event ? [key, event.pattern, ...(event.same === undefined ? [] : [event.same])] : [key];
   }
   // A value of a group (`Server.Cavity.001.DoorState`) stands next to the part's own one and is named by its id.
   const same = value.group === "" ? SAME_VALUE[value.field] : undefined;

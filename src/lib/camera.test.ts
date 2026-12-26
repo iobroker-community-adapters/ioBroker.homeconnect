@@ -10,7 +10,6 @@ import {
   parseMediaItems,
   reportedMedia,
   SNAPSHOT_COMMAND,
-  UPLOAD_STATUS_KEY,
 } from "./camera";
 
 describe("cameraKind", () => {
@@ -92,12 +91,9 @@ describe("newestPerCamera / cameraSegment", () => {
 });
 
 describe("the camera keys", () => {
-  it("knows the snapshot command and the upload report", () => {
+  it("knows the snapshot command", () => {
     expect(SNAPSHOT_COMMAND.test("BSH.Common.Command.Camera.001.TakeSnapshot")).toBe(true);
     expect(SNAPSHOT_COMMAND.test("BSH.Common.Command.Camera.001.TakeSnapshotLater")).toBe(false);
-    expect(UPLOAD_STATUS_KEY.test("Refrigeration.Common.Status.ImageUploadStatus")).toBe(true);
-    expect(UPLOAD_STATUS_KEY.test("Refrigeration.FridgeFreezer.Status.ImageUploadStatus")).toBe(true);
-    expect(UPLOAD_STATUS_KEY.test("Refrigeration.Common.Status.ImageUploadInProgress")).toBe(false);
   });
 });
 

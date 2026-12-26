@@ -172,7 +172,9 @@ class FakePort implements AdapterPort {
   getState(id: string): Promise<ioBroker.State | null | undefined> {
     this.getStateCalls.push(id);
     return Promise.resolve(
-      this.states.has(id) ? ({ val: this.states.get(id), ack: this.acks.get(id) ?? true } as ioBroker.State) : null,
+      this.states.has(id)
+        ? ({ val: this.states.get(id), ack: this.acks.get(id) ?? true, ...this.stateMeta.get(id) } as ioBroker.State)
+        : null,
     );
   }
   getObject(id: string): Promise<ioBroker.Object | null | undefined> {
@@ -12499,6 +12501,188 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       expect(port.states.get("kuehl-k.events.temperatureAlarmFreezer")).toBe(true);
       expect(eventIds(port)).toEqual(["kuehl-k.events.temperatureAlarmFreezer"]);
     });
+
+    const CAVITY = "Cooking.Oven.Event.Cavity";
+    const send = async (sync: ApplianceSync, haId: string, value: string, ...keys: string[]): Promise<void> => {
+      sync.handleStreamEvent({
+        event: "EVENT",
+        data: JSON.stringify({
+          haId,
+          items: keys.map(key => ({ key, value: `BSH.Common.EnumType.EventPresentState.${value}` })),
+        }),
+        id: undefined,
+      });
+      await flush();
+    };
+
+    it("creates an oven's cavity events under the names of its description, each cavity its own", async () => {
+      const port = new AppPort();
+      appliance(port, "HA-O", "Ofen", { type: "Oven", connected: false });
+      port.fake.described = [
+        `${CAVITY}.001.ProgramFinished`,
+        `${CAVITY}.001.CloseDoor`,
+        `${CAVITY}.002.ProgramFinished`,
+      ];
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      const all = [
+        "ofen-o.events.cavity001CloseDoor",
+        "ofen-o.events.cavity001ProgramFinished",
+        "ofen-o.events.cavity002ProgramFinished",
+      ];
+      expect(eventIds(port)).toEqual(all);
+      const names = all.map(id => (port.objects.get(id)?.common?.name as { de: string }).de);
+      expect(names).toEqual(["Garraum 1: Tür schließen", "Garraum 1: Programm beendet", "Garraum 2: Programm beendet"]);
+      // The name without a cavity is the first cavity's.
+      await send(sync, "HA-O", "Present", "BSH.Common.Event.ProgramFinished");
+      expect(all.map(id => port.states.get(id))).toEqual([false, true, false]);
+      await send(sync, "HA-O", "Off", `${CAVITY}.001.ProgramFinished`);
+      await send(sync, "HA-O", "Present", `${CAVITY}.002.ProgramFinished`);
+      expect(all.map(id => port.states.get(id))).toEqual([false, false, true]);
+      expect(eventIds(port)).toEqual(all);
+    });
+
+    it("keeps the datapoint the event already has under its second name, and creates no other", async () => {
+      const port = new AppPort();
+      appliance(port, "HA-O", "Ofen", { type: "Oven", connected: false });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      await send(sync, "HA-O", "Present", "BSH.Common.Event.ProgramFinished");
+      expect(eventIds(port)).toEqual(["ofen-o.events.programFinished"]);
+      // The description comes only now.
+      port.fake.described = [`${CAVITY}.001.ProgramFinished`];
+      await sync.syncAppliances();
+      await flush();
+      expect(eventIds(port)).toEqual(["ofen-o.events.programFinished"]);
+      expect(port.states.get("ofen-o.events.programFinished")).toBe(true);
+      await send(sync, "HA-O", "Off", `${CAVITY}.001.ProgramFinished`);
+      expect(port.states.get("ofen-o.events.programFinished")).toBe(false);
+    });
+
+    it("creates one datapoint when both names of an event come in the same message", async () => {
+      const port = new AppPort();
+      appliance(port, "HA-O", "Ofen", { type: "Oven", connected: false });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      await send(sync, "HA-O", "Present", `${CAVITY}.001.ForceFlushing`, "Cooking.Oven.Event.ForceFlushing");
+      expect(eventIds(port)).toEqual(["ofen-o.events.cavity001ForceFlushing"]);
+    });
+
+    it("forgets with a removed appliance which name an event had its datapoint under", async () => {
+      const port = new AppPort();
+      appliance(port, "HA-O", "Ofen", { type: "Oven", connected: false });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      await send(sync, "HA-O", "Present", "Cooking.Oven.Event.ForceFlushing");
+      expect(eventIds(port)).toEqual(["ofen-o.events.forceFlushing"]);
+      sync.handleStreamEvent({ event: "DEPAIRED", id: "HA-O", data: "{}" });
+      await flush();
+      expect(eventIds(port)).toEqual([]);
+      port.fake.described = [`${CAVITY}.001.ForceFlushing`];
+      await sync.syncAppliances();
+      await flush();
+      expect(eventIds(port)).toEqual(["ofen-o.events.cavity001ForceFlushing"]);
+    });
+
+    it("puts the hood's name of the carbon filter on the hob's datapoint, and leaves the hood its own", async () => {
+      const HOOD = "Cooking.Common.Event.Hood.CarbonFilterMaxSaturationReached";
+      const port = new AppPort();
+      appliance(port, "HA-F", "Feld", { type: "Hob", connected: false });
+      port.fake.described = ["Cooking.Hob.Event.CarbonFilterMaxSaturationReached"];
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      await send(sync, "HA-F", "Present", HOOD);
+      expect(eventIds(port)).toEqual(["feld-f.events.carbonFilterMaxSaturationReached"]);
+      expect(port.states.get("feld-f.events.carbonFilterMaxSaturationReached")).toBe(true);
+
+      const hood = new AppPort();
+      appliance(hood, "HA-H", "Haube", { type: "Hood", connected: false });
+      hood.fake.described = [HOOD];
+      const hoodSync = new ApplianceSync(hood);
+      await hoodSync.syncAppliances();
+      await flush();
+      await send(hoodSync, "HA-H", "Present", HOOD);
+      expect(eventIds(hood)).toEqual(["haube-h.events.hoodCarbonFilterMaxSaturationReached"]);
+      expect(hood.states.get("haube-h.events.hoodCarbonFilterMaxSaturationReached")).toBe(true);
+    });
+
+    it.each([
+      ["the newer value of the one that goes", 2000, true],
+      ["its own newer value", 500, false],
+    ])(
+      "joins two datapoints an older version made for one event, with room, alias and %s",
+      async (_what, ts, value) => {
+        const port = new AppPort();
+        const event = (name: string, bshKey: string): ioBroker.Object =>
+          ({
+            type: "state",
+            common: { name, type: "boolean", role: "indicator", read: true, write: false },
+            native: { bshKey },
+          }) as unknown as ioBroker.Object;
+        port.primeDevices = {
+          [`${NS}.ofen-o`]: {
+            _id: "",
+            type: "device",
+            common: { name: "Ofen" },
+            native: { haId: "HA-O", type: "Oven", idScheme: 2 },
+          } as unknown as ioBroker.Object,
+        };
+        port.primeStates = {
+          [`${NS}.ofen-o.events.cavity001ProgramFinished`]: event("Old", `${CAVITY}.001.ProgramFinished`),
+          [`${NS}.ofen-o.events.cavity002ProgramFinished`]: event("Second", `${CAVITY}.002.ProgramFinished`),
+          [`${NS}.ofen-o.events.programFinished`]: event("Stays", "BSH.Common.Event.ProgramFinished"),
+        };
+        for (const [fullId, obj] of Object.entries({ ...port.primeDevices, ...port.primeStates })) {
+          port.objects.set(fullId.slice(`${NS}.`.length), obj);
+        }
+        const old = `${NS}.ofen-o.events.cavity001ProgramFinished`;
+        port.foreign.set("enum.rooms.kitchen", {
+          type: "enum",
+          common: { name: "Kitchen", members: [old] },
+          native: {},
+        } as unknown as ioBroker.Object);
+        port.foreign.set("alias.0.done", {
+          type: "state",
+          common: { name: "Done", alias: { id: old } },
+          native: {},
+        } as unknown as ioBroker.Object);
+        port.states.set("ofen-o.events.cavity001ProgramFinished", true);
+        port.stateMeta.set("ofen-o.events.cavity001ProgramFinished", { ts, lc: ts });
+        port.states.set("ofen-o.events.programFinished", false);
+        port.stateMeta.set("ofen-o.events.programFinished", { ts: 1000, lc: 1000 });
+
+        await new ApplianceSync(port).migrateRenamedStates();
+
+        expect(eventIds(port)).toEqual(["ofen-o.events.cavity002ProgramFinished", "ofen-o.events.programFinished"]);
+        expect(port.states.get("ofen-o.events.programFinished")).toBe(value);
+        const stays = `${NS}.ofen-o.events.programFinished`;
+        expect((port.foreign.get("enum.rooms.kitchen")?.common as { members: string[] }).members).toEqual([stays]);
+        expect((port.foreign.get("alias.0.done")?.common as { alias: unknown }).alias).toEqual({ id: stays });
+      },
+    );
+
+    it("settles a missed end of an event under its second name on the one datapoint", async () => {
+      const port = new AppPort();
+      appliance(port, "HA-O", "Ofen", { type: "Oven", connected: false });
+      port.fake.described = [`${CAVITY}.001.ProgramFinished`];
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      await send(sync, "HA-O", "Present", `${CAVITY}.001.ProgramFinished`);
+      expect(port.states.get("ofen-o.events.cavity001ProgramFinished")).toBe(true);
+      port.fake.messages = [
+        { haId: "HA-O", key: "BSH.Common.Event.ProgramFinished", at: Date.now() + 60_000, standing: false },
+      ] as ServiceNotification[];
+      await sync.syncAppliances();
+      await flush();
+      await flush();
+      expect(port.states.get("ofen-o.events.cavity001ProgramFinished")).toBe(false);
+    });
   });
 
   describe("the camera (plan Baustein 7, krobi 2026-12-17 11:00/11:03)", () => {
@@ -12620,7 +12804,7 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       expect(port.pendingTimers().filter(t => t.ms === 40_000)).toEqual([]);
     });
 
-    it("reads a cooling appliance's gallery when it reports its pictures uploaded — one file per camera", async () => {
+    it("reads a cooling appliance's gallery only on a press, never when it reports an upload — one file per camera", async () => {
       const port = new AppPort();
       appliance(port, "HA-K", "Kuehl", { type: "FridgeFreezer", connected: false });
       port.fake.described = [];
@@ -12649,6 +12833,9 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       });
       await flush();
       await flush();
+      // krobi 2026-12-17 11:00 on "only on a press of the button and never on a cycle", in English: "2 of course in".
+      expect(port.fake.picturesAsked).toEqual([]);
+      await sync.handleWrite(`${NS}.kuehl-k.camera.fetchPicture`, true);
       expect(port.fake.picturesAsked).toEqual([{ haId: "HA-K", type: "FridgeFreezer", kind: "cooling" }]);
       expect(port.files.get("kuehl-k/camera/doorLeft.jpg")).toBe("jpeg door");
       expect(port.files.get("kuehl-k/camera/inside.jpg")).toBe("jpeg inside");

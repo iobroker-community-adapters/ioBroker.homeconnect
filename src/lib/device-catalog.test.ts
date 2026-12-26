@@ -9,10 +9,12 @@ vi.mock("@iobroker/adapter-core", () => ({
 }));
 
 import { EVENT_CATALOG, eventKeysForType, LOCKABLE_DOOR_TYPES, PROGRAMLESS_TYPES } from "./device-catalog";
+import { eventNames } from "./device-description";
 import { ICON_BY_TYPE } from "./device-icons";
 import { isDeviceInternalKey } from "./device-internal";
 import deviceTypes from "./device-types.json";
-import { STATE_TEXTS } from "./state-texts";
+import { lookupKeys } from "./numbered-parts";
+import { STATE_TEXTS, stateText } from "./state-texts";
 import { stateIdForKey } from "./value-transformer";
 
 describe("device catalog integrity", () => {
@@ -65,20 +67,20 @@ describe("device catalog integrity", () => {
   it("holds the full per-type counts of the source catalog", () => {
     // Cross-checked against thoukydides' class registrations AND the 49 keys of
     // api-value-types.ts — a silently shrunken catalog would fail here.
-    // The 49 keys of the type source plus the 131 the appliances' own descriptions and a live washer-dryer name.
+    // The 49 keys of the type source plus the 183 the appliances' own descriptions and a live washer-dryer name.
     expect(eventKeysForType("CoffeeMaker")).toHaveLength(69);
     expect(eventKeysForType("Dishwasher")).toHaveLength(36);
     expect(eventKeysForType("Washer")).toHaveLength(34);
     expect(eventKeysForType("Dryer")).toHaveLength(39);
     expect(eventKeysForType("WasherDryer")).toHaveLength(38);
-    expect(eventKeysForType("Oven")).toHaveLength(16);
-    expect(eventKeysForType("Hob")).toHaveLength(13);
+    expect(eventKeysForType("Oven")).toHaveLength(66);
+    expect(eventKeysForType("Hob")).toHaveLength(15);
     expect(eventKeysForType("CookProcessor")).toHaveLength(8);
     expect(eventKeysForType("CleaningRobot")).toHaveLength(7);
     expect(eventKeysForType("FridgeFreezer")).toHaveLength(7);
     expect(eventKeysForType("Hood")).toHaveLength(5);
     const union = new Set(Object.values(EVENT_CATALOG).flat());
-    expect(union.size).toBe(180);
+    expect(union.size).toBe(232);
   });
 
   it("creates the laundry events a live washer-dryer sends, beyond the type source (H-08)", () => {
@@ -142,7 +144,7 @@ describe("device catalog integrity", () => {
         readFileSync(join(__dirname, "..", "..", "admin", "i18n", `${language}.json`), "utf8"),
       ) as Record<string, string>;
       for (const [type, keys] of Object.entries(EVENT_CATALOG)) {
-        const names = keys.map(key => texts[STATE_TEXTS[key]?.name ?? ""]?.toLowerCase() ?? key);
+        const names = keys.map(key => texts[stateText(key)?.name ?? ""]?.toLowerCase() ?? key);
         expect(new Set(names).size, `${type} ${language}`).toBe(names.length);
         expect(names, `${type} ${language}`).not.toContain(texts.firmwareUpdateAvailable.toLowerCase());
       }
@@ -150,7 +152,8 @@ describe("device catalog integrity", () => {
   });
 
   it("knows every event the adapter has a name for (H-08: an event with a text belongs to a type)", () => {
-    const union = new Set(Object.values(EVENT_CATALOG).flat());
+    // A cavity's event finds its text without the number, or under the name the app gives it besides.
+    const union = new Set(Object.values(EVENT_CATALOG).flat().flatMap(lookupKeys));
     const named = Object.keys(STATE_TEXTS).filter(key => key.includes(".Event."));
     expect(named.filter(key => !union.has(key))).toEqual([]);
   });
@@ -159,6 +162,28 @@ describe("device catalog integrity", () => {
     for (const [type, keys] of Object.entries(EVENT_CATALOG)) {
       const ids = keys.map(key => stateIdForKey(key).id);
       expect(new Set(ids).size, type).toBe(ids.length);
+    }
+  });
+
+  it("names no event of a type under both of its names (H-08: one datapoint per event)", () => {
+    for (const [type, keys] of Object.entries(EVENT_CATALOG)) {
+      const twice = keys.filter(key => eventNames(key, type)?.every(name => keys.includes(name)));
+      expect(twice, type).toEqual([]);
+    }
+  });
+
+  it("holds every event the description of an oven and of a hob names (Kessel oven-tls, hob-aes)", () => {
+    const named = (type: string, key: string): boolean =>
+      [key, ...(eventNames(key, type) ?? [])].some(name => eventKeysForType(type).includes(name));
+    const { events } = JSON.parse(
+      readFileSync(join(__dirname, "..", "..", "test", "fixtures", "app-services.json"), "utf8"),
+    ) as { events: Record<string, string[]> };
+    expect(events.Oven).toHaveLength(63);
+    for (const type of ["Oven", "Hob"]) {
+      expect(
+        events[type].filter(key => !named(type, key)),
+        type,
+      ).toEqual([]);
     }
   });
 

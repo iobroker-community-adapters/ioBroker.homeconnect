@@ -449,6 +449,375 @@
     },
     "_id": "homeconnect.0.hcfixoven-0001.camera.insidePictureTime"
   },
+  "homeconnect.0.hcfixoven-0001.events.cavity001AlarmClockElapsed": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Kurzzeitwecker abgelaufen",
+        "en": "Cavity 1: Timer elapsed",
+        "es": "Cavidad 1: Temporizador finalizado",
+        "fr": "Enceinte de cuisson 1: Minuteur écoulé",
+        "it": "Vano di cottura 1: Timer scaduto",
+        "nl": "Ovenruimte 1: Kookwekker afgelopen",
+        "pl": "Komora piekarnika 1: Minutnik upłynął",
+        "pt": "Compartimento do forno 1: Temporizador terminado",
+        "ru": "Рабочая камера 1: Таймер сработал",
+        "uk": "Робоча камера 1: Таймер спрацював",
+        "zh-cn": "烤腔 1: 定时器已到时"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Die eingestellte Zeit ist um.",
+        "en": "The set time is up.",
+        "es": "El tiempo ajustado ha terminado.",
+        "fr": "Le temps réglé est écoulé.",
+        "it": "Il tempo impostato è trascorso.",
+        "nl": "De ingestelde tijd is voorbij.",
+        "pl": "Ustawiony czas minął.",
+        "pt": "O tempo definido terminou.",
+        "ru": "Установленное время истекло.",
+        "uk": "Встановлений час минув.",
+        "zh-cn": "设定的时间已到。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.AlarmClockElapsed",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001AlarmClockElapsed"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ApplianceModuleError": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Störung Backofen",
+        "en": "Cavity 1: Oven fault",
+        "es": "Cavidad 1: Avería del horno",
+        "fr": "Enceinte de cuisson 1: Défaut du four",
+        "it": "Vano di cottura 1: Guasto del forno",
+        "nl": "Ovenruimte 1: Storing oven",
+        "pl": "Komora piekarnika 1: Usterka piekarnika",
+        "pt": "Compartimento do forno 1: Avaria do forno",
+        "ru": "Рабочая камера 1: Неисправность духовки",
+        "uk": "Робоча камера 1: Несправність духовки",
+        "zh-cn": "烤腔 1: 烤箱故障"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Am Backofen ist ein Fehler aufgetreten; die Hinweise am Gerät sagen, was zu tun ist.",
+        "en": "An error occurred at the oven; the instructions on the appliance tell what to do.",
+        "es": "Se ha producido un error en el horno; las indicaciones del aparato dicen qué hacer.",
+        "fr": "Une erreur s'est produite sur le four ; les indications de l'appareil disent quoi faire.",
+        "it": "Si è verificato un errore al forno; le indicazioni sull'apparecchio dicono cosa fare.",
+        "nl": "Er is een fout opgetreden in de oven; de aanwijzingen op het apparaat zeggen wat te doen.",
+        "pl": "W piekarniku wystąpił błąd; wskazówki na urządzeniu mówią, co zrobić.",
+        "pt": "Ocorreu um erro no forno; as indicações no aparelho dizem o que fazer.",
+        "ru": "В духовке произошла ошибка; указания на приборе подскажут, что делать.",
+        "uk": "У духовці сталася помилка; вказівки на приладі підкажуть, що робити.",
+        "zh-cn": "烤箱发生错误，请按家电上的提示操作。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ApplianceModuleError",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ApplianceModuleError"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001CavityHeatup": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Garraum heizt auf",
+        "en": "Cavity 1: Cooking compartment heating up",
+        "es": "Cavidad 1: El compartimento de cocción se calienta",
+        "fr": "Enceinte de cuisson 1: L'enceinte de cuisson chauffe",
+        "it": "Vano di cottura 1: Il vano cottura si riscalda",
+        "nl": "Ovenruimte 1: Ovenruimte warmt op",
+        "pl": "Komora piekarnika 1: Komora pieczenia się nagrzewa",
+        "pt": "Compartimento do forno 1: Compartimento de cozedura a aquecer",
+        "ru": "Рабочая камера 1: Камера нагревается",
+        "uk": "Робоча камера 1: Камера нагрівається",
+        "zh-cn": "烤腔 1: 烹饪腔正在加热"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Garraum heizt auf; die Aufheizzeit zählt zur Programmdauer.",
+        "en": "The cooking compartment is heating up; the heating time counts towards the program duration.",
+        "es": "El compartimento de cocción se está calentando; el tiempo de calentamiento cuenta para la duración del programa.",
+        "fr": "L'enceinte de cuisson chauffe ; le temps de chauffe compte dans la durée du programme.",
+        "it": "Il vano cottura si sta riscaldando; il tempo di riscaldamento rientra nella durata del programma.",
+        "nl": "De ovenruimte warmt op; de opwarmtijd telt mee voor de programmaduur.",
+        "pl": "Komora pieczenia się nagrzewa; czas nagrzewania wlicza się do czasu programu.",
+        "pt": "O compartimento de cozedura está a aquecer; o tempo de aquecimento conta para a duração do programa.",
+        "ru": "Камера нагревается; время нагрева входит в длительность программы.",
+        "uk": "Камера нагрівається; час нагрівання входить у тривалість програми.",
+        "zh-cn": "烹饪腔正在加热，加热时间计入程序时长。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.CavityHeatup",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001CavityHeatup"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001CavityTemperatureTooHigh": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Garraum zu heiß",
+        "en": "Cavity 1: Cooking compartment too hot",
+        "es": "Cavidad 1: Compartimento de cocción demasiado caliente",
+        "fr": "Enceinte de cuisson 1: Enceinte de cuisson trop chaude",
+        "it": "Vano di cottura 1: Vano cottura troppo caldo",
+        "nl": "Ovenruimte 1: Ovenruimte te heet",
+        "pl": "Komora piekarnika 1: Komora pieczenia zbyt gorąca",
+        "pt": "Compartimento do forno 1: Compartimento de cozedura demasiado quente",
+        "ru": "Рабочая камера 1: Камера слишком горячая",
+        "uk": "Робоча камера 1: Камера надто гаряча",
+        "zh-cn": "烤腔 1: 烹饪腔温度过高"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Garraum muss erst abkühlen, bevor es am Gerät weitergeht.",
+        "en": "The cooking compartment has to cool down before the appliance can go on.",
+        "es": "El compartimento de cocción debe enfriarse antes de que el aparato pueda continuar.",
+        "fr": "L'enceinte de cuisson doit refroidir avant que l'appareil puisse continuer.",
+        "it": "Il vano cottura deve raffreddarsi prima che l'apparecchio possa proseguire.",
+        "nl": "De ovenruimte moet eerst afkoelen voordat het apparaat verder kan.",
+        "pl": "Komora pieczenia musi ostygnąć, zanim urządzenie będzie mogło kontynuować.",
+        "pt": "O compartimento de cozedura tem de arrefecer antes de o aparelho poder continuar.",
+        "ru": "Камера должна остыть, прежде чем прибор продолжит работу.",
+        "uk": "Камера має охолонути, перш ніж прилад продовжить роботу.",
+        "zh-cn": "烹饪腔须先冷却，家电才能继续。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.CavityTemperatureTooHigh",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001CavityTemperatureTooHigh"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001OperatingTimeLimitReached": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Maximale Betriebszeit erreicht",
+        "en": "Cavity 1: Maximum operating time reached",
+        "es": "Cavidad 1: Tiempo máximo de funcionamiento alcanzado",
+        "fr": "Enceinte de cuisson 1: Durée de fonctionnement maximale atteinte",
+        "it": "Vano di cottura 1: Tempo massimo di funzionamento raggiunto",
+        "nl": "Ovenruimte 1: Maximale bedrijfstijd bereikt",
+        "pl": "Komora piekarnika 1: Osiągnięto maksymalny czas pracy",
+        "pt": "Compartimento do forno 1: Tempo máximo de funcionamento atingido",
+        "ru": "Рабочая камера 1: Достигнуто максимальное время работы",
+        "uk": "Робоча камера 1: Досягнуто максимального часу роботи",
+        "zh-cn": "烤腔 1: 已达到最长运行时间"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät schaltet nach seiner maximalen Betriebszeit ab; zum Weitermachen muss ein Programm neu gestartet werden.",
+        "en": "The appliance switches off after its maximum operating time; a program has to be started again to go on.",
+        "es": "El aparato se apaga tras su tiempo máximo de funcionamiento; para seguir hay que iniciar de nuevo un programa.",
+        "fr": "L'appareil s'éteint après sa durée de fonctionnement maximale ; pour continuer, il faut relancer un programme.",
+        "it": "L'apparecchio si spegne dopo il tempo massimo di funzionamento; per proseguire occorre riavviare un programma.",
+        "nl": "Het apparaat schakelt uit na zijn maximale bedrijfstijd; om verder te gaan moet een programma opnieuw worden gestart.",
+        "pl": "Urządzenie wyłącza się po maksymalnym czasie pracy; aby kontynuować, trzeba ponownie uruchomić program.",
+        "pt": "O aparelho desliga-se após o tempo máximo de funcionamento; para continuar é preciso iniciar um programa novamente.",
+        "ru": "Прибор выключается по истечении максимального времени работы; чтобы продолжить, программу нужно запустить заново.",
+        "uk": "Прилад вимикається після максимального часу роботи; щоб продовжити, програму треба запустити знову.",
+        "zh-cn": "家电在达到最长运行时间后关闭，如需继续须重新启动程序。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.OperatingTimeLimitReached",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001OperatingTimeLimitReached"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ProgramAborted": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Programm abgebrochen",
+        "en": "Cavity 1: Program aborted",
+        "es": "Cavidad 1: Programa cancelado",
+        "fr": "Enceinte de cuisson 1: Programme interrompu",
+        "it": "Vano di cottura 1: Programma interrotto",
+        "nl": "Ovenruimte 1: Programma afgebroken",
+        "pl": "Komora piekarnika 1: Program przerwany",
+        "pt": "Compartimento do forno 1: Programa cancelado",
+        "ru": "Рабочая камера 1: Программа прервана",
+        "uk": "Робоча камера 1: Програму перервано",
+        "zh-cn": "烤腔 1: 程序已中止"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Programm wurde vorzeitig beendet.",
+        "en": "The program was ended before it was done.",
+        "es": "El programa se terminó antes de tiempo.",
+        "fr": "Le programme a été arrêté avant la fin.",
+        "it": "Il programma è stato terminato in anticipo.",
+        "nl": "Het programma is voortijdig beëindigd.",
+        "pl": "Program zakończono przed czasem.",
+        "pt": "O programa foi terminado antes do fim.",
+        "ru": "Программа завершена досрочно.",
+        "uk": "Програму завершено достроково.",
+        "zh-cn": "程序被提前结束。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ProgramAborted",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ProgramAborted"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ProgramFinished": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Programm beendet",
+        "en": "Cavity 1: Program finished",
+        "es": "Cavidad 1: Programa finalizado",
+        "fr": "Enceinte de cuisson 1: Programme terminé",
+        "it": "Vano di cottura 1: Programma terminato",
+        "nl": "Ovenruimte 1: Programma voltooid",
+        "pl": "Komora piekarnika 1: Program zakończony",
+        "pt": "Compartimento do forno 1: Programa concluído",
+        "ru": "Рабочая камера 1: Программа завершена",
+        "uk": "Робоча камера 1: Програму завершено",
+        "zh-cn": "烤腔 1: 程序已完成"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das laufende Programm ist fertig.",
+        "en": "The running program has finished.",
+        "es": "El programa en curso ha terminado.",
+        "fr": "Le programme en cours est terminé.",
+        "it": "Il programma in corso è terminato.",
+        "nl": "Het lopende programma is klaar.",
+        "pl": "Bieżący program został zakończony.",
+        "pt": "O programa em curso terminou.",
+        "ru": "Запущенная программа завершилась.",
+        "uk": "Запущену програму завершено.",
+        "zh-cn": "正在运行的程序已结束。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ProgramFinished",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ProgramFinished"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001RegularPreheatFinished": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Reguläres Vorheizen beendet",
+        "en": "Cavity 1: Regular preheating finished",
+        "es": "Cavidad 1: Precalentamiento normal finalizado",
+        "fr": "Enceinte de cuisson 1: Préchauffage normal terminé",
+        "it": "Vano di cottura 1: Preriscaldamento normale terminato",
+        "nl": "Ovenruimte 1: Regulier voorverwarmen klaar",
+        "pl": "Komora piekarnika 1: Zwykłe nagrzewanie zakończone",
+        "pt": "Compartimento do forno 1: Pré-aquecimento normal concluído",
+        "ru": "Рабочая камера 1: Обычный предварительный нагрев завершён",
+        "uk": "Робоча камера 1: Звичайне попереднє нагрівання завершено",
+        "zh-cn": "烤腔 1: 常规预热完成"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Zieltemperatur im normalen Heizbetrieb erreicht.",
+        "en": "Target temperature reached in normal heating mode.",
+        "es": "Temperatura alcanzada en el modo de calentamiento normal.",
+        "fr": "Température cible atteinte en chauffage normal.",
+        "it": "Temperatura target raggiunta in riscaldamento normale.",
+        "nl": "Gewenste temperatuur bereikt in de normale verwarmingsstand.",
+        "pl": "Zadana temperatura osiągnięta w normalnym trybie grzania.",
+        "pt": "Temperatura alvo atingida no modo de aquecimento normal.",
+        "ru": "Заданная температура достигнута в обычном режиме нагрева.",
+        "uk": "Задану температуру досягнуто у звичайному режимі нагріву.",
+        "zh-cn": "在常规加热模式下已达到目标温度。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.RegularPreheatFinished",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001RegularPreheatFinished"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001SubsequentCookingRequest": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Garzeit verlängern?",
+        "en": "Cavity 1: Extend cooking time?",
+        "es": "Cavidad 1: ¿Prolongar el tiempo de cocción?",
+        "fr": "Enceinte de cuisson 1: Prolonger le temps de cuisson ?",
+        "it": "Vano di cottura 1: Prolungare il tempo di cottura?",
+        "nl": "Ovenruimte 1: Bereidingstijd verlengen?",
+        "pl": "Komora piekarnika 1: Przedłużyć czas pieczenia?",
+        "pt": "Compartimento do forno 1: Prolongar o tempo de cozedura?",
+        "ru": "Рабочая камера 1: Продлить время приготовления?",
+        "uk": "Робоча камера 1: Подовжити час приготування?",
+        "zh-cn": "烤腔 1: 延长烹饪时间？"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Programm ist zu Ende und das Gerät bietet an, die Garzeit zu verlängern.",
+        "en": "The program has ended and the appliance offers to add extra cooking time.",
+        "es": "El programa ha terminado y el aparato ofrece prolongar el tiempo de cocción.",
+        "fr": "Le programme est terminé et l'appareil propose de prolonger le temps de cuisson.",
+        "it": "Il programma è terminato e l'apparecchio propone di prolungare il tempo di cottura.",
+        "nl": "Het programma is afgelopen en het apparaat biedt aan de bereidingstijd te verlengen.",
+        "pl": "Program się zakończył, a urządzenie proponuje przedłużenie czasu pieczenia.",
+        "pt": "O programa terminou e o aparelho propõe prolongar o tempo de cozedura.",
+        "ru": "Программа завершилась, и прибор предлагает продлить время приготовления.",
+        "uk": "Програма завершилася, і прилад пропонує подовжити час приготування.",
+        "zh-cn": "程序已结束，家电提示可延长烹饪时间。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.SubsequentCookingRequest",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001SubsequentCookingRequest"
+  },
   "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs.recommendedStart": {
     "type": "state",
     "common": {

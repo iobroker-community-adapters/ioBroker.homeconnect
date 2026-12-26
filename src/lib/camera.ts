@@ -23,8 +23,6 @@ const COOLING_TYPES = new Set(["refrigerator", "fridgefreezer", "freezer", "wine
 
 /** The command that takes a picture (an oven's camera; sent as any other command). */
 export const SNAPSHOT_COMMAND = /^BSH\.Common\.Command\.Camera\.\d{3}\.TakeSnapshot$/;
-/** A cooling appliance's report on its picture upload. */
-export const UPLOAD_STATUS_KEY = /^Refrigeration\.(?:Common|FridgeFreezer)\.Status\.ImageUploadStatus$/;
 
 /**
  * The camera an appliance has, by its type and the features its own description lists.

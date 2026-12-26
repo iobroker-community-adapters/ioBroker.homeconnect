@@ -43,6 +43,31 @@ const settle = async (): Promise<void> => {
   }
 };
 
+/** When each timer of an adapter is due. */
+const due = new WeakMap<object, number>();
+/**
+ * Lets time pass for an adapter: the clock goes from timer to timer, and each one that is due fires.
+ *
+ * @param adapter the adapter
+ * @param ms how long
+ */
+const pass = async (adapter: FakeAdapter, ms: number): Promise<void> => {
+  const end = Date.now() + ms;
+  for (;;) {
+    await settle();
+    const open = adapter.timers.filter(timer => !timer.cleared && !timer.fired);
+    open.forEach(timer => due.set(timer, due.get(timer) ?? Date.now() + timer.ms));
+    const at = Math.min(end, ...open.map(timer => due.get(timer) ?? end));
+    vi.setSystemTime(at);
+    const next = open.find(timer => due.get(timer) === at);
+    if (next === undefined || at === end) {
+      return;
+    }
+    next.fired = true;
+    next.callback();
+  }
+};
+
 const API = "https://api.home-connect.com/api/homeappliances";
 
 /**
@@ -113,6 +138,8 @@ describe("the requests of a sign-in", () => {
   /** The Client ID of every request that went out. */
   const asked: Array<string | null> = [];
   beforeEach(() => {
+    // A second request would wait a moment for its place in the limits: the clock has to run on for it to go out.
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_700_000_000_000 });
     asked.length = 0;
     installation.objects = {};
     vi.stubGlobal("fetch", (_url: unknown, init?: { body?: string }) => {
@@ -120,12 +147,16 @@ describe("the requests of a sign-in", () => {
       return Promise.resolve(new Response("{}", { status: 503 }));
     });
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 
   it("developer access: one request asks for a link, and no second one right after a failure (beside H-11)", async () => {
     installation.config = { accessMode: "api", clientID: OWN_CLIENT, clientSecret: "" };
-    await new Homeconnect().emit("ready");
-    await settle();
+    const adapter = new Homeconnect();
+    // The start itself waits for a request that is held, so it is not waited for before the clock ran on.
+    await Promise.all([adapter.emit("ready"), pass(adapter, 60_000)]);
     expect(asked).toEqual([OWN_CLIENT]);
   });
 
@@ -135,7 +166,8 @@ describe("the requests of a sign-in", () => {
     await adapter.emit("ready");
     await adapter.emit("message", { command: "appSignInLink", message: {}, from: "admin" });
     const address = "hcauth://auth/prod?code=THE-CODE";
-    await adapter.emit("message", { command: "appSignInComplete", message: { address }, from: "admin" });
+    const signIn = adapter.emit("message", { command: "appSignInComplete", message: { address }, from: "admin" });
+    await Promise.all([signIn, pass(adapter, 60_000)]);
     expect(asked).toEqual([APP_CLIENT]);
   });
 });
@@ -157,30 +189,6 @@ describe("the log while the adapter waits for a limit it keeps itself", () => {
     vi.useRealTimers();
   });
 
-  /** When each timer of the adapter is due. */
-  const due = new Map<object, number>();
-  /**
-   * Lets time pass for the adapter: the clock goes from timer to timer, and each one that is due fires.
-   *
-   * @param ms how long
-   */
-  const pass = async (ms: number): Promise<void> => {
-    const end = Date.now() + ms;
-    for (;;) {
-      await settle();
-      const open = adapter.timers.filter(timer => !timer.cleared && !timer.fired);
-      open.forEach(timer => due.set(timer, due.get(timer) ?? Date.now() + timer.ms));
-      const at = Math.min(end, ...open.map(timer => due.get(timer) ?? end));
-      vi.setSystemTime(at);
-      const next = open.find(timer => due.get(timer) === at);
-      if (next === undefined || at === end) {
-        return;
-      }
-      next.fired = true;
-      next.callback();
-    }
-  };
-
   /** The lines a user sees that speak of a limit. */
   const seen = (): string[] =>
     adapter.lines.filter(line => line.level !== "debug" && /limit/i.test(line.message)).map(line => line.message);
@@ -192,12 +200,12 @@ describe("the log while the adapter waits for a limit it keeps itself", () => {
   it("the adapter waits for a limit of a minute: one line with the limit and the time (beside H-14)", async () => {
     reply = method => answer(method === "GET" ? 200 : 204, { data: {} });
     await adapter.emit("ready");
-    await pass(20_000);
+    await pass(adapter, 20_000);
     // Home Connect takes five program stops a minute.
     for (let press = 0; press < 7; press++) {
       await pressStop();
     }
-    await pass(50_000);
+    await pass(adapter, 50_000);
     expect(seen()).toHaveLength(1);
     expect(seen()[0]).toContain("5 calls in 1 minute");
     expect(seen()[0]).toMatch(/\b60 s\b/);
@@ -207,10 +215,10 @@ describe("the log while the adapter waits for a limit it keeps itself", () => {
     // Ten errors in a row make Home Connect block for ten minutes.
     reply = () => answer(500, {});
     await adapter.emit("ready");
-    await pass(60_000);
+    await pass(adapter, 60_000);
     await pressStop();
     await pressStop();
-    await pass(60_000);
+    await pass(adapter, 60_000);
     expect(seen()).toHaveLength(1);
     expect(seen()[0]).toMatch(/10 successive calls .* in 10 minutes/);
     expect(seen()[0]).toMatch(/for 10 min\b/);

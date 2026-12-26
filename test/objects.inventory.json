@@ -44900,6 +44900,88 @@
     },
     "_id": "homeconnect.0.hcfixhob-0001.events.applianceOverheated"
   },
+  "homeconnect.0.hcfixhob-0001.events.carbonFilterMaxSaturationNearlyReached": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Aktivkohlefilter fast gesättigt",
+        "en": "Activated carbon filter nearly saturated",
+        "es": "Filtro de carbón activo casi saturado",
+        "fr": "Filtre à charbon actif presque saturé",
+        "it": "Filtro al carbone attivo quasi saturo",
+        "nl": "Actief-koolstoffilter bijna verzadigd",
+        "pl": "Filtr z węglem aktywnym prawie nasycony",
+        "pt": "Filtro de carvão ativo quase saturado",
+        "ru": "Угольный фильтр почти насыщен",
+        "uk": "Вугільний фільтр майже насичений",
+        "zh-cn": "活性炭滤网即将饱和"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Aktivkohlefilter sollte bald gewechselt werden.",
+        "en": "The activated carbon filter should be replaced soon.",
+        "es": "Hay que cambiar pronto el filtro de carbón activo.",
+        "fr": "Le filtre à charbon actif devrait bientôt être remplacé.",
+        "it": "Il filtro al carbone attivo va sostituito a breve.",
+        "nl": "Het actief-koolstoffilter moet binnenkort worden vervangen.",
+        "pl": "Filtr z węglem aktywnym należy wkrótce wymienić.",
+        "pt": "O filtro de carvão ativo deve ser substituído em breve.",
+        "ru": "Угольный фильтр скоро нужно заменить.",
+        "uk": "Вугільний фільтр незабаром треба замінити.",
+        "zh-cn": "应尽快更换活性炭滤网。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Event.CarbonFilterMaxSaturationNearlyReached",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.events.carbonFilterMaxSaturationNearlyReached"
+  },
+  "homeconnect.0.hcfixhob-0001.events.carbonFilterMaxSaturationReached": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Aktivkohlefilter gesättigt",
+        "en": "Activated carbon filter saturated",
+        "es": "Filtro de carbón activo saturado",
+        "fr": "Filtre à charbon actif saturé",
+        "it": "Filtro al carbone attivo saturo",
+        "nl": "Actief-koolstoffilter verzadigd",
+        "pl": "Filtr z węglem aktywnym nasycony",
+        "pt": "Filtro de carvão ativo saturado",
+        "ru": "Угольный фильтр насыщен",
+        "uk": "Вугільний фільтр насичений",
+        "zh-cn": "活性炭滤网已饱和"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Aktivkohlefilter sollte jetzt gewechselt werden.",
+        "en": "The activated carbon filter should be replaced now.",
+        "es": "Hay que cambiar ahora el filtro de carbón activo.",
+        "fr": "Le filtre à charbon actif doit être remplacé maintenant.",
+        "it": "Il filtro al carbone attivo va sostituito ora.",
+        "nl": "Het actief-koolstoffilter moet nu worden vervangen.",
+        "pl": "Filtr z węglem aktywnym należy teraz wymienić.",
+        "pt": "O filtro de carvão ativo deve ser substituído agora.",
+        "ru": "Угольный фильтр нужно заменить сейчас.",
+        "uk": "Вугільний фільтр треба замінити зараз.",
+        "zh-cn": "现在应更换活性炭滤网。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Event.CarbonFilterMaxSaturationReached",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.events.carbonFilterMaxSaturationReached"
+  },
   "homeconnect.0.hcfixhob-0001.events.confirmActionAtAppliance": {
     "type": "state",
     "common": {
@@ -64166,6 +64248,2056 @@
       "nameSource": "i18n"
     },
     "_id": "homeconnect.0.hcfixoven-0001.events.applianceModuleError"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001AfterPyrolysisCleaning": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Rückstände auswischen",
+        "en": "Cavity 1: Wipe out residues",
+        "es": "Cavidad 1: Limpiar los residuos",
+        "fr": "Enceinte de cuisson 1: Essuyer les résidus",
+        "it": "Vano di cottura 1: Rimuovere i residui",
+        "nl": "Ovenruimte 1: Resten uitvegen",
+        "pl": "Komora piekarnika 1: Wytrzyj pozostałości",
+        "pt": "Compartimento do forno 1: Limpar os resíduos",
+        "ru": "Рабочая камера 1: Протрите остатки загрязнений",
+        "uk": "Робоча камера 1: Протріть залишки забруднень",
+        "zh-cn": "烤腔 1: 擦除残留物"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Ist der Backofen abgekühlt, sollten Rückstände feucht ausgewischt werden.",
+        "en": "Once the oven has cooled down, residues should be wiped out with a damp cloth.",
+        "es": "Cuando el horno se haya enfriado, hay que retirar los residuos con un paño húmedo.",
+        "fr": "Une fois le four refroidi, les résidus doivent être essuyés avec un chiffon humide.",
+        "it": "Quando il forno si è raffreddato, i residui vanno rimossi con un panno umido.",
+        "nl": "Als de oven is afgekoeld, moeten resten met een vochtige doek worden weggeveegd.",
+        "pl": "Gdy piekarnik ostygnie, pozostałości należy wytrzeć wilgotną ściereczką.",
+        "pt": "Quando o forno tiver arrefecido, os resíduos devem ser limpos com um pano húmido.",
+        "ru": "Когда духовка остынет, остатки загрязнений нужно протереть влажной тканью.",
+        "uk": "Коли духовка охолоне, залишки забруднень треба протерти вологою тканиною.",
+        "zh-cn": "烤箱冷却后，应用湿布擦去残留物。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.AfterPyrolysisCleaning",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001AfterPyrolysisCleaning"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ApplySteamShot": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Dampfstoß jetzt auslösen",
+        "en": "Cavity 1: Add the steam jet now",
+        "es": "Cavidad 1: Aplicar ahora el golpe de vapor",
+        "fr": "Enceinte de cuisson 1: Lancer le jet de vapeur maintenant",
+        "it": "Vano di cottura 1: Attivare ora il getto di vapore",
+        "nl": "Ovenruimte 1: Nu de stoomstoot geven",
+        "pl": "Komora piekarnika 1: Uruchom teraz uderzenie pary",
+        "pt": "Compartimento do forno 1: Aplicar agora o jato de vapor",
+        "ru": "Рабочая камера 1: Подайте паровой удар сейчас",
+        "uk": "Робоча камера 1: Подайте паровий удар зараз",
+        "zh-cn": "烤腔 1: 现在喷蒸汽"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Dampfstoß sollte jetzt gestartet werden.",
+        "en": "The steam jet should be started now.",
+        "es": "Hay que iniciar ahora el golpe de vapor.",
+        "fr": "Le jet de vapeur doit être lancé maintenant.",
+        "it": "Il getto di vapore va avviato ora.",
+        "nl": "De stoomstoot moet nu worden gestart.",
+        "pl": "Uderzenie pary należy uruchomić teraz.",
+        "pt": "O jato de vapor deve ser iniciado agora.",
+        "ru": "Паровой удар нужно запустить сейчас.",
+        "uk": "Паровий удар треба запустити зараз.",
+        "zh-cn": "现在应启动蒸汽喷射。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ApplySteamShot",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ApplySteamShot"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001BakingSensorProgramAborted": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Backsensor: Betrieb abgebrochen",
+        "en": "Cavity 1: Baking sensor: operation aborted",
+        "es": "Cavidad 1: Sensor de horneado: funcionamiento cancelado",
+        "fr": "Enceinte de cuisson 1: Capteur de cuisson : fonctionnement interrompu",
+        "it": "Vano di cottura 1: Sensore di cottura: funzionamento interrotto",
+        "nl": "Ovenruimte 1: Baksensor: werking afgebroken",
+        "pl": "Komora piekarnika 1: Czujnik pieczenia: praca przerwana",
+        "pt": "Compartimento do forno 1: Sensor de cozedura: funcionamento cancelado",
+        "ru": "Рабочая камера 1: Датчик выпечки: работа прервана",
+        "uk": "Робоча камера 1: Датчик випікання: роботу перервано",
+        "zh-cn": "烤腔 1: 烘焙传感器：运行已中止"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Betrieb wurde beendet; der Backsensor misst die Feuchte im Backofen, dafür muss die Tür geschlossen bleiben.",
+        "en": "The operation has ended; the baking sensor measures the humidity in the oven, so the door has to stay closed.",
+        "es": "El funcionamiento ha terminado; el sensor de horneado mide la humedad del horno, por eso la puerta debe quedar cerrada.",
+        "fr": "Le fonctionnement s'est arrêté ; le capteur mesure l'humidité dans le four, la porte doit donc rester fermée.",
+        "it": "Il funzionamento è terminato; il sensore misura l'umidità nel forno, perciò lo sportello deve restare chiuso.",
+        "nl": "De werking is beëindigd; de baksensor meet de vochtigheid in de oven, daarom moet de deur dicht blijven.",
+        "pl": "Praca została zakończona; czujnik mierzy wilgotność w piekarniku, dlatego drzwi muszą pozostać zamknięte.",
+        "pt": "O funcionamento terminou; o sensor mede a humidade no forno, por isso a porta tem de ficar fechada.",
+        "ru": "Работа остановлена; датчик измеряет влажность в духовке, поэтому дверца должна оставаться закрытой.",
+        "uk": "Роботу зупинено; датчик вимірює вологість у духовці, тому дверцята мають лишатися зачиненими.",
+        "zh-cn": "运行已结束。烘焙传感器测量烤箱内的湿度，因此门须保持关闭。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.BakingSensorProgramAborted",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001BakingSensorProgramAborted"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001CavityTemperatureTooHighInfo": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Backofen erst abkühlen lassen",
+        "en": "Cavity 1: Let the oven cool down first",
+        "es": "Cavidad 1: Dejar enfriar antes el horno",
+        "fr": "Enceinte de cuisson 1: Laisser d'abord refroidir le four",
+        "it": "Vano di cottura 1: Lasciare prima raffreddare il forno",
+        "nl": "Ovenruimte 1: Laat de oven eerst afkoelen",
+        "pl": "Komora piekarnika 1: Najpierw pozwól piekarnikowi ostygnąć",
+        "pt": "Compartimento do forno 1: Deixar primeiro arrefecer o forno",
+        "ru": "Рабочая камера 1: Сначала дайте духовке остыть",
+        "uk": "Робоча камера 1: Спершу дайте духовці охолонути",
+        "zh-cn": "烤腔 1: 请先让烤箱冷却"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Garraum ist zu heiß; ist er abgekühlt, wird das Ergebnis besser.",
+        "en": "The cooking compartment is too hot; the result gets better once it has cooled down.",
+        "es": "El compartimento de cocción está demasiado caliente; el resultado mejora cuando se ha enfriado.",
+        "fr": "L'enceinte de cuisson est trop chaude ; le résultat est meilleur une fois refroidie.",
+        "it": "Il vano cottura è troppo caldo; il risultato è migliore quando si è raffreddato.",
+        "nl": "De ovenruimte is te heet; na het afkoelen wordt het resultaat beter.",
+        "pl": "Komora pieczenia jest zbyt gorąca; po ostygnięciu efekt będzie lepszy.",
+        "pt": "O compartimento de cozedura está demasiado quente; o resultado é melhor depois de arrefecer.",
+        "ru": "Камера слишком горячая; после остывания результат будет лучше.",
+        "uk": "Камера надто гаряча; після охолодження результат буде кращим.",
+        "zh-cn": "烹饪腔温度过高，冷却后效果更好。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.CavityTemperatureTooHighInfo",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001CavityTemperatureTooHighInfo"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ClockPermanentOn": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Uhr dauerhaft an",
+        "en": "Cavity 1: Clock always shown",
+        "es": "Cavidad 1: Reloj siempre visible",
+        "fr": "Enceinte de cuisson 1: Horloge toujours affichée",
+        "it": "Vano di cottura 1: Orologio sempre visibile",
+        "nl": "Ovenruimte 1: Klok altijd zichtbaar",
+        "pl": "Komora piekarnika 1: Zegar zawsze widoczny",
+        "pt": "Compartimento do forno 1: Relógio sempre visível",
+        "ru": "Рабочая камера 1: Часы всегда на дисплее",
+        "uk": "Робоча камера 1: Годинник завжди на дисплеї",
+        "zh-cn": "烤腔 1: 时钟常显"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Die Uhrzeit bleibt immer in der Anzeige, das braucht mehr Energie.",
+        "en": "The display shows the time all the time, which uses more energy.",
+        "es": "La hora se muestra siempre en la pantalla, lo que consume más energía.",
+        "fr": "L'heure reste affichée en permanence, ce qui consomme plus d'énergie.",
+        "it": "L'ora resta sempre sul display e consuma più energia.",
+        "nl": "De tijd blijft altijd op het display staan, dat kost meer energie.",
+        "pl": "Godzina jest stale wyświetlana, co zużywa więcej energii.",
+        "pt": "A hora fica sempre no visor, o que consome mais energia.",
+        "ru": "Время постоянно отображается на дисплее, это расходует больше энергии.",
+        "uk": "Час постійно відображається на дисплеї, це споживає більше енергії.",
+        "zh-cn": "显示屏一直显示时间，会消耗更多电能。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ClockPermanentOn",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ClockPermanentOn"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001CloseDoor": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Tür schließen",
+        "en": "Cavity 1: Close the door",
+        "es": "Cavidad 1: Cierre la puerta",
+        "fr": "Enceinte de cuisson 1: Fermez la porte",
+        "it": "Vano di cottura 1: Chiudere lo sportello",
+        "nl": "Ovenruimte 1: Sluit de deur",
+        "pl": "Komora piekarnika 1: Zamknij drzwi",
+        "pt": "Compartimento do forno 1: Feche a porta",
+        "ru": "Рабочая камера 1: Закройте дверцу",
+        "uk": "Робоча камера 1: Зачиніть дверцята",
+        "zh-cn": "烤腔 1: 请关门"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät verlangt, dass seine Tür geschlossen wird.",
+        "en": "The appliance asks for its door to be closed.",
+        "es": "El aparato pide que se cierre la puerta.",
+        "fr": "L'appareil demande que sa porte soit fermée.",
+        "it": "L'apparecchio chiede di chiudere lo sportello.",
+        "nl": "Het apparaat vraagt om de deur te sluiten.",
+        "pl": "Urządzenie prosi o zamknięcie drzwi.",
+        "pt": "O aparelho pede que a porta seja fechada.",
+        "ru": "Прибор просит закрыть дверцу.",
+        "uk": "Прилад просить зачинити дверцята.",
+        "zh-cn": "家电要求关上门。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.CloseDoor",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001CloseDoor"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001CloseFrontPanel": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Frontblende schließen",
+        "en": "Cavity 1: Close the front panel",
+        "es": "Cavidad 1: Cierre el panel frontal",
+        "fr": "Enceinte de cuisson 1: Fermez le bandeau avant",
+        "it": "Vano di cottura 1: Chiudere il pannello frontale",
+        "nl": "Ovenruimte 1: Sluit het frontpaneel",
+        "pl": "Komora piekarnika 1: Zamknij panel przedni",
+        "pt": "Compartimento do forno 1: Feche o painel frontal",
+        "ru": "Рабочая камера 1: Закройте переднюю панель",
+        "uk": "Робоча камера 1: Закрийте передню панель",
+        "zh-cn": "烤腔 1: 请关闭前面板"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Am Gerät geht es erst weiter, wenn die Frontblende geschlossen ist.",
+        "en": "The appliance goes on only once the front panel is closed.",
+        "es": "El aparato no continúa hasta que se cierre el panel frontal.",
+        "fr": "L'appareil ne continue qu'une fois le bandeau avant fermé.",
+        "it": "L'apparecchio prosegue solo quando il pannello frontale è chiuso.",
+        "nl": "Het apparaat gaat pas verder als het frontpaneel gesloten is.",
+        "pl": "Urządzenie kontynuuje dopiero po zamknięciu panelu przedniego.",
+        "pt": "O aparelho só continua depois de o painel frontal ser fechado.",
+        "ru": "Прибор продолжит работу, только когда передняя панель будет закрыта.",
+        "uk": "Прилад продовжить роботу, лише коли передню панель буде закрито.",
+        "zh-cn": "关闭前面板后，家电才会继续。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.CloseFrontPanel",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001CloseFrontPanel"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001CutNow": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Gericht jetzt einschneiden",
+        "en": "Cavity 1: Cut into the dish now",
+        "es": "Cavidad 1: Hacer ahora un corte en el plato",
+        "fr": "Enceinte de cuisson 1: Entailler le plat maintenant",
+        "it": "Vano di cottura 1: Incidere ora la pietanza",
+        "nl": "Ovenruimte 1: Gerecht nu insnijden",
+        "pl": "Komora piekarnika 1: Natnij teraz potrawę",
+        "pt": "Compartimento do forno 1: Fazer agora um corte no prato",
+        "ru": "Рабочая камера 1: Сделайте надрез сейчас",
+        "uk": "Робоча камера 1: Зробіть надріз зараз",
+        "zh-cn": "烤腔 1: 现在切开食物"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gericht sollte jetzt eingeschnitten werden.",
+        "en": "The dish should be cut into now.",
+        "es": "Hay que hacer ahora un corte en el alimento.",
+        "fr": "Le plat doit être entaillé maintenant.",
+        "it": "La pietanza va incisa ora.",
+        "nl": "Het gerecht moet nu worden ingesneden.",
+        "pl": "Potrawę należy teraz naciąć.",
+        "pt": "O alimento deve ser cortado agora.",
+        "ru": "Сейчас на блюде нужно сделать надрез.",
+        "uk": "Зараз на страві треба зробити надріз.",
+        "zh-cn": "现在应在食物上划开切口。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.CutNow",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001CutNow"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001CutOpenLater": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Aufschneiden folgt später",
+        "en": "Cavity 1: Cutting follows later",
+        "es": "Cavidad 1: Corte más adelante",
+        "fr": "Enceinte de cuisson 1: Découpe à prévoir plus tard",
+        "it": "Vano di cottura 1: Taglio in seguito",
+        "nl": "Ovenruimte 1: Insnijden volgt later",
+        "pl": "Komora piekarnika 1: Krojenie nastąpi później",
+        "pt": "Compartimento do forno 1: Corte mais tarde",
+        "ru": "Рабочая камера 1: Разрезать нужно будет позже",
+        "uk": "Робоча камера 1: Розрізати треба буде пізніше",
+        "zh-cn": "烤腔 1: 稍后需切开"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Im Automatikbetrieb fordert das Gerät noch dazu auf, das Gericht aufzuschneiden.",
+        "en": "In automatic mode the appliance will ask for the dish to be cut.",
+        "es": "En modo automático, el aparato pedirá que se corte el alimento.",
+        "fr": "En mode automatique, l'appareil demandera de couper le plat.",
+        "it": "In modalità automatica l'apparecchio chiederà di tagliare la pietanza.",
+        "nl": "In de automatische stand vraagt het apparaat nog om het gerecht open te snijden.",
+        "pl": "W trybie automatycznym urządzenie poprosi o rozcięcie potrawy.",
+        "pt": "No modo automático, o aparelho pedirá para cortar o alimento.",
+        "ru": "В автоматическом режиме прибор попросит разрезать блюдо.",
+        "uk": "В автоматичному режимі прилад попросить розрізати страву.",
+        "zh-cn": "在自动模式下，家电会提示切开食物。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.CutOpenLater",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001CutOpenLater"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001DescaleBeforeSteam": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Vor dem Dampf entkalken",
+        "en": "Cavity 1: Descale before using steam",
+        "es": "Cavidad 1: Descalcificar antes de usar vapor",
+        "fr": "Enceinte de cuisson 1: Détartrer avant d'utiliser la vapeur",
+        "it": "Vano di cottura 1: Decalcificare prima di usare il vapore",
+        "nl": "Ovenruimte 1: Ontkalken vóór gebruik van stoom",
+        "pl": "Komora piekarnika 1: Odkamień przed użyciem pary",
+        "pt": "Compartimento do forno 1: Descalcificar antes de usar vapor",
+        "ru": "Рабочая камера 1: Удалите накипь перед использованием пара",
+        "uk": "Робоча камера 1: Видаліть накип перед використанням пари",
+        "zh-cn": "烤腔 1: 使用蒸汽前请除垢"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Dampf lässt sich erst zuschalten, wenn das Gerät entkalkt ist.",
+        "en": "Steam can be added only after the appliance has been descaled.",
+        "es": "Solo se puede añadir vapor después de descalcificar el aparato.",
+        "fr": "La vapeur ne peut être ajoutée qu'après le détartrage de l'appareil.",
+        "it": "Il vapore si può aggiungere solo dopo aver decalcificato l'apparecchio.",
+        "nl": "Stoom kan pas worden toegevoegd nadat het apparaat is ontkalkt.",
+        "pl": "Parę można dodać dopiero po odkamienieniu urządzenia.",
+        "pt": "Só é possível adicionar vapor depois de descalcificar o aparelho.",
+        "ru": "Пар можно добавить только после удаления накипи.",
+        "uk": "Пару можна додати лише після видалення накипу.",
+        "zh-cn": "家电除垢后才能添加蒸汽。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.DescaleBeforeSteam",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001DescaleBeforeSteam"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001DescalingCompleted": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Entkalken beendet",
+        "en": "Cavity 1: Descaling finished",
+        "es": "Cavidad 1: Descalcificación finalizada",
+        "fr": "Enceinte de cuisson 1: Détartrage terminé",
+        "it": "Vano di cottura 1: Decalcificazione terminata",
+        "nl": "Ovenruimte 1: Ontkalken klaar",
+        "pl": "Komora piekarnika 1: Odkamienianie zakończone",
+        "pt": "Compartimento do forno 1: Descalcificação concluída",
+        "ru": "Рабочая камера 1: Удаление накипи завершено",
+        "uk": "Робоча камера 1: Видалення накипу завершено",
+        "zh-cn": "烤腔 1: 除垢完成"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Wassertank sollte geleert, gespült und wieder eingesetzt, die Frontblende geschlossen werden.",
+        "en": "The water tank should be emptied, rinsed and put back, and the front panel closed.",
+        "es": "Hay que vaciar, enjuagar y volver a colocar el depósito de agua y cerrar el panel frontal.",
+        "fr": "Le réservoir d'eau doit être vidé, rincé et remis en place, et le bandeau avant fermé.",
+        "it": "Il serbatoio acqua va svuotato, sciacquato e reinserito, e il pannello frontale chiuso.",
+        "nl": "Het waterreservoir moet worden geleegd, uitgespoeld en teruggeplaatst en het frontpaneel gesloten.",
+        "pl": "Zbiornik na wodę należy opróżnić, wypłukać i włożyć z powrotem, a panel przedni zamknąć.",
+        "pt": "O depósito de água deve ser esvaziado, enxaguado e recolocado, e o painel frontal fechado.",
+        "ru": "Резервуар для воды нужно опорожнить, промыть и установить на место, а переднюю панель закрыть.",
+        "uk": "Резервуар для води треба спорожнити, промити й встановити на місце, а передню панель закрити.",
+        "zh-cn": "应清空并冲洗水箱，装回后关闭前面板。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.DescalingCompleted",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001DescalingCompleted"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001DescalingReminder": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Entkalken bald fällig",
+        "en": "Cavity 1: Descaling due soon",
+        "es": "Cavidad 1: Descalcificación próxima",
+        "fr": "Enceinte de cuisson 1: Détartrage bientôt nécessaire",
+        "it": "Vano di cottura 1: Decalcificazione a breve",
+        "nl": "Ovenruimte 1: Ontkalken binnenkort nodig",
+        "pl": "Komora piekarnika 1: Wkrótce odkamienianie",
+        "pt": "Compartimento do forno 1: Descalcificação em breve",
+        "ru": "Рабочая камера 1: Скоро потребуется удаление накипи",
+        "uk": "Робоча камера 1: Незабаром потрібне видалення накипу",
+        "zh-cn": "烤腔 1: 即将需要除垢"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Eine Erinnerung, dass das Gerät bald entkalkt werden sollte.",
+        "en": "A reminder that the appliance should be descaled soon.",
+        "es": "Un recordatorio de que conviene descalcificar pronto el aparato.",
+        "fr": "Un rappel que l'appareil devrait bientôt être détartré.",
+        "it": "Un promemoria che l'apparecchio andrebbe decalcificato a breve.",
+        "nl": "Een herinnering dat het apparaat binnenkort moet worden ontkalkt.",
+        "pl": "Przypomnienie, że urządzenie należy wkrótce odkamienić.",
+        "pt": "Um lembrete de que o aparelho deve ser descalcificado em breve.",
+        "ru": "Напоминание о том, что скоро нужно удалить накипь.",
+        "uk": "Нагадування про те, що незабаром треба видалити накип.",
+        "zh-cn": "提醒：应尽快为家电除垢。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.DescalingReminder",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001DescalingReminder"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001DescalingRequest": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Entkalken nötig",
+        "en": "Cavity 1: Descaling required",
+        "es": "Cavidad 1: Descalcificación necesaria",
+        "fr": "Enceinte de cuisson 1: Détartrage nécessaire",
+        "it": "Vano di cottura 1: Decalcificazione necessaria",
+        "nl": "Ovenruimte 1: Ontkalken nodig",
+        "pl": "Komora piekarnika 1: Wymagane odkamienianie",
+        "pt": "Compartimento do forno 1: Descalcificação necessária",
+        "ru": "Рабочая камера 1: Требуется удаление накипи",
+        "uk": "Робоча камера 1: Потрібне видалення накипу",
+        "zh-cn": "烤腔 1: 需要除垢"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät muss bald entkalkt werden, sonst kann es Schaden nehmen.",
+        "en": "The appliance has to be descaled soon, otherwise it may be damaged.",
+        "es": "Hay que descalcificar el aparato pronto; de lo contrario puede dañarse.",
+        "fr": "L'appareil doit bientôt être détartré, sinon il risque d'être endommagé.",
+        "it": "L'apparecchio va decalcificato presto, altrimenti può danneggiarsi.",
+        "nl": "Het apparaat moet binnenkort worden ontkalkt, anders kan het schade oplopen.",
+        "pl": "Urządzenie trzeba wkrótce odkamienić, w przeciwnym razie może ulec uszkodzeniu.",
+        "pt": "O aparelho tem de ser descalcificado em breve, caso contrário pode ficar danificado.",
+        "ru": "Скоро нужно удалить накипь, иначе прибор может быть повреждён.",
+        "uk": "Незабаром треба видалити накип, інакше прилад може пошкодитися.",
+        "zh-cn": "应尽快为家电除垢，否则可能损坏。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.DescalingRequest",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001DescalingRequest"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001DryCompartment": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Garraum trocknen",
+        "en": "Cavity 1: Dry the cooking compartment",
+        "es": "Cavidad 1: Secar el compartimento de cocción",
+        "fr": "Enceinte de cuisson 1: Sécher l'enceinte de cuisson",
+        "it": "Vano di cottura 1: Asciugare il vano cottura",
+        "nl": "Ovenruimte 1: Ovenruimte drogen",
+        "pl": "Komora piekarnika 1: Osusz komorę pieczenia",
+        "pt": "Compartimento do forno 1: Secar o compartimento de cozedura",
+        "ru": "Рабочая камера 1: Просушите камеру",
+        "uk": "Робоча камера 1: Просушіть камеру",
+        "zh-cn": "烤腔 1: 烘干烹饪腔"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Garraum sollte getrocknet werden.",
+        "en": "The cooking compartment should be dried.",
+        "es": "Hay que secar el compartimento de cocción.",
+        "fr": "L'enceinte de cuisson doit être séchée.",
+        "it": "Il vano cottura va asciugato.",
+        "nl": "De ovenruimte moet worden gedroogd.",
+        "pl": "Komorę pieczenia należy osuszyć.",
+        "pt": "O compartimento de cozedura deve ser seco.",
+        "ru": "Камеру нужно просушить.",
+        "uk": "Камеру треба просушити.",
+        "zh-cn": "应使烹饪腔干燥。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.DryCompartment",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001DryCompartment"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001EasyClean": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Reinigungshilfe vorbereiten",
+        "en": "Cavity 1: Prepare the cleaning aid",
+        "es": "Cavidad 1: Preparar la ayuda de limpieza",
+        "fr": "Enceinte de cuisson 1: Préparer l'aide au nettoyage",
+        "it": "Vano di cottura 1: Preparare l'ausilio di pulizia",
+        "nl": "Ovenruimte 1: Reinigingshulp voorbereiden",
+        "pl": "Komora piekarnika 1: Przygotuj wspomaganie czyszczenia",
+        "pt": "Compartimento do forno 1: Preparar a ajuda de limpeza",
+        "ru": "Рабочая камера 1: Подготовьте помощь при очистке",
+        "uk": "Робоча камера 1: Підготуйте допомогу в очищенні",
+        "zh-cn": "烤腔 1: 准备清洁辅助功能"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Groben Schmutz entfernen, dann 400 ml Wasser mit einem Tropfen Spülmittel in den Garraum geben.",
+        "en": "Coarse dirt should be removed, then 400 ml of water with a drop of washing-up liquid go into the cooking compartment.",
+        "es": "Hay que retirar la suciedad gruesa y verter 400 ml de agua con una gota de lavavajillas en el compartimento.",
+        "fr": "Retirer les grosses salissures, puis verser 400 ml d'eau avec une goutte de liquide vaisselle dans l'enceinte.",
+        "it": "Rimuovere lo sporco grossolano, poi versare nel vano 400 ml d'acqua con una goccia di detersivo per piatti.",
+        "nl": "Verwijder grof vuil en giet dan 400 ml water met een druppel afwasmiddel in de ovenruimte.",
+        "pl": "Usuń większe zabrudzenia, a następnie wlej do komory 400 ml wody z kroplą płynu do naczyń.",
+        "pt": "Remover a sujidade grossa e deitar 400 ml de água com uma gota de detergente da loiça no compartimento.",
+        "ru": "Удалите крупные загрязнения, затем налейте в камеру 400 мл воды с каплей моющего средства.",
+        "uk": "Приберіть великі забруднення, потім налийте в камеру 400 мл води з краплею мийного засобу.",
+        "zh-cn": "清除粗大污物，再将 400 毫升水和一滴洗洁精倒入烹饪腔。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.EasyClean",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001EasyClean"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001EmptyWaterContainer": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Wassertank leeren",
+        "en": "Cavity 1: Empty the water tank",
+        "es": "Cavidad 1: Vaciar el depósito de agua",
+        "fr": "Enceinte de cuisson 1: Vider le réservoir d'eau",
+        "it": "Vano di cottura 1: Svuotare il serbatoio acqua",
+        "nl": "Ovenruimte 1: Waterreservoir legen",
+        "pl": "Komora piekarnika 1: Opróżnij zbiornik na wodę",
+        "pt": "Compartimento do forno 1: Esvaziar o depósito de água",
+        "ru": "Рабочая камера 1: Опорожните резервуар для воды",
+        "uk": "Робоча камера 1: Спорожніть резервуар для води",
+        "zh-cn": "烤腔 1: 清空水箱"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Wassertank sollte geleert werden.",
+        "en": "The water tank should be emptied.",
+        "es": "Hay que vaciar el depósito de agua.",
+        "fr": "Le réservoir d'eau doit être vidé.",
+        "it": "Il serbatoio acqua va svuotato.",
+        "nl": "Het waterreservoir moet worden geleegd.",
+        "pl": "Zbiornik na wodę należy opróżnić.",
+        "pt": "O depósito de água deve ser esvaziado.",
+        "ru": "Резервуар для воды нужно опорожнить.",
+        "uk": "Резервуар для води треба спорожнити.",
+        "zh-cn": "应将水箱清空。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.EmptyWaterContainer",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001EmptyWaterContainer"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ErrorBakingSensor": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Störung Backsensor",
+        "en": "Cavity 1: Baking sensor fault",
+        "es": "Cavidad 1: Avería del sensor de horneado",
+        "fr": "Enceinte de cuisson 1: Défaut du capteur de cuisson",
+        "it": "Vano di cottura 1: Guasto del sensore di cottura",
+        "nl": "Ovenruimte 1: Storing baksensor",
+        "pl": "Komora piekarnika 1: Usterka czujnika pieczenia",
+        "pt": "Compartimento do forno 1: Avaria do sensor de cozedura",
+        "ru": "Рабочая камера 1: Неисправность датчика выпечки",
+        "uk": "Робоча камера 1: Несправність датчика випікання",
+        "zh-cn": "烤腔 1: 烘焙传感器故障"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Am Backsensor ist ein Fehler aufgetreten; das Gerät ausschalten, kommt der Fehler wieder, hilft der Kundendienst.",
+        "en": "An error occurred at the baking sensor; switch the appliance off, and if the error comes back, customer service helps.",
+        "es": "Se ha producido un error en el sensor de horneado; apague el aparato y, si se repite, ayuda el servicio técnico.",
+        "fr": "Une erreur s'est produite sur le capteur ; éteindre l'appareil et, si elle revient, contacter le service après-vente.",
+        "it": "Si è verificato un errore al sensore di cottura; spegnere l'apparecchio e, se si ripete, aiuta l'assistenza.",
+        "nl": "Er is een fout opgetreden bij de baksensor; schakel het apparaat uit, komt de fout terug, dan helpt de klantenservice.",
+        "pl": "Wystąpił błąd czujnika pieczenia; wyłącz urządzenie, a jeśli błąd powróci, pomoże serwis.",
+        "pt": "Ocorreu um erro no sensor de cozedura; desligue o aparelho e, se o erro voltar, ajuda a assistência técnica.",
+        "ru": "Произошла ошибка датчика выпечки; выключите прибор, а если ошибка повторится, поможет сервисная служба.",
+        "uk": "Сталася помилка датчика випікання; вимкніть прилад, а якщо помилка повториться, допоможе сервісна служба.",
+        "zh-cn": "烘焙传感器发生错误，请关闭家电；若再次出现，请联系客服。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ErrorBakingSensor",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ErrorBakingSensor"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ErrorCodeE0502": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Fehler E0502",
+        "en": "Cavity 1: Error E0502",
+        "es": "Cavidad 1: Error E0502",
+        "fr": "Enceinte de cuisson 1: Erreur E0502",
+        "it": "Vano di cottura 1: Errore E0502",
+        "nl": "Ovenruimte 1: Fout E0502",
+        "pl": "Komora piekarnika 1: Błąd E0502",
+        "pt": "Compartimento do forno 1: Erro E0502",
+        "ru": "Рабочая камера 1: Ошибка E0502",
+        "uk": "Робоча камера 1: Помилка E0502",
+        "zh-cn": "烤腔 1: 错误 E0502"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät meldet den Fehler mit dem Code E0502.",
+        "en": "The appliance reports the error with the code E0502.",
+        "es": "El aparato indica el error con el código E0502.",
+        "fr": "L'appareil signale l'erreur portant le code E0502.",
+        "it": "L'apparecchio segnala l'errore con il codice E0502.",
+        "nl": "Het apparaat meldt de fout met de code E0502.",
+        "pl": "Urządzenie zgłasza błąd o kodzie E0502.",
+        "pt": "O aparelho indica o erro com o código E0502.",
+        "ru": "Прибор сообщает об ошибке с кодом E0502.",
+        "uk": "Прилад повідомляє про помилку з кодом E0502.",
+        "zh-cn": "家电报告代码为 E0502 的错误。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ErrorCodeE0502",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ErrorCodeE0502"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ErrorDoorLatch": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Störung Türverriegelung",
+        "en": "Cavity 1: Door lock fault",
+        "es": "Cavidad 1: Avería del bloqueo de la puerta",
+        "fr": "Enceinte de cuisson 1: Défaut du verrouillage de la porte",
+        "it": "Vano di cottura 1: Guasto del blocco dello sportello",
+        "nl": "Ovenruimte 1: Storing deurvergrendeling",
+        "pl": "Komora piekarnika 1: Usterka blokady drzwi",
+        "pt": "Compartimento do forno 1: Avaria do bloqueio da porta",
+        "ru": "Рабочая камера 1: Неисправность блокировки дверцы",
+        "uk": "Робоча камера 1: Несправність блокування дверцят",
+        "zh-cn": "烤腔 1: 门锁故障"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "An der Türverriegelung ist ein Fehler aufgetreten; das Gerät ausschalten, kommt der Fehler wieder, hilft der Kundendienst.",
+        "en": "An error occurred at the door lock; switch the appliance off, and if the error comes back, customer service helps.",
+        "es": "Se ha producido un error en el bloqueo de la puerta; apague el aparato y, si se repite, ayuda el servicio técnico.",
+        "fr": "Une erreur s'est produite au verrouillage de la porte ; éteindre l'appareil et, si elle revient, contacter le service après-vente.",
+        "it": "Si è verificato un errore al blocco dello sportello; spegnere l'apparecchio e, se si ripete, aiuta l'assistenza.",
+        "nl": "Er is een fout opgetreden bij de deurvergrendeling; schakel het apparaat uit, komt de fout terug, dan helpt de klantenservice.",
+        "pl": "Wystąpił błąd blokady drzwi; wyłącz urządzenie, a jeśli błąd powróci, pomoże serwis.",
+        "pt": "Ocorreu um erro no bloqueio da porta; desligue o aparelho e, se o erro voltar, ajuda a assistência técnica.",
+        "ru": "Произошла ошибка блокировки дверцы; выключите прибор, а если ошибка повторится, поможет сервисная служба.",
+        "uk": "Сталася помилка блокування дверцят; вимкніть прилад, а якщо помилка повториться, допоможе сервісна служба.",
+        "zh-cn": "门锁发生错误，请关闭家电；若再次出现，请联系客服。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ErrorDoorLatch",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ErrorDoorLatch"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ErrorPermanentButtonPressing": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Taste dauerhaft gedrückt",
+        "en": "Cavity 1: Button pressed permanently",
+        "es": "Cavidad 1: Tecla pulsada permanentemente",
+        "fr": "Enceinte de cuisson 1: Touche enfoncée en permanence",
+        "it": "Vano di cottura 1: Tasto premuto in modo permanente",
+        "nl": "Ovenruimte 1: Toets blijvend ingedrukt",
+        "pl": "Komora piekarnika 1: Przycisk stale wciśnięty",
+        "pt": "Compartimento do forno 1: Tecla premida permanentemente",
+        "ru": "Рабочая камера 1: Кнопка постоянно нажата",
+        "uk": "Робоча камера 1: Кнопку постійно натиснуто",
+        "zh-cn": "烤腔 1: 按键一直被按下"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät meldet, dass eine Taste gedrückt bleibt.",
+        "en": "The appliance reports that a button stays pressed.",
+        "es": "El aparato indica que una tecla permanece pulsada.",
+        "fr": "L'appareil signale qu'une touche reste enfoncée.",
+        "it": "L'apparecchio segnala che un tasto resta premuto.",
+        "nl": "Het apparaat meldt dat een toets ingedrukt blijft.",
+        "pl": "Urządzenie zgłasza, że przycisk pozostaje wciśnięty.",
+        "pt": "O aparelho indica que uma tecla continua premida.",
+        "ru": "Прибор сообщает, что кнопка остаётся нажатой.",
+        "uk": "Прилад повідомляє, що кнопка залишається натиснутою.",
+        "zh-cn": "家电报告有按键一直处于按下状态。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ErrorPermanentButtonPressing",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ErrorPermanentButtonPressing"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ErrorSteamSystem": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Störung Dampfsystem",
+        "en": "Cavity 1: Steam system fault",
+        "es": "Cavidad 1: Avería del sistema de vapor",
+        "fr": "Enceinte de cuisson 1: Défaut du système vapeur",
+        "it": "Vano di cottura 1: Guasto del sistema a vapore",
+        "nl": "Ovenruimte 1: Storing stoomsysteem",
+        "pl": "Komora piekarnika 1: Usterka układu pary",
+        "pt": "Compartimento do forno 1: Avaria do sistema de vapor",
+        "ru": "Рабочая камера 1: Неисправность паровой системы",
+        "uk": "Робоча камера 1: Несправність парової системи",
+        "zh-cn": "烤腔 1: 蒸汽系统故障"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Im Dampfsystem ist ein Fehler aufgetreten; das Gerät ausschalten, kommt der Fehler wieder, hilft der Kundendienst.",
+        "en": "An error occurred in the steam system; switch the appliance off, and if the error comes back, customer service helps.",
+        "es": "Se ha producido un error en el sistema de vapor; apague el aparato y, si se repite, ayuda el servicio técnico.",
+        "fr": "Une erreur s'est produite dans le système vapeur ; éteindre l'appareil et, si elle revient, contacter le service après-vente.",
+        "it": "Si è verificato un errore nel sistema a vapore; spegnere l'apparecchio e, se si ripete, aiuta l'assistenza.",
+        "nl": "Er is een fout opgetreden in het stoomsysteem; schakel het apparaat uit, komt de fout terug, dan helpt de klantenservice.",
+        "pl": "Wystąpił błąd w układzie pary; wyłącz urządzenie, a jeśli błąd powróci, pomoże serwis.",
+        "pt": "Ocorreu um erro no sistema de vapor; desligue o aparelho e, se o erro voltar, ajuda a assistência técnica.",
+        "ru": "Произошла ошибка паровой системы; выключите прибор, а если ошибка повторится, поможет сервисная служба.",
+        "uk": "Сталася помилка парової системи; вимкніть прилад, а якщо помилка повториться, допоможе сервісна служба.",
+        "zh-cn": "蒸汽系统发生错误，请关闭家电；若再次出现，请联系客服。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ErrorSteamSystem",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ErrorSteamSystem"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001EstimationTimedOut": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Dauer nicht schätzbar",
+        "en": "Cavity 1: Duration cannot be estimated",
+        "es": "Cavidad 1: Duración no estimable",
+        "fr": "Enceinte de cuisson 1: Durée impossible à estimer",
+        "it": "Vano di cottura 1: Durata non stimabile",
+        "nl": "Ovenruimte 1: Duur niet te schatten",
+        "pl": "Komora piekarnika 1: Nie można oszacować czasu",
+        "pt": "Compartimento do forno 1: Duração não estimável",
+        "ru": "Рабочая камера 1: Длительность не удаётся оценить",
+        "uk": "Робоча камера 1: Тривалість не вдається оцінити",
+        "zh-cn": "烤腔 1: 无法估算时长"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät kann die berechnete Dauer im Moment nicht anzeigen.",
+        "en": "The appliance cannot show the calculated duration at the moment.",
+        "es": "El aparato no puede mostrar la duración calculada en este momento.",
+        "fr": "L'appareil ne peut pas afficher la durée calculée pour le moment.",
+        "it": "Al momento l'apparecchio non può mostrare la durata calcolata.",
+        "nl": "Het apparaat kan de berekende duur op dit moment niet tonen.",
+        "pl": "Urządzenie nie może teraz wyświetlić obliczonego czasu trwania.",
+        "pt": "De momento, o aparelho não consegue mostrar a duração calculada.",
+        "ru": "Сейчас прибор не может показать рассчитанную длительность.",
+        "uk": "Зараз прилад не може показати розраховану тривалість.",
+        "zh-cn": "家电目前无法显示计算出的时长。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.EstimationTimedOut",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001EstimationTimedOut"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001FastPreheatFinished": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Schnellaufheizen beendet",
+        "en": "Cavity 1: Fast preheating finished",
+        "es": "Cavidad 1: Precalentamiento rápido finalizado",
+        "fr": "Enceinte de cuisson 1: Préchauffage rapide terminé",
+        "it": "Vano di cottura 1: Preriscaldamento rapido terminato",
+        "nl": "Ovenruimte 1: Snel voorverwarmen klaar",
+        "pl": "Komora piekarnika 1: Szybkie nagrzewanie zakończone",
+        "pt": "Compartimento do forno 1: Pré-aquecimento rápido concluído",
+        "ru": "Рабочая камера 1: Быстрый нагрев завершён",
+        "uk": "Робоча камера 1: Швидке нагрівання завершено",
+        "zh-cn": "烤腔 1: 快速预热完成"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Backofen hat die eingestellte Temperatur mit dem Schnellaufheizen erreicht.",
+        "en": "The oven has reached the set temperature with fast preheating.",
+        "es": "El horno ha alcanzado la temperatura ajustada con el precalentamiento rápido.",
+        "fr": "Le four a atteint la température réglée avec le préchauffage rapide.",
+        "it": "Il forno ha raggiunto la temperatura impostata con il preriscaldamento rapido.",
+        "nl": "De oven heeft de ingestelde temperatuur bereikt met snel voorverwarmen.",
+        "pl": "Piekarnik osiągnął ustawioną temperaturę dzięki szybkiemu nagrzewaniu.",
+        "pt": "O forno atingiu a temperatura definida com o pré-aquecimento rápido.",
+        "ru": "Духовка достигла заданной температуры в режиме быстрого нагрева.",
+        "uk": "Духовка досягла заданої температури в режимі швидкого нагрівання.",
+        "zh-cn": "烤箱已通过快速预热达到设定温度。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.FastPreheatFinished",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001FastPreheatFinished"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001FillWaterContainer": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Wassertank füllen",
+        "en": "Cavity 1: Fill the water tank",
+        "es": "Cavidad 1: Llenar el depósito de agua",
+        "fr": "Enceinte de cuisson 1: Remplir le réservoir d'eau",
+        "it": "Vano di cottura 1: Riempire il serbatoio acqua",
+        "nl": "Ovenruimte 1: Waterreservoir vullen",
+        "pl": "Komora piekarnika 1: Napełnij zbiornik na wodę",
+        "pt": "Compartimento do forno 1: Encher o depósito de água",
+        "ru": "Рабочая камера 1: Наполните резервуар для воды",
+        "uk": "Робоча камера 1: Наповніть резервуар для води",
+        "zh-cn": "烤腔 1: 加满水箱"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Wassertank des Geräts sollte gefüllt werden.",
+        "en": "The water tank of the appliance should be filled.",
+        "es": "Hay que llenar el depósito de agua del aparato.",
+        "fr": "Le réservoir d'eau de l'appareil doit être rempli.",
+        "it": "Il serbatoio acqua dell'apparecchio va riempito.",
+        "nl": "Het waterreservoir van het apparaat moet worden gevuld.",
+        "pl": "Zbiornik na wodę urządzenia należy napełnić.",
+        "pt": "O depósito de água do aparelho deve ser enchido.",
+        "ru": "Резервуар для воды прибора нужно наполнить.",
+        "uk": "Резервуар для води приладу треба наповнити.",
+        "zh-cn": "应为家电的水箱加水。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.FillWaterContainer",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001FillWaterContainer"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ForceFlushing": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Spülen nötig",
+        "en": "Cavity 1: Rinsing required",
+        "es": "Cavidad 1: Aclarado necesario",
+        "fr": "Enceinte de cuisson 1: Rinçage nécessaire",
+        "it": "Vano di cottura 1: Risciacquo necessario",
+        "nl": "Ovenruimte 1: Spoelen nodig",
+        "pl": "Komora piekarnika 1: Wymagane płukanie",
+        "pt": "Compartimento do forno 1: Enxaguamento necessário",
+        "ru": "Рабочая камера 1: Требуется промывка",
+        "uk": "Робоча камера 1: Потрібне промивання",
+        "zh-cn": "烤腔 1: 需要冲洗"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät muss sein Wasser abpumpen; dafür den leeren Wassertank einsetzen und die Frontblende schließen.",
+        "en": "The appliance has to pump out its water; the empty water tank has to be inserted and the front panel closed.",
+        "es": "El aparato debe bombear su agua; hay que colocar el depósito de agua vacío y cerrar el panel frontal.",
+        "fr": "L'appareil doit évacuer son eau ; il faut insérer le réservoir d'eau vide et fermer le bandeau avant.",
+        "it": "L'apparecchio deve scaricare la sua acqua; inserire il serbatoio acqua vuoto e chiudere il pannello frontale.",
+        "nl": "Het apparaat moet zijn water wegpompen; plaats daarvoor het lege waterreservoir en sluit het frontpaneel.",
+        "pl": "Urządzenie musi odpompować wodę; należy włożyć pusty zbiornik na wodę i zamknąć panel przedni.",
+        "pt": "O aparelho tem de escoar a sua água; é preciso colocar o depósito de água vazio e fechar o painel frontal.",
+        "ru": "Прибор должен откачать воду; установите пустой резервуар для воды и закройте переднюю панель.",
+        "uk": "Прилад має відкачати воду; встановіть порожній резервуар для води й закрийте передню панель.",
+        "zh-cn": "家电须排出余水，请装入空水箱并关闭前面板。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ForceFlushing",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ForceFlushing"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001InsertFoodLater": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Aufheizen abwarten",
+        "en": "Cavity 1: Wait until heated up",
+        "es": "Cavidad 1: Esperar a que se caliente",
+        "fr": "Enceinte de cuisson 1: Attendre la fin du chauffage",
+        "it": "Vano di cottura 1: Attendere il riscaldamento",
+        "nl": "Ovenruimte 1: Opwarmen afwachten",
+        "pl": "Komora piekarnika 1: Poczekaj na nagrzanie",
+        "pt": "Compartimento do forno 1: Aguardar o aquecimento",
+        "ru": "Рабочая камера 1: Дождитесь нагрева",
+        "uk": "Робоча камера 1: Зачекайте на нагрівання",
+        "zh-cn": "烤腔 1: 请等待加热完成"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Die Speise sollte erst in den Backofen, wenn er aufgeheizt ist.",
+        "en": "The food should go into the oven only once it has heated up.",
+        "es": "El alimento debe introducirse solo cuando el horno esté caliente.",
+        "fr": "Le plat ne doit être enfourné qu'une fois le four chaud.",
+        "it": "La pietanza va inserita solo quando il forno è caldo.",
+        "nl": "Het gerecht mag pas in de oven als die is opgewarmd.",
+        "pl": "Potrawę należy włożyć dopiero po nagrzaniu piekarnika.",
+        "pt": "O alimento só deve ser colocado quando o forno estiver quente.",
+        "ru": "Блюдо следует ставить, только когда духовка нагреется.",
+        "uk": "Страву слід ставити, лише коли духовка нагріється.",
+        "zh-cn": "烤箱加热完成后再放入食物。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.InsertFoodLater",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001InsertFoodLater"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001InsertFoodNow": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Speise jetzt einlegen",
+        "en": "Cavity 1: Put the food in now",
+        "es": "Cavidad 1: Introducir ahora el alimento",
+        "fr": "Enceinte de cuisson 1: Enfourner le plat maintenant",
+        "it": "Vano di cottura 1: Inserire ora la pietanza",
+        "nl": "Ovenruimte 1: Gerecht nu plaatsen",
+        "pl": "Komora piekarnika 1: Włóż teraz potrawę",
+        "pt": "Compartimento do forno 1: Colocar agora o alimento",
+        "ru": "Рабочая камера 1: Поставьте блюдо сейчас",
+        "uk": "Робоча камера 1: Поставте страву зараз",
+        "zh-cn": "烤腔 1: 现在放入食物"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Programm startet, das Gericht sollte jetzt hinein.",
+        "en": "The program starts and the dish should be put in now.",
+        "es": "El programa comienza y hay que introducir ahora el alimento.",
+        "fr": "Le programme démarre et le plat doit être enfourné maintenant.",
+        "it": "Il programma si avvia e la pietanza va inserita ora.",
+        "nl": "Het programma start en het gerecht moet nu in de oven.",
+        "pl": "Program się rozpoczyna i należy teraz włożyć potrawę.",
+        "pt": "O programa começa e o alimento deve ser colocado agora.",
+        "ru": "Программа запускается, сейчас нужно поставить блюдо.",
+        "uk": "Програма запускається, зараз треба поставити страву.",
+        "zh-cn": "程序开始，现在应放入食物。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.InsertFoodNow",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001InsertFoodNow"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001InsertWaterContainer": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Wassertank fehlt",
+        "en": "Cavity 1: Water tank missing",
+        "es": "Cavidad 1: Falta el depósito de agua",
+        "fr": "Enceinte de cuisson 1: Réservoir d'eau absent",
+        "it": "Vano di cottura 1: Serbatoio acqua mancante",
+        "nl": "Ovenruimte 1: Waterreservoir ontbreekt",
+        "pl": "Komora piekarnika 1: Brak zbiornika na wodę",
+        "pt": "Compartimento do forno 1: Depósito de água em falta",
+        "ru": "Рабочая камера 1: Резервуар для воды отсутствует",
+        "uk": "Робоча камера 1: Резервуар для води відсутній",
+        "zh-cn": "烤腔 1: 水箱缺失"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Wassertank ist nicht im Gerät und muss eingesetzt werden.",
+        "en": "The water tank is not in the appliance and has to be inserted.",
+        "es": "El depósito de agua no está en el aparato y hay que colocarlo.",
+        "fr": "Le réservoir d'eau n'est pas dans l'appareil et doit être inséré.",
+        "it": "Il serbatoio acqua non è nell'apparecchio e va inserito.",
+        "nl": "Het waterreservoir zit niet in het apparaat en moet worden geplaatst.",
+        "pl": "Zbiornika na wodę nie ma w urządzeniu i trzeba go włożyć.",
+        "pt": "O depósito de água não está no aparelho e tem de ser colocado.",
+        "ru": "Резервуара для воды нет в приборе, его нужно вставить.",
+        "uk": "Резервуара для води немає в приладі, його треба вставити.",
+        "zh-cn": "水箱不在家电中，需要装入。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.InsertWaterContainer",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001InsertWaterContainer"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001IsNotShownAgain": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Hinweis erscheint nicht mehr",
+        "en": "Cavity 1: Notice is not shown again",
+        "es": "Cavidad 1: El aviso no se volverá a mostrar",
+        "fr": "Enceinte de cuisson 1: Message non affiché à l'avenir",
+        "it": "Vano di cottura 1: Avviso non più mostrato",
+        "nl": "Ovenruimte 1: Melding verschijnt niet meer",
+        "pl": "Komora piekarnika 1: Komunikat nie pojawi się ponownie",
+        "pt": "Compartimento do forno 1: O aviso não volta a ser mostrado",
+        "ru": "Рабочая камера 1: Уведомление больше не появится",
+        "uk": "Робоча камера 1: Сповіщення більше не з’явиться",
+        "zh-cn": "烤腔 1: 提示不再显示"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät meldet, dass ein Hinweis nicht mehr angezeigt wird.",
+        "en": "The appliance reports that a notice is not shown again.",
+        "es": "El aparato indica que un aviso no se volverá a mostrar.",
+        "fr": "L'appareil signale qu'un message ne sera plus affiché.",
+        "it": "L'apparecchio segnala che un avviso non verrà più mostrato.",
+        "nl": "Het apparaat meldt dat een melding niet meer wordt getoond.",
+        "pl": "Urządzenie zgłasza, że komunikat nie będzie już wyświetlany.",
+        "pt": "O aparelho indica que um aviso não volta a ser mostrado.",
+        "ru": "Прибор сообщает, что уведомление больше не будет показываться.",
+        "uk": "Прилад повідомляє, що сповіщення більше не показуватиметься.",
+        "zh-cn": "家电报告某条提示将不再显示。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.IsNotShownAgain",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001IsNotShownAgain"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001LeaveDoorOpen": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Gerät lüften",
+        "en": "Cavity 1: Air the appliance",
+        "es": "Cavidad 1: Ventilar el aparato",
+        "fr": "Enceinte de cuisson 1: Aérer l'appareil",
+        "it": "Vano di cottura 1: Arieggiare l'apparecchio",
+        "nl": "Ovenruimte 1: Apparaat luchten",
+        "pl": "Komora piekarnika 1: Przewietrz urządzenie",
+        "pt": "Compartimento do forno 1: Arejar o aparelho",
+        "ru": "Рабочая камера 1: Проветрите прибор",
+        "uk": "Робоча камера 1: Провітріть прилад",
+        "zh-cn": "烤腔 1: 请通风"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Die Tür sollte ein bis zwei Minuten offen stehen, um das Gerät zu lüften.",
+        "en": "The door should be opened for one to two minutes to air the appliance.",
+        "es": "Hay que abrir la puerta de uno a dos minutos para ventilar el aparato.",
+        "fr": "La porte doit rester ouverte une à deux minutes pour aérer l'appareil.",
+        "it": "Lo sportello va aperto per uno o due minuti per arieggiare l'apparecchio.",
+        "nl": "De deur moet één tot twee minuten open om het apparaat te luchten.",
+        "pl": "Drzwi należy otworzyć na jedną do dwóch minut, aby przewietrzyć urządzenie.",
+        "pt": "A porta deve ser aberta durante um a dois minutos para arejar o aparelho.",
+        "ru": "Дверцу нужно открыть на одну-две минуты, чтобы проветрить прибор.",
+        "uk": "Дверцята треба відчинити на одну-дві хвилини, щоб провітрити прилад.",
+        "zh-cn": "应将门打开一到两分钟，为家电通风。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.LeaveDoorOpen",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001LeaveDoorOpen"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001MaxMeatprobeTemperatureExceeded": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Kerntemperaturfühler: Temperatur überschritten",
+        "en": "Cavity 1: Meat probe: temperature exceeded",
+        "es": "Cavidad 1: Sonda de temperatura: temperatura superada",
+        "fr": "Enceinte de cuisson 1: Sonde de cuisson : température dépassée",
+        "it": "Vano di cottura 1: Termosonda: temperatura superata",
+        "nl": "Ovenruimte 1: Kerntemperatuurmeter: temperatuur overschreden",
+        "pl": "Komora piekarnika 1: Termosonda: przekroczona temperatura",
+        "pt": "Compartimento do forno 1: Sonda térmica: temperatura excedida",
+        "ru": "Рабочая камера 1: Термощуп: температура превышена",
+        "uk": "Робоча камера 1: Термощуп: температуру перевищено",
+        "zh-cn": "烤腔 1: 探针：温度超限"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Betrieb wurde unterbrochen; den Kerntemperaturfühler prüfen oder entfernen, dann das Programm neu starten.",
+        "en": "The operation was interrupted; the meat probe should be checked or removed, then the program started again.",
+        "es": "El funcionamiento se ha interrumpido; compruebe o retire la sonda y vuelva a iniciar el programa.",
+        "fr": "Le fonctionnement a été interrompu ; vérifier ou retirer la sonde, puis relancer le programme.",
+        "it": "Il funzionamento è stato interrotto; controllare o rimuovere la termosonda, poi riavviare il programma.",
+        "nl": "De werking is onderbroken; controleer of verwijder de kerntemperatuurmeter en start het programma opnieuw.",
+        "pl": "Praca została przerwana; sprawdź lub wyjmij termosondę, a następnie uruchom program ponownie.",
+        "pt": "O funcionamento foi interrompido; verifique ou retire a sonda e volte a iniciar o programa.",
+        "ru": "Работа прервана; проверьте или извлеките термощуп, затем запустите программу заново.",
+        "uk": "Роботу перервано; перевірте або вийміть термощуп, потім запустіть програму знову.",
+        "zh-cn": "运行已中断，请检查或取出探针，然后重新启动程序。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.MaxMeatprobeTemperatureExceeded",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001MaxMeatprobeTemperatureExceeded"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001MeatprobeContinueCooking": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Backofen heizt nach der Kerntemperatur weiter",
+        "en": "Cavity 1: Oven keeps heating at core temperature",
+        "es": "Cavidad 1: El horno sigue calentando tras la temperatura interior",
+        "fr": "Enceinte de cuisson 1: Le four continue de chauffer à la température à cœur",
+        "it": "Vano di cottura 1: Il forno continua a scaldare alla temperatura interna",
+        "nl": "Ovenruimte 1: Oven blijft verwarmen bij kerntemperatuur",
+        "pl": "Komora piekarnika 1: Piekarnik grzeje dalej po osiągnięciu temperatury potrawy",
+        "pt": "Compartimento do forno 1: O forno continua a aquecer após a temperatura interior",
+        "ru": "Рабочая камера 1: Духовка греет и после нужной температуры внутри блюда",
+        "uk": "Робоча камера 1: Духовка гріє й після потрібної температури всередині страви",
+        "zh-cn": "烤腔 1: 达到中心温度后烤箱继续加热"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Ist die Kerntemperatur erreicht, ertönt ein Signal; der Backofen heizt weiter, bis er von Hand ausgeschaltet wird.",
+        "en": "Once the core temperature is reached a signal sounds; the oven keeps heating until it is switched off by hand.",
+        "es": "Al alcanzar la temperatura interior suena una señal; el horno sigue calentando hasta que se apague a mano.",
+        "fr": "Un signal retentit à la température à cœur ; le four continue de chauffer jusqu'à ce qu'il soit éteint à la main.",
+        "it": "Raggiunta la temperatura interna suona un segnale; il forno continua a scaldare finché non viene spento a mano.",
+        "nl": "Bij het bereiken van de kerntemperatuur klinkt een signaal; de oven verwarmt door tot hij met de hand wordt uitgeschakeld.",
+        "pl": "Po osiągnięciu temperatury wewnątrz potrawy rozlega się sygnał; piekarnik grzeje dalej, aż zostanie ręcznie wyłączony.",
+        "pt": "Ao atingir a temperatura interior soa um sinal; o forno continua a aquecer até ser desligado à mão.",
+        "ru": "Когда температура внутри блюда достигнута, звучит сигнал; духовка греет дальше, пока её не выключат вручную.",
+        "uk": "Коли температуру всередині страви досягнуто, лунає сигнал; духовка гріє далі, доки її не вимкнуть вручну.",
+        "zh-cn": "达到中心温度时会响起提示音，烤箱继续加热，直到手动关闭。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.MeatprobeContinueCooking",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001MeatprobeContinueCooking"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001MeatprobeIncompatibleOperation": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Kerntemperaturfühler passt nicht zum Betrieb",
+        "en": "Cavity 1: Meat probe does not suit the operation",
+        "es": "Cavidad 1: La sonda de temperatura no es apta para el modo",
+        "fr": "Enceinte de cuisson 1: Sonde de cuisson incompatible avec le mode",
+        "it": "Vano di cottura 1: Termosonda non adatta alla modalità",
+        "nl": "Ovenruimte 1: Kerntemperatuurmeter past niet bij de werking",
+        "pl": "Komora piekarnika 1: Termosonda nie pasuje do trybu pracy",
+        "pt": "Compartimento do forno 1: Sonda térmica não adequada ao modo",
+        "ru": "Рабочая камера 1: Термощуп не подходит для режима",
+        "uk": "Робоча камера 1: Термощуп не підходить для режиму",
+        "zh-cn": "烤腔 1: 探针不适用于当前模式"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Kerntemperaturfühler steckt; es muss ein Betrieb gewählt werden, der zu ihm passt.",
+        "en": "The meat probe is plugged in; an operation that suits it has to be chosen.",
+        "es": "La sonda de temperatura está enchufada; hay que elegir un modo adecuado para ella.",
+        "fr": "La sonde de cuisson est branchée ; il faut choisir un mode qui lui convient.",
+        "it": "La termosonda è inserita; va scelta una modalità adatta.",
+        "nl": "De kerntemperatuurmeter is ingestoken; er moet een werking worden gekozen die erbij past.",
+        "pl": "Termosonda jest podłączona; należy wybrać odpowiedni dla niej tryb pracy.",
+        "pt": "A sonda térmica está ligada; é preciso escolher um modo adequado a ela.",
+        "ru": "Термощуп подключён; нужно выбрать режим, который для него подходит.",
+        "uk": "Термощуп під’єднано; треба вибрати режим, який для нього підходить.",
+        "zh-cn": "探针已插入，须选择适合探针的模式。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.MeatprobeIncompatibleOperation",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001MeatprobeIncompatibleOperation"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001MeatprobeNecessary": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Kerntemperaturfühler einstecken",
+        "en": "Cavity 1: Plug in the meat probe",
+        "es": "Cavidad 1: Enchufar la sonda de temperatura",
+        "fr": "Enceinte de cuisson 1: Brancher la sonde de cuisson",
+        "it": "Vano di cottura 1: Inserire la termosonda",
+        "nl": "Ovenruimte 1: Kerntemperatuurmeter insteken",
+        "pl": "Komora piekarnika 1: Podłącz termosondę",
+        "pt": "Compartimento do forno 1: Ligar a sonda térmica",
+        "ru": "Рабочая камера 1: Подключите термощуп",
+        "uk": "Робоча камера 1: Під’єднайте термощуп",
+        "zh-cn": "烤腔 1: 请插入探针"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Die Kerntemperatur lässt sich nur mit eingestecktem Kerntemperaturfühler messen.",
+        "en": "The core temperature can be measured only with the meat probe plugged in.",
+        "es": "La temperatura interior solo puede medirse con la sonda enchufada.",
+        "fr": "La température à cœur ne peut être mesurée qu'avec la sonde branchée.",
+        "it": "La temperatura interna si misura solo con la termosonda inserita.",
+        "nl": "De kerntemperatuur kan alleen worden gemeten met een ingestoken kerntemperatuurmeter.",
+        "pl": "Temperaturę wewnątrz potrawy można mierzyć tylko z podłączoną termosondą.",
+        "pt": "A temperatura interior só pode ser medida com a sonda térmica ligada.",
+        "ru": "Температуру внутри блюда можно измерить только с подключённым термощупом.",
+        "uk": "Температуру всередині страви можна виміряти лише з під’єднаним термощупом.",
+        "zh-cn": "只有插入探针才能测量中心温度。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.MeatprobeNecessary",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001MeatprobeNecessary"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001MeatprobeTemperatureReached": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Kerntemperatur erreicht",
+        "en": "Cavity 1: Core temperature reached",
+        "es": "Cavidad 1: Temperatura interior alcanzada",
+        "fr": "Enceinte de cuisson 1: Température à cœur atteinte",
+        "it": "Vano di cottura 1: Temperatura interna raggiunta",
+        "nl": "Ovenruimte 1: Kerntemperatuur bereikt",
+        "pl": "Komora piekarnika 1: Osiągnięto temperaturę wewnątrz potrawy",
+        "pt": "Compartimento do forno 1: Temperatura interior atingida",
+        "ru": "Рабочая камера 1: Температура внутри блюда достигнута",
+        "uk": "Робоча камера 1: Температуру всередині страви досягнуто",
+        "zh-cn": "烤腔 1: 已达到中心温度"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Kerntemperaturfühler hat die Zieltemperatur erreicht; der Backofen heizt weiter.",
+        "en": "The meat probe has reached its target temperature; the oven keeps heating.",
+        "es": "La sonda ha alcanzado la temperatura objetivo; el horno sigue calentando.",
+        "fr": "La sonde de cuisson a atteint la température cible ; le four continue de chauffer.",
+        "it": "La termosonda ha raggiunto la temperatura target; il forno continua a scaldare.",
+        "nl": "De kerntemperatuurmeter heeft de doeltemperatuur bereikt; de oven verwarmt door.",
+        "pl": "Termosonda osiągnęła temperaturę docelową; piekarnik grzeje dalej.",
+        "pt": "A sonda térmica atingiu a temperatura alvo; o forno continua a aquecer.",
+        "ru": "Термощуп достиг заданной температуры; духовка продолжает греть.",
+        "uk": "Термощуп досяг заданої температури; духовка продовжує гріти.",
+        "zh-cn": "探针已达到目标温度，烤箱继续加热。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.MeatprobeTemperatureReached",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001MeatprobeTemperatureReached"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001OpenDoor": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Tür öffnen und schließen",
+        "en": "Cavity 1: Open and close the door",
+        "es": "Cavidad 1: Abrir y cerrar la puerta",
+        "fr": "Enceinte de cuisson 1: Ouvrir et fermer la porte",
+        "it": "Vano di cottura 1: Aprire e chiudere lo sportello",
+        "nl": "Ovenruimte 1: Deur openen en sluiten",
+        "pl": "Komora piekarnika 1: Otwórz i zamknij drzwi",
+        "pt": "Compartimento do forno 1: Abrir e fechar a porta",
+        "ru": "Рабочая камера 1: Откройте и закройте дверцу",
+        "uk": "Робоча камера 1: Відчиніть і зачиніть дверцята",
+        "zh-cn": "烤腔 1: 请开门再关门"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät prüft seinen Türschalter; die Tür sollte geöffnet und geschlossen werden.",
+        "en": "The appliance checks its door switch; the door should be opened and closed.",
+        "es": "El aparato comprueba el interruptor de la puerta; hay que abrirla y cerrarla.",
+        "fr": "L'appareil vérifie le contacteur de porte ; la porte doit être ouverte puis fermée.",
+        "it": "L'apparecchio controlla l'interruttore dello sportello, che va aperto e chiuso.",
+        "nl": "Het apparaat controleert de deurschakelaar; de deur moet worden geopend en gesloten.",
+        "pl": "Urządzenie sprawdza wyłącznik drzwi; drzwi należy otworzyć i zamknąć.",
+        "pt": "O aparelho verifica o interruptor da porta; a porta deve ser aberta e fechada.",
+        "ru": "Прибор проверяет выключатель дверцы; дверцу нужно открыть и закрыть.",
+        "uk": "Прилад перевіряє вимикач дверцят; дверцята треба відчинити й зачинити.",
+        "zh-cn": "家电正在检查门开关，应将门打开再关上。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.OpenDoor",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001OpenDoor"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001OpenDoorInfrequently": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Tür selten öffnen",
+        "en": "Cavity 1: Open the door rarely",
+        "es": "Cavidad 1: Abrir poco la puerta",
+        "fr": "Enceinte de cuisson 1: Ouvrir rarement la porte",
+        "it": "Vano di cottura 1: Aprire di rado lo sportello",
+        "nl": "Ovenruimte 1: Deur zelden openen",
+        "pl": "Komora piekarnika 1: Rzadko otwieraj drzwi",
+        "pt": "Compartimento do forno 1: Abrir pouco a porta",
+        "ru": "Рабочая камера 1: Реже открывайте дверцу",
+        "uk": "Робоча камера 1: Рідше відчиняйте дверцята",
+        "zh-cn": "烤腔 1: 尽量少开门"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Während das Gerät arbeitet, sollte die Tür so selten wie möglich geöffnet werden.",
+        "en": "While the appliance is working, the door should be opened as rarely as possible.",
+        "es": "Mientras el aparato funciona, la puerta debe abrirse lo menos posible.",
+        "fr": "Pendant le fonctionnement, la porte doit être ouverte le moins possible.",
+        "it": "Mentre l'apparecchio lavora, lo sportello va aperto il meno possibile.",
+        "nl": "Terwijl het apparaat werkt, moet de deur zo weinig mogelijk worden geopend.",
+        "pl": "Podczas pracy urządzenia drzwi należy otwierać jak najrzadziej.",
+        "pt": "Enquanto o aparelho funciona, a porta deve ser aberta o menos possível.",
+        "ru": "Во время работы прибора дверцу следует открывать как можно реже.",
+        "uk": "Під час роботи приладу дверцята слід відчиняти якомога рідше.",
+        "zh-cn": "家电运行时，应尽量减少开门次数。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.OpenDoorInfrequently",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001OpenDoorInfrequently"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001OvenLockWhileCoolingDown": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Tür bis zum Abkühlen verriegelt",
+        "en": "Cavity 1: Door locked until cooled down",
+        "es": "Cavidad 1: Puerta bloqueada hasta enfriarse",
+        "fr": "Enceinte de cuisson 1: Porte verrouillée jusqu'au refroidissement",
+        "it": "Vano di cottura 1: Sportello bloccato fino al raffreddamento",
+        "nl": "Ovenruimte 1: Deur vergrendeld tot afgekoeld",
+        "pl": "Komora piekarnika 1: Drzwi zablokowane do ostygnięcia",
+        "pt": "Compartimento do forno 1: Porta bloqueada até arrefecer",
+        "ru": "Рабочая камера 1: Дверца заблокирована до остывания",
+        "uk": "Робоча камера 1: Дверцята заблоковано до охолодження",
+        "zh-cn": "烤腔 1: 冷却前门已锁定"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Die Tür lässt sich wieder öffnen, sobald der Garraum abgekühlt ist.",
+        "en": "The door can be opened again once the cooking compartment has cooled down.",
+        "es": "La puerta podrá abrirse de nuevo cuando se haya enfriado el compartimento de cocción.",
+        "fr": "La porte pourra être rouverte dès que l'enceinte de cuisson aura refroidi.",
+        "it": "Lo sportello si può riaprire quando il vano cottura si è raffreddato.",
+        "nl": "De deur kan weer open zodra de ovenruimte is afgekoeld.",
+        "pl": "Drzwi będzie można otworzyć, gdy komora pieczenia ostygnie.",
+        "pt": "A porta pode voltar a ser aberta quando o compartimento de cozedura tiver arrefecido.",
+        "ru": "Дверцу можно будет открыть, когда камера остынет.",
+        "uk": "Дверцята можна буде відчинити, коли камера охолоне.",
+        "zh-cn": "烹饪腔冷却后即可重新开门。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.OvenLockWhileCoolingDown",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001OvenLockWhileCoolingDown"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001PrepareDescaling": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Entkalken vorbereiten",
+        "en": "Cavity 1: Prepare descaling",
+        "es": "Cavidad 1: Preparar la descalcificación",
+        "fr": "Enceinte de cuisson 1: Préparer le détartrage",
+        "it": "Vano di cottura 1: Preparare la decalcificazione",
+        "nl": "Ovenruimte 1: Ontkalken voorbereiden",
+        "pl": "Komora piekarnika 1: Przygotuj odkamienianie",
+        "pt": "Compartimento do forno 1: Preparar a descalcificação",
+        "ru": "Рабочая камера 1: Подготовьте удаление накипи",
+        "uk": "Робоча камера 1: Підготуйте видалення накипу",
+        "zh-cn": "烤腔 1: 准备除垢"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "200 ml Flüssigentkalker und 400 ml Wasser kommen in den Wassertank, danach wird die Frontblende geschlossen.",
+        "en": "200 ml of liquid descaler and 400 ml of water go into the water tank, then the front panel is closed.",
+        "es": "Se echan 200 ml de descalcificador líquido y 400 ml de agua en el depósito y se cierra el panel frontal.",
+        "fr": "Verser 200 ml de détartrant liquide et 400 ml d'eau dans le réservoir, puis fermer le bandeau avant.",
+        "it": "Versare 200 ml di decalcificante liquido e 400 ml d'acqua nel serbatoio, poi chiudere il pannello frontale.",
+        "nl": "Doe 200 ml vloeibare ontkalker en 400 ml water in het waterreservoir en sluit dan het frontpaneel.",
+        "pl": "Do zbiornika należy wlać 200 ml płynnego odkamieniacza i 400 ml wody, a potem zamknąć panel przedni.",
+        "pt": "Deitar 200 ml de descalcificador líquido e 400 ml de água no depósito e fechar o painel frontal.",
+        "ru": "В резервуар наливают 200 мл жидкого средства от накипи и 400 мл воды, затем закрывают переднюю панель.",
+        "uk": "У резервуар наливають 200 мл рідкого засобу від накипу й 400 мл води, потім закривають передню панель.",
+        "zh-cn": "将 200 毫升液体除垢剂和 400 毫升水倒入水箱，然后关闭前面板。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.PrepareDescaling",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001PrepareDescaling"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001PrepareDrying": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Garraum noch feucht",
+        "en": "Cavity 1: Cooking compartment still wet",
+        "es": "Cavidad 1: Compartimento de cocción aún húmedo",
+        "fr": "Enceinte de cuisson 1: Enceinte de cuisson encore humide",
+        "it": "Vano di cottura 1: Vano cottura ancora umido",
+        "nl": "Ovenruimte 1: Ovenruimte nog vochtig",
+        "pl": "Komora piekarnika 1: Komora pieczenia nadal wilgotna",
+        "pt": "Compartimento do forno 1: Compartimento de cozedura ainda húmido",
+        "ru": "Рабочая камера 1: Камера ещё влажная",
+        "uk": "Робоча камера 1: Камера ще волога",
+        "zh-cn": "烤腔 1: 烹饪腔仍潮湿"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Am Boden des Garraums steht noch Wasser, es sollte aufgewischt werden.",
+        "en": "Water is left on the bottom of the cooking compartment and should be wiped up.",
+        "es": "Queda agua en el fondo del compartimento de cocción y hay que secarla.",
+        "fr": "Il reste de l'eau au fond de l'enceinte de cuisson, elle doit être essuyée.",
+        "it": "Sul fondo del vano cottura è rimasta dell'acqua, che va asciugata.",
+        "nl": "Op de bodem van de ovenruimte staat nog water, dat moet worden opgeveegd.",
+        "pl": "Na dnie komory pieczenia pozostała woda, którą należy wytrzeć.",
+        "pt": "Ficou água no fundo do compartimento de cozedura, que deve ser limpa.",
+        "ru": "На дне камеры осталась вода, её нужно вытереть.",
+        "uk": "На дні камери залишилася вода, її треба витерти.",
+        "zh-cn": "烹饪腔底部仍有水，应擦干。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.PrepareDrying",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001PrepareDrying"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001PyrolysisRemoveTank": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Wassertank herausnehmen",
+        "en": "Cavity 1: Take out the water tank",
+        "es": "Cavidad 1: Retirar el depósito de agua",
+        "fr": "Enceinte de cuisson 1: Retirer le réservoir d'eau",
+        "it": "Vano di cottura 1: Rimuovere il serbatoio acqua",
+        "nl": "Ovenruimte 1: Waterreservoir verwijderen",
+        "pl": "Komora piekarnika 1: Wyjmij zbiornik na wodę",
+        "pt": "Compartimento do forno 1: Retirar o depósito de água",
+        "ru": "Рабочая камера 1: Извлеките резервуар для воды",
+        "uk": "Робоча камера 1: Вийміть резервуар для води",
+        "zh-cn": "烤腔 1: 取出水箱"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Vor der Pyrolyse muss der Wassertank heraus, danach wird die Frontblende geschlossen.",
+        "en": "The water tank has to be taken out before the pyrolytic self-cleaning, then the front panel closed.",
+        "es": "Antes de la pirólisis hay que retirar el depósito de agua y cerrar el panel frontal.",
+        "fr": "Avant la pyrolyse, le réservoir d'eau doit être retiré et le bandeau avant fermé.",
+        "it": "Prima della pirolisi il serbatoio acqua va rimosso e il pannello frontale chiuso.",
+        "nl": "Vóór de pyrolyse moet het waterreservoir eruit en het frontpaneel dicht.",
+        "pl": "Przed pirolizą należy wyjąć zbiornik na wodę i zamknąć panel przedni.",
+        "pt": "Antes da pirólise, o depósito de água tem de ser retirado e o painel frontal fechado.",
+        "ru": "Перед пиролизом резервуар для воды нужно извлечь, а переднюю панель закрыть.",
+        "uk": "Перед піролізом резервуар для води треба вийняти, а передню панель закрити.",
+        "zh-cn": "高温自洁前须取出水箱，然后关闭前面板。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.PyrolysisRemoveTank",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001PyrolysisRemoveTank"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001PyroRemoveAccessory": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Pyrolyse vorbereiten",
+        "en": "Cavity 1: Prepare the pyrolytic self-cleaning",
+        "es": "Cavidad 1: Preparar la pirólisis",
+        "fr": "Enceinte de cuisson 1: Préparer la pyrolyse",
+        "it": "Vano di cottura 1: Preparare la pirolisi",
+        "nl": "Ovenruimte 1: Pyrolyse voorbereiden",
+        "pl": "Komora piekarnika 1: Przygotuj pirolizę",
+        "pt": "Compartimento do forno 1: Preparar a pirólise",
+        "ru": "Рабочая камера 1: Подготовьте пиролиз",
+        "uk": "Робоча камера 1: Підготуйте піроліз",
+        "zh-cn": "烤腔 1: 准备高温自洁"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Vor dem Start müssen ungeeignetes Zubehör, lose Speisereste und Fett heraus.",
+        "en": "Unsuitable accessories, loose food residue and grease have to be removed before it starts.",
+        "es": "Antes de empezar hay que retirar los accesorios no aptos, los restos sueltos de comida y la grasa.",
+        "fr": "Avant le démarrage, retirer les accessoires inadaptés, les restes d'aliments et la graisse.",
+        "it": "Prima dell'avvio vanno rimossi gli accessori non adatti, i residui di cibo e il grasso.",
+        "nl": "Vóór de start moeten ongeschikte accessoires, losse etensresten en vet worden verwijderd.",
+        "pl": "Przed startem należy usunąć nieodpowiednie akcesoria, luźne resztki jedzenia i tłuszcz.",
+        "pt": "Antes do início é preciso retirar acessórios inadequados, restos de comida soltos e gordura.",
+        "ru": "Перед запуском нужно убрать неподходящие принадлежности, остатки пищи и жир.",
+        "uk": "Перед запуском треба прибрати невідповідне приладдя, залишки їжі та жир.",
+        "zh-cn": "启动前须取出不适用的附件，并清除食物残渣和油脂。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.PyroRemoveAccessory",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001PyroRemoveAccessory"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001RinseWaterTank": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Wassertank spülen",
+        "en": "Cavity 1: Rinse the water tank",
+        "es": "Cavidad 1: Enjuagar el depósito de agua",
+        "fr": "Enceinte de cuisson 1: Rincer le réservoir d'eau",
+        "it": "Vano di cottura 1: Sciacquare il serbatoio acqua",
+        "nl": "Ovenruimte 1: Waterreservoir uitspoelen",
+        "pl": "Komora piekarnika 1: Wypłucz zbiornik na wodę",
+        "pt": "Compartimento do forno 1: Enxaguar o depósito de água",
+        "ru": "Рабочая камера 1: Промойте резервуар для воды",
+        "uk": "Робоча камера 1: Промийте резервуар для води",
+        "zh-cn": "烤腔 1: 冲洗水箱"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Wassertank sollte gespült und mit frischem Wasser gefüllt, danach die Frontblende geschlossen werden.",
+        "en": "The water tank should be rinsed and filled with fresh water, then the front panel closed.",
+        "es": "Hay que enjuagar el depósito, llenarlo con agua limpia y cerrar el panel frontal.",
+        "fr": "Le réservoir d'eau doit être rincé et rempli d'eau fraîche, puis le bandeau avant fermé.",
+        "it": "Il serbatoio va sciacquato e riempito con acqua fresca, poi va chiuso il pannello frontale.",
+        "nl": "Het waterreservoir moet worden uitgespoeld en met vers water gevuld, daarna het frontpaneel gesloten.",
+        "pl": "Zbiornik należy wypłukać i napełnić świeżą wodą, a potem zamknąć panel przedni.",
+        "pt": "O depósito deve ser enxaguado e enchido com água limpa, e depois o painel frontal fechado.",
+        "ru": "Резервуар нужно промыть и наполнить свежей водой, затем закрыть переднюю панель.",
+        "uk": "Резервуар треба промити й наповнити свіжою водою, потім закрити передню панель.",
+        "zh-cn": "应冲洗水箱并加入清水，然后关闭前面板。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.RinseWaterTank",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001RinseWaterTank"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001ToColdForSteamBoost": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Zu kalt für den Dampfstoß",
+        "en": "Cavity 1: Too cold for the steam jet",
+        "es": "Cavidad 1: Demasiado frío para el golpe de vapor",
+        "fr": "Enceinte de cuisson 1: Trop froid pour le jet de vapeur",
+        "it": "Vano di cottura 1: Troppo freddo per il getto di vapore",
+        "nl": "Ovenruimte 1: Te koud voor de stoomstoot",
+        "pl": "Komora piekarnika 1: Za zimno na uderzenie pary",
+        "pt": "Compartimento do forno 1: Demasiado frio para o jato de vapor",
+        "ru": "Рабочая камера 1: Слишком холодно для парового удара",
+        "uk": "Робоча камера 1: Надто холодно для парового удару",
+        "zh-cn": "烤腔 1: 温度过低，无法喷蒸汽"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Dampfstoß geht erst ab einer eingestellten Temperatur von 120 °C.",
+        "en": "The steam jet works only from a set temperature of 120 °C.",
+        "es": "El golpe de vapor solo funciona a partir de una temperatura ajustada de 120 °C.",
+        "fr": "Le jet de vapeur ne fonctionne qu'à partir d'une température réglée de 120 °C.",
+        "it": "Il getto di vapore funziona solo da una temperatura impostata di 120 °C.",
+        "nl": "De stoomstoot werkt pas vanaf een ingestelde temperatuur van 120 °C.",
+        "pl": "Uderzenie pary działa dopiero od ustawionej temperatury 120 °C.",
+        "pt": "O jato de vapor só funciona a partir de uma temperatura definida de 120 °C.",
+        "ru": "Паровой удар работает только при заданной температуре от 120 °C.",
+        "uk": "Паровий удар працює лише за заданої температури від 120 °C.",
+        "zh-cn": "设定温度达到 120 °C 及以上时才能使用蒸汽喷射。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.ToColdForSteamBoost",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001ToColdForSteamBoost"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001TurnFoodLater": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Wenden folgt später",
+        "en": "Cavity 1: Turning follows later",
+        "es": "Cavidad 1: Dar la vuelta más adelante",
+        "fr": "Enceinte de cuisson 1: Plat à retourner plus tard",
+        "it": "Vano di cottura 1: Da girare in seguito",
+        "nl": "Ovenruimte 1: Keren volgt later",
+        "pl": "Komora piekarnika 1: Odwracanie nastąpi później",
+        "pt": "Compartimento do forno 1: Virar mais tarde",
+        "ru": "Рабочая камера 1: Перевернуть нужно будет позже",
+        "uk": "Робоча камера 1: Перевернути треба буде пізніше",
+        "zh-cn": "烤腔 1: 稍后需翻面"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Im Automatikbetrieb fordert das Gerät noch dazu auf, das Gericht einmal zu wenden.",
+        "en": "In automatic mode the appliance will ask for the dish to be turned once.",
+        "es": "En modo automático, el aparato pedirá que se dé la vuelta una vez al alimento.",
+        "fr": "En mode automatique, l'appareil demandera de retourner le plat une fois.",
+        "it": "In modalità automatica l'apparecchio chiederà di girare una volta la pietanza.",
+        "nl": "In de automatische stand vraagt het apparaat nog om het gerecht één keer te keren.",
+        "pl": "W trybie automatycznym urządzenie poprosi o jednokrotne odwrócenie potrawy.",
+        "pt": "No modo automático, o aparelho pedirá para virar o alimento uma vez.",
+        "ru": "В автоматическом режиме прибор попросит один раз перевернуть блюдо.",
+        "uk": "В автоматичному режимі прилад попросить один раз перевернути страву.",
+        "zh-cn": "在自动模式下，家电会提示将食物翻面一次。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.TurnFoodLater",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001TurnFoodLater"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001TurnFoodNow": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Gericht jetzt wenden",
+        "en": "Cavity 1: Turn the dish now",
+        "es": "Cavidad 1: Dar ahora la vuelta al alimento",
+        "fr": "Enceinte de cuisson 1: Retourner le plat maintenant",
+        "it": "Vano di cottura 1: Girare ora la pietanza",
+        "nl": "Ovenruimte 1: Gerecht nu keren",
+        "pl": "Komora piekarnika 1: Odwróć teraz potrawę",
+        "pt": "Compartimento do forno 1: Virar agora o alimento",
+        "ru": "Рабочая камера 1: Переверните блюдо сейчас",
+        "uk": "Робоча камера 1: Переверніть страву зараз",
+        "zh-cn": "烤腔 1: 现在将食物翻面"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gericht muss gewendet werden, damit das Programm weitergeht.",
+        "en": "The dish has to be turned for the program to go on.",
+        "es": "Hay que dar la vuelta al alimento para que el programa continúe.",
+        "fr": "Le plat doit être retourné pour que le programme continue.",
+        "it": "La pietanza va girata perché il programma prosegua.",
+        "nl": "Het gerecht moet worden gekeerd zodat het programma verdergaat.",
+        "pl": "Potrawę trzeba odwrócić, aby program mógł być kontynuowany.",
+        "pt": "O alimento tem de ser virado para o programa continuar.",
+        "ru": "Чтобы программа продолжилась, блюдо нужно перевернуть.",
+        "uk": "Щоб програма тривала далі, страву треба перевернути.",
+        "zh-cn": "须将食物翻面，程序才会继续。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.TurnFoodNow",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001TurnFoodNow"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001TurnFoodNowMeatprobe": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Gericht mit Kerntemperaturfühler jetzt wenden",
+        "en": "Cavity 1: Turn the dish with the meat probe now",
+        "es": "Cavidad 1: Dar ahora la vuelta al alimento con la sonda",
+        "fr": "Enceinte de cuisson 1: Retourner maintenant le plat avec la sonde",
+        "it": "Vano di cottura 1: Girare ora la pietanza con la termosonda",
+        "nl": "Ovenruimte 1: Gerecht met kerntemperatuurmeter nu keren",
+        "pl": "Komora piekarnika 1: Odwróć teraz potrawę z termosondą",
+        "pt": "Compartimento do forno 1: Virar agora o alimento com a sonda",
+        "ru": "Рабочая камера 1: Переверните блюдо с термощупом сейчас",
+        "uk": "Робоча камера 1: Переверніть страву з термощупом зараз",
+        "zh-cn": "烤腔 1: 现在将插有探针的食物翻面"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gericht, in dem der Kerntemperaturfühler steckt, sollte jetzt gewendet werden.",
+        "en": "The dish with the meat probe in it should be turned now.",
+        "es": "Hay que dar ahora la vuelta al alimento que lleva la sonda de temperatura.",
+        "fr": "Le plat dans lequel se trouve la sonde de cuisson doit être retourné maintenant.",
+        "it": "La pietanza con la termosonda inserita va girata ora.",
+        "nl": "Het gerecht met de kerntemperatuurmeter erin moet nu worden gekeerd.",
+        "pl": "Potrawę z włożoną termosondą należy teraz odwrócić.",
+        "pt": "O alimento com a sonda térmica deve ser virado agora.",
+        "ru": "Блюдо, в котором находится термощуп, нужно перевернуть сейчас.",
+        "uk": "Страву, у якій перебуває термощуп, треба перевернути зараз.",
+        "zh-cn": "现在应将插有探针的食物翻面。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.TurnFoodNowMeatprobe",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001TurnFoodNowMeatprobe"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001TurnJointNow": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Braten jetzt wenden",
+        "en": "Cavity 1: Turn the roast now",
+        "es": "Cavidad 1: Dar ahora la vuelta al asado",
+        "fr": "Enceinte de cuisson 1: Retourner le rôti maintenant",
+        "it": "Vano di cottura 1: Girare ora l'arrosto",
+        "nl": "Ovenruimte 1: Braadstuk nu keren",
+        "pl": "Komora piekarnika 1: Odwróć teraz pieczeń",
+        "pt": "Compartimento do forno 1: Virar agora o assado",
+        "ru": "Рабочая камера 1: Переверните жаркое сейчас",
+        "uk": "Робоча камера 1: Переверніть печеню зараз",
+        "zh-cn": "烤腔 1: 现在将烤肉翻面"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Braten sollte jetzt gewendet werden.",
+        "en": "The roast should be turned now.",
+        "es": "Hay que dar ahora la vuelta al asado.",
+        "fr": "Le rôti doit être retourné maintenant.",
+        "it": "L'arrosto va girato ora.",
+        "nl": "Het braadstuk moet nu worden gekeerd.",
+        "pl": "Pieczeń należy teraz odwrócić.",
+        "pt": "O assado deve ser virado agora.",
+        "ru": "Жаркое нужно перевернуть сейчас.",
+        "uk": "Печеню треба перевернути зараз.",
+        "zh-cn": "现在应将烤肉翻面。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.TurnJointNow",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001TurnJointNow"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001UnplugMeatprobe": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Zu heiß für den Kerntemperaturfühler",
+        "en": "Cavity 1: Too hot for the meat probe",
+        "es": "Cavidad 1: Demasiado calor para la sonda de temperatura",
+        "fr": "Enceinte de cuisson 1: Trop chaud pour la sonde de cuisson",
+        "it": "Vano di cottura 1: Troppo caldo per la termosonda",
+        "nl": "Ovenruimte 1: Te heet voor de kerntemperatuurmeter",
+        "pl": "Komora piekarnika 1: Za gorąco dla termosondy",
+        "pt": "Compartimento do forno 1: Demasiado quente para a sonda térmica",
+        "ru": "Рабочая камера 1: Слишком жарко для термощупа",
+        "uk": "Робоча камера 1: Надто гаряче для термощупа",
+        "zh-cn": "烤腔 1: 温度过高，不适用探针"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Kerntemperaturfühler ist bis 250 °C geeignet; die Temperatur senken oder den Fühler herausnehmen.",
+        "en": "The meat probe is made for up to 250 °C; the temperature should be lowered or the probe taken out.",
+        "es": "La sonda es apta hasta 250 °C; hay que bajar la temperatura o retirar la sonda.",
+        "fr": "La sonde convient jusqu'à 250 °C ; baisser la température ou retirer la sonde.",
+        "it": "La termosonda è adatta fino a 250 °C; abbassare la temperatura o rimuovere la sonda.",
+        "nl": "De kerntemperatuurmeter is geschikt tot 250 °C; verlaag de temperatuur of verwijder de meter.",
+        "pl": "Termosonda nadaje się do 250 °C; należy obniżyć temperaturę lub wyjąć sondę.",
+        "pt": "A sonda térmica é adequada até 250 °C; baixe a temperatura ou retire a sonda.",
+        "ru": "Термощуп рассчитан на температуру до 250 °C; снизьте температуру или извлеките его.",
+        "uk": "Термощуп розрахований на температуру до 250 °C; зменште температуру або вийміть його.",
+        "zh-cn": "探针最高适用 250 °C，应降低温度或取出探针。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.UnplugMeatprobe",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001UnplugMeatprobe"
+  },
+  "homeconnect.0.hcfixoven-0001.events.cavity001WipeOutCavityEasyClean": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Garraum 1: Garraum auswischen",
+        "en": "Cavity 1: Wipe out the cooking compartment",
+        "es": "Cavidad 1: Limpiar el compartimento de cocción",
+        "fr": "Enceinte de cuisson 1: Essuyer l'enceinte de cuisson",
+        "it": "Vano di cottura 1: Pulire il vano cottura",
+        "nl": "Ovenruimte 1: Ovenruimte uitvegen",
+        "pl": "Komora piekarnika 1: Wytrzyj komorę pieczenia",
+        "pt": "Compartimento do forno 1: Limpar o compartimento de cozedura",
+        "ru": "Рабочая камера 1: Протрите камеру",
+        "uk": "Робоча камера 1: Протріть камеру",
+        "zh-cn": "烤腔 1: 擦净烹饪腔"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Schmutz und Restwasser sollten weggewischt und der Garraum getrocknet werden.",
+        "en": "Dirt and the water left should be wiped away and the cooking compartment dried.",
+        "es": "Hay que retirar la suciedad y el agua restante y secar el compartimento de cocción.",
+        "fr": "Les salissures et l'eau restante doivent être essuyées et l'enceinte séchée.",
+        "it": "Lo sporco e l'acqua rimasta vanno rimossi e il vano cottura asciugato.",
+        "nl": "Vuil en achtergebleven water moeten worden weggeveegd en de ovenruimte gedroogd.",
+        "pl": "Zabrudzenia i resztki wody należy wytrzeć, a komorę pieczenia osuszyć.",
+        "pt": "A sujidade e a água restante devem ser limpas e o compartimento seco.",
+        "ru": "Загрязнения и остатки воды нужно вытереть, а камеру просушить.",
+        "uk": "Забруднення й залишки води треба витерти, а камеру просушити.",
+        "zh-cn": "应擦去污物和余水，并使烹饪腔干燥。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Oven.Event.Cavity.001.WipeOutCavityEasyClean",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixoven-0001.events.cavity001WipeOutCavityEasyClean"
   },
   "homeconnect.0.hcfixoven-0001.events.cavityHeatup": {
     "type": "state",

@@ -7,6 +7,8 @@
 
 import { inflateRawSync } from "node:zlib";
 
+import { EVENT_WITHOUT_CAVITY } from "./numbered-parts";
+
 /** A ZIP's end-of-central-directory record. */
 const END_RECORD = 0x06054b50;
 /** A ZIP's central-directory entry. */
@@ -122,18 +124,45 @@ const CLOUD_EVENT_NAMES: ReadonlyMap<string, string> = new Map([
   ],
 ]);
 
+/** Both names of an event, the one an appliance's own description gives it first. */
+export type EventNames = readonly [described: string, other: string];
+
 /**
- * Events not created ahead, because which name the cloud sends for them is not measured (the names the app knows
- * against the descriptions Kessel `oven-tls` and `hob-aes`, measured 2026-12-21):
- * - an oven's numbered cavity events `Cooking.Oven.Event.Cavity.<n>.*`, 59 of the 63 events of `oven-tls`. 18 of them
- *   the app also knows as `Cooking.Oven.Event.<rest>` or `BSH.Common.Event.<rest>`, with no table between the two
- *   names; the other 41 it knows only under the cavity name.
- * - a hob's two carbon filter events, which the app also knows as `Cooking.Common.Event.Hood.CarbonFilter*`.
- * A datapoint under a name the cloud never sends would never get a value. Each event still gets its datapoint when it
- * first comes.
+ * Each pair under either of its names.
+ *
+ * @param pairs the pairs
+ * @returns the pair by name
  */
-const UNSETTLED_EVENT =
-  /^(?:Cooking\.Oven\.Event\.Cavity\.\d+\.|Cooking\.(?:Hob|Common)\.Event\.(?:Hood\.)?CarbonFilter)/;
+function byName(pairs: readonly EventNames[]): ReadonlyMap<string, EventNames> {
+  return new Map(pairs.flatMap(pair => pair.map(name => [name, pair] as const)));
+}
+
+/**
+ * The events of an oven's first cavity the app also names without a cavity: the name without one is the first cavity's,
+ * another cavity keeps its own. Which of the two Home Connect sends is not measured, so either lands on one datapoint.
+ */
+const CAVITY_EVENTS = byName(
+  Object.entries(EVENT_WITHOUT_CAVITY).map(([event, other]) => [`Cooking.Oven.Event.Cavity.001.${event}`, other]),
+);
+
+/** The carbon filter of a hob with an extractor, which the app also names like a hood's. A hood has only that name. */
+const HOB_EVENTS = byName(
+  ["CarbonFilterMaxSaturationNearlyReached", "CarbonFilterMaxSaturationReached"].map(event => [
+    `Cooking.Hob.Event.${event}`,
+    `Cooking.Common.Event.Hood.${event}`,
+  ]),
+);
+
+/**
+ * Both names of an event the app knows under two.
+ *
+ * @param key the event key
+ * @param type the appliance type
+ * @returns the names, or undefined when the event has only this one
+ */
+export function eventNames(key: string, type?: string): EventNames | undefined {
+  return CAVITY_EVENTS.get(key) ?? (type === "Hob" || type === "Cooktop" ? HOB_EVENTS.get(key) : undefined);
+}
 
 /**
  * The name the cloud documents for an event key.
@@ -146,17 +175,18 @@ export function cloudEventKey(key: string): string {
 }
 
 /**
- * The events to create ahead from a description: each under the name the cloud documents, without the events whose
- * cloud name is not known, each once.
+ * The events to create ahead from a description: every one it names, each once — under the name the cloud documents, and
+ * of two names for one event the first.
  *
  * @param described the event keys of the description
+ * @param type the appliance type
  * @returns the keys to create
  */
-export function announcedEventKeys(described: readonly string[]): string[] {
+export function announcedEventKeys(described: readonly string[], type?: string): string[] {
   const out: string[] = [];
   for (const key of described) {
     const cloud = cloudEventKey(key);
-    if (!UNSETTLED_EVENT.test(cloud) && !out.includes(cloud)) {
+    if (!(eventNames(cloud, type) ?? [cloud]).some(name => out.includes(name))) {
       out.push(cloud);
     }
   }

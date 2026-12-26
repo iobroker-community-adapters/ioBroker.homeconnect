@@ -16,7 +16,7 @@ import { boundShown, presentationFor, shownUnit, toShown } from "./value-units";
 import { isSwitchKey, switchRole, switchState } from "./switch-values";
 import { isRunValueKey, runValueChannel } from "./run-values";
 import { layoutChannel } from "./tree-layout";
-import { isPartValueLeftOut, lookUp, PART_NAMES, partValue } from "./numbered-parts";
+import { cavityEvent, isPartValueLeftOut, lookUp, PART_NAMES, partValue } from "./numbered-parts";
 
 /**
  * Where a state's display name came from — decides whether a later label may
@@ -326,7 +326,7 @@ export function partText(folder: string, number: string): ioBroker.StringOrTrans
  * The display name and the explanation for a BSH-keyed state. A value of a numbered part carries its part in the name:
  * an appliance has two zones with a power level each, and an operation state of its own next to theirs — two datapoints
  * of one appliance never share a name. It is the number and not the position: the position comes later than the value,
- * can be missing, and two zones can have the same.
+ * can be missing, and two zones can have the same. An event of one cavity carries the cavity the same way.
  *
  * @param key the fully-qualified BSH key
  * @param apiName the item's `name` off the wire, if any
@@ -339,7 +339,7 @@ function itemLabel(
   id: string,
 ): { name: ioBroker.StringOrTranslated; nameSource: NameSource; desc: ioBroker.StringOrTranslated | undefined } {
   const label = valueNameOf(key, apiName, id);
-  const part = partValue(key);
+  const part = partValue(key) ?? cavityEvent(key);
   return part ? { ...label, name: namedInPart(partText(part.folder, part.number), label.name) } : label;
 }
 
