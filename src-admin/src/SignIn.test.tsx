@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type React from "react";
 import { I18n } from "@iobroker/gui-components";
 import type { ConfigGenericProps } from "@iobroker/json-config";
@@ -356,7 +356,12 @@ describe("SignIn — 2026-09-26: the code, the refusal and the sign-in actions",
     const panel = makePanel(socket);
     await panel.runAction("requestSignIn");
     expect(socket.sendTo).toHaveBeenCalledWith("homeconnect.0", "requestSignIn", {});
-    expect(panel.setState).toHaveBeenCalledWith({ acting: true, actionResult: null, confirmReset: false });
+    expect(panel.setState).toHaveBeenCalledWith({
+      acting: true,
+      actionResult: null,
+      confirmReset: false,
+      actionOf: "signIn",
+    });
     expect(panel.setState).toHaveBeenCalledWith({
       actionResult: { ok: true, text: "A new sign-in link was requested." },
     });
@@ -399,5 +404,118 @@ describe("SignIn — 2026-09-26: the code, the refusal and the sign-in actions",
     await action;
     expect(panel.setState).toHaveBeenCalledWith({ actionResult: { ok: false, text: I18n.t("hc_noAnswer") } });
     expect(panel.setState).toHaveBeenLastCalledWith({ acting: false });
+  });
+});
+
+describe("SignIn — 2026-12-26: every button has its answer beside it", () => {
+  const ANSWER = "The adapter's answer.";
+  type Listener = (id: string, state: { val: unknown }) => void;
+
+  /**
+   * The panel as the settings page mounts it.
+   *
+   * @param accessMode the access the settings choose
+   * @param states the sign-in states by their id below the instance
+   * @returns a writer for the sign-in states the panel follows, and a press on one of its buttons
+   */
+  async function mounted(
+    accessMode: string,
+    states: Record<string, unknown> = {},
+  ): Promise<{ write: (id: string, val: unknown) => Promise<void>; press: (id: string) => Promise<void> }> {
+    const listeners = new Map<string, Listener>();
+    const socket = {
+      getState: (id: string) => Promise.resolve({ val: states[id.replace("homeconnect.0.", "")] ?? "" }),
+      subscribeState: (id: string, listener: Listener) => {
+        listeners.set(id, listener);
+        return Promise.resolve();
+      },
+      unsubscribeState: (id: string) => void listeners.delete(id),
+      sendTo: () => Promise.resolve({ error: ANSWER }),
+    };
+    const landed = (change: () => void): Promise<void> =>
+      act(async () => {
+        change();
+        await new Promise(resolve => setTimeout(resolve, 5));
+      });
+    const props = {
+      oContext: { adapterName: "homeconnect", instance: 0, socket },
+      schema: {},
+      data: { accessMode },
+      attr: "_signin",
+      themeType: "light",
+      alive: true,
+    } as unknown as ConfigGenericProps;
+    render(<SignIn {...props} />);
+    await screen.findByTestId("hc-signin");
+    await landed(() => undefined);
+    return {
+      write: (id, val) => landed(() => listeners.get(`homeconnect.0.${id}`)?.(id, { val })),
+      press: id => landed(() => void fireEvent.click(screen.getByTestId(id))),
+    };
+  }
+
+  /** The panel's two areas: the sign-in with its steps above, the connection test and the reset below. */
+  const area = (): "sign-in" | "actions" | undefined => {
+    const answer = screen.getByText(ANSWER);
+    if (screen.getByTestId("hc-status").contains(answer)) {
+      return "sign-in";
+    }
+    return screen.getByTestId("hc-test-connection").parentElement?.parentElement?.contains(answer)
+      ? "actions"
+      : undefined;
+  };
+
+  it("the link of the developer access", async () => {
+    const { press } = await mounted("api");
+    await press("hc-request-link");
+    expect(area()).toBe("sign-in");
+  });
+
+  it("the page of the app access", async () => {
+    const { press } = await mounted("app");
+    await press("hc-app-open");
+    expect(area()).toBe("sign-in");
+  });
+
+  it("the finish of the app access", async () => {
+    const { press } = await mounted("app", { "auth.verificationUrl": APP_LINK });
+    const input = screen.getByTestId("hc-app-paste").querySelector("input");
+    fireEvent.change(input!, { target: { value: "https://qr.home-connect.com/authorize/prod/?code=abc" } });
+    await press("hc-app-finish");
+    expect(area()).toBe("sign-in");
+  });
+
+  it("the connection test", async () => {
+    const { press } = await mounted("api");
+    await press("hc-test-connection");
+    expect(area()).toBe("actions");
+  });
+
+  it("the reset", async () => {
+    const { press } = await mounted("api");
+    await press("hc-reset");
+    await press("hc-reset-yes");
+    expect(area()).toBe("actions");
+  });
+
+  it("an answer stays in its place when the sign-in state moves on and the pressed button goes", async () => {
+    const { press, write } = await mounted("api");
+    await press("hc-request-link");
+    await write("auth.verificationUrl", "https://verify.example/?user_code=ABCD-1234");
+    expect(screen.queryByTestId("hc-request-link")).toBeNull();
+    expect(area()).toBe("sign-in");
+    await write("auth.signedIn", true);
+    expect(area()).toBe("sign-in");
+    await write("info.connection", true);
+    expect(area()).toBe("sign-in");
+  });
+
+  it("a second answer takes the place of the first: one action, one answer", async () => {
+    const { press } = await mounted("api");
+    await press("hc-request-link");
+    await press("hc-reset");
+    await press("hc-reset-yes");
+    expect(screen.getAllByText(ANSWER)).toHaveLength(1);
+    expect(area()).toBe("actions");
   });
 });

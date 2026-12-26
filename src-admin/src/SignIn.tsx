@@ -37,6 +37,8 @@ interface SignInState extends ConfigGenericState {
   confirmReset: boolean;
   /** The last sign-in action's answer — the adapter's own words. */
   actionResult: { ok: boolean; text: string } | null;
+  /** Which part of the panel the last sign-in action was pressed in — its answer stands there. */
+  actionOf: "signIn" | "reset";
   /** The app access: what the user pasted so far (a draft of the panel's own — no setting, never saved). */
   pasted: string;
 }
@@ -86,8 +88,10 @@ export function isRefusal(text: string): boolean {
  *
  * The app access (beta, setting `accessMode: "app"`): without an open sign-in page a button asks the adapter for
  * one (`appSignInLink`) and opens it in a new tab; with one open, the page as a link, a field for the address the
- * sign-in ended on and a button that hands it to the adapter (`appSignInComplete` with `{ address }`). The adapter's
- * answer stands below, word for word.
+ * sign-in ended on and a button that hands it to the adapter (`appSignInComplete` with `{ address }`).
+ *
+ * The adapter's answer stands word for word beside the button that was pressed, and stays there when the sign-in state
+ * moves on and that button goes.
  */
 export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInState> {
   private urlId = "";
@@ -113,6 +117,7 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
       acting: false,
       confirmReset: false,
       actionResult: null,
+      actionOf: "signIn",
       pasted: "",
     };
   }
@@ -257,7 +262,8 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
    * @param command `requestSignIn` or `resetLogin`
    */
   private async runAction(command: "requestSignIn" | "resetLogin"): Promise<void> {
-    this.setState({ acting: true, actionResult: null, confirmReset: false });
+    const actionOf = command === "resetLogin" ? "reset" : "signIn";
+    this.setState({ acting: true, actionResult: null, confirmReset: false, actionOf });
     const result = await this.ask(command);
     if (this.unmounted) {
       return;
@@ -271,7 +277,7 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
    * the panel (a browser that blocks the tab leaves the user that link); the new tab gets no handle on the admin.
    */
   private async openAppPage(): Promise<void> {
-    this.setState({ acting: true, actionResult: null, confirmReset: false });
+    this.setState({ acting: true, actionResult: null, confirmReset: false, actionOf: "signIn" });
     const result = await this.ask("appSignInLink");
     if (this.unmounted) {
       return;
@@ -290,7 +296,7 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
 
   /** The app access: hand the pasted address to the adapter; a sign-in that worked empties the field. */
   private async finishAppSignIn(): Promise<void> {
-    this.setState({ acting: true, actionResult: null, confirmReset: false });
+    this.setState({ acting: true, actionResult: null, confirmReset: false, actionOf: "signIn" });
     const result = await this.ask("appSignInComplete", { address: this.state.pasted });
     if (this.unmounted) {
       return;
@@ -475,6 +481,27 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
     );
   }
 
+  /**
+   * The answer to the last sign-in action, in the part of the panel it was pressed in.
+   *
+   * @param of the part being drawn
+   * @returns the answer, or null when it belongs to the other part or there is none
+   */
+  private renderActionResult(of: SignInState["actionOf"]): React.JSX.Element | null {
+    const { actionResult, actionOf } = this.state;
+    if (!actionResult || actionOf !== of) {
+      return null;
+    }
+    return (
+      <Typography
+        sx={{ mt: 1, color: actionResult.ok ? "success.main" : "error.main" }}
+        data-testid="hc-action-result"
+      >
+        {actionResult.text}
+      </Typography>
+    );
+  }
+
   private renderActions(): React.JSX.Element {
     const alive = this.props.alive === true;
     return (
@@ -536,14 +563,7 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
             {this.state.testResult.text}
           </Typography>
         ) : null}
-        {this.state.actionResult ? (
-          <Typography
-            sx={{ mt: 1, color: this.state.actionResult.ok ? "success.main" : "error.main" }}
-            data-testid="hc-action-result"
-          >
-            {this.state.actionResult.text}
-          </Typography>
-        ) : null}
+        {this.renderActionResult("reset")}
       </Box>
     );
   }
@@ -556,7 +576,10 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
     return (
       <Box data-testid="hc-signin">
         {this.renderProblem()}
-        {this.renderStatus()}
+        <Box data-testid="hc-status">
+          {this.renderStatus()}
+          {this.renderActionResult("signIn")}
+        </Box>
         {this.renderActions()}
       </Box>
     );
