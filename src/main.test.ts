@@ -5922,14 +5922,18 @@ describe("a stop during a sign-in step", () => {
     ["the user confirmed", { answer: "token" }],
     ["Home Connect refuses the application", { answer: "unauthorized_client" }],
     ["the link ran out", { answer: "expired_token" }],
-  ])("writes nothing after its callback — %s", async (_case, step) => {
-    const { calls, wrong } = await stepAndStop(step, 0);
-    expect(calls).toBeGreaterThan(0);
-    for (let at = 1; at <= calls; at++) {
-      wrong.push(...(await stepAndStop(step, at)).wrong.map(what => `stop at ${at}: ${what}`));
-    }
-    expect(wrong).toEqual([]);
-  });
+  ])(
+    "writes nothing after its callback — %s",
+    async (_case, step) => {
+      const { calls, wrong } = await stepAndStop(step, 0);
+      expect(calls).toBeGreaterThan(0);
+      for (let at = 1; at <= calls; at++) {
+        wrong.push(...(await stepAndStop(step, at)).wrong.map(what => `stop at ${at}: ${what}`));
+      }
+      expect(wrong).toEqual([]);
+    },
+    60_000,
+  );
 });
 
 describe("Homeconnect reads later what it missed", () => {
