@@ -258,20 +258,35 @@ describe("H-15 a numbered part of an appliance has a folder of its own in the ch
   });
 
   it("puts a second cavity in a folder of its own", async () => {
-    const { below } = await built("Oven", [{ key: "Cooking.Oven.Status.Cavity.002.CurrentTemperature", value: 80 }]);
-    expect(below("cavities")).toEqual(["002", "002.currentTemperature"]);
+    const { below } = await built("Oven", [
+      { key: "Cooking.Oven.Status.Cavity.002.CurrentTemperature", value: 80 },
+      { key: "Cooking.Oven.Status.Cavity.002.DoorState", value: "BSH.Common.EnumType.DoorState.Closed" },
+    ]);
+    expect(below("cavities")).toEqual(["002", "002.currentTemperature", "002.doorState"]);
   });
 
   it("puts the presets of a refrigerator in folders of their own", async () => {
-    const preset = { key: "Refrigeration.Common.Setting.Preset.003.Name", value: "Fish" };
-    const { below } = await built("Refrigerator", [], [preset]);
-    expect(below("presets")).toEqual(["003", "003.name"]);
+    const { below } = await built(
+      "Refrigerator",
+      [],
+      [
+        { key: "Refrigeration.Common.Setting.Preset.003.Name", value: "Fish" },
+        { key: "Refrigeration.Common.Setting.Preset.003.Humidity", value: 80 },
+      ],
+    );
+    expect(below("presets")).toEqual(["003", "003.humidity", "003.name"]);
   });
 
   it("puts scheduled tasks in folders of their own", async () => {
-    const task = { key: "BSH.Common.Setting.ScheduledTask.001.Enabled", value: true };
-    const { below } = await built("CleaningRobot", [], [task]);
-    expect(below("scheduledTasks")).toEqual(["001", "001.enabled"]);
+    const { below } = await built(
+      "CleaningRobot",
+      [],
+      [
+        { key: "BSH.Common.Setting.ScheduledTask.001.Name", value: "Kitchen" },
+        { key: "BSH.Common.Setting.ScheduledTask.001.Enabled", value: true },
+      ],
+    );
+    expect(below("scheduledTasks")).toEqual(["001", "001.enabled", "001.name"]);
   });
 
   it("names the folder by the position of the part", async () => {

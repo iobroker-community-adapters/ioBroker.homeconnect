@@ -17,8 +17,6 @@ vi.mock("@iobroker/adapter-core", async () => {
   class Adapter extends FakeAdapter {
     constructor(options: object) {
       super({ ...options, name: "homeconnect", config: installation.config, objects: installation.objects });
-      // The stand-in's own record of sent messages hides the adapter's method of the same name.
-      Reflect.deleteProperty(this, "sent");
     }
   }
   return {

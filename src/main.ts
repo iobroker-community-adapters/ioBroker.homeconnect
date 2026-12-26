@@ -712,7 +712,7 @@ class Homeconnect extends utils.Adapter {
         body: { error: "network_error", error_description: "the adapter is shutting down" },
       };
     }
-    const res = await this.sent(place, postForm(DEFAULT_BASE_URL, path, form));
+    const res = await this.tracked(place, postForm(DEFAULT_BASE_URL, path, form));
     // the body carries the tokens — the report gets the status and the OAuth code only
     const code = isRecord(res.body) && typeof res.body.error === "string" ? res.body.error : undefined;
     this.recorder.token(path, res.status, code);
@@ -2011,13 +2011,13 @@ class Homeconnect extends utils.Adapter {
     if (!place) {
       return undefined;
     }
-    const res = await this.sent(place, send(token));
+    const res = await this.tracked(place, send(token));
     const fresh = res.status === 401 ? await this.tokenAfter401(token) : undefined;
     if (!fresh) {
       return res;
     }
     const again = await this.spaceRequests(kind, call);
-    return again ? this.sent(again, send(fresh)) : undefined;
+    return again ? this.tracked(again, send(fresh)) : undefined;
   }
 
   /**
@@ -2117,7 +2117,7 @@ class Homeconnect extends utils.Adapter {
         this.giveBack(place);
         return { status: 0 };
       }
-      return this.sent<{ status: number; data?: unknown; answeredAt?: number; answeredStatus?: number }>(
+      return this.tracked<{ status: number; data?: unknown; answeredAt?: number; answeredStatus?: number }>(
         place,
         binary ? getAccountBytes(url, token) : getAccountJson(url, token, this.acceptLanguage()),
         host,
@@ -2210,7 +2210,7 @@ class Homeconnect extends utils.Adapter {
    * @param host the host it goes to
    * @returns the same call
    */
-  private sent<
+  private tracked<
     T extends {
       answeredAt?: number;
       answeredStatus?: number;
@@ -2285,7 +2285,7 @@ class Homeconnect extends utils.Adapter {
   }
 
   /**
-   * The event stream's view of a place: it stamps the connect's send and answer itself ({@link sent} for a transport
+   * The event stream's view of a place: it stamps the connect's send and answer itself ({@link tracked} for a transport
    * that calls fetch on its own). The stream stays open as one of Home Connect's event monitoring channels until it
    * ends.
    *

@@ -6,11 +6,11 @@
 // BSH, and has nothing to do with the users' individual accounts". 2026-11-10 10:50: "Yes, change H-11 like this".
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeAdapter } from "../lib/adapter-fake";
+import { appAuthorizeUrl } from "../lib/app-client";
 
-/** What the adapter answered the settings panel. */
-const answers: unknown[] = vi.hoisted(() => []);
 /** The installation the next adapter starts on. */
 const installation: Record<"config" | "objects", Record<string, unknown>> = vi.hoisted(() => ({
   config: {},
@@ -24,12 +24,6 @@ vi.mock("@iobroker/adapter-core", async () => {
   class Adapter extends FakeAdapter {
     constructor(options: object) {
       super({ ...options, name: "homeconnect", config: installation.config, objects: installation.objects });
-      // The stand-in's own record of sent messages hides the adapter's method of the same name.
-      Reflect.deleteProperty(this, "sent");
-    }
-    // The answer the settings panel gets.
-    sendTo(_to: string, _command: string, answer: unknown): void {
-      answers.push(answer);
     }
   }
   return {
@@ -62,12 +56,32 @@ const APP_CLIENT = "9B75AC9EC512F36C84256AC47D813E2C1DD0D6520DF774B020E1E6E2EB29
 /** The Client ID a user created in the developer portal. */
 const OWN_CLIENT = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF";
 
+/** One element of the settings page. */
+interface PageItem {
+  href?: string;
+  hidden?: string;
+  items?: Record<string, PageItem>;
+}
+
+/**
+ * The addresses the settings page links to.
+ *
+ * @param item the page or a part of it
+ * @param data the settings the page shows
+ * @returns the addresses of the links a user sees with these settings
+ */
+const linksShown = (item: PageItem, data: Record<string, unknown>): string[] => {
+  if (item.hidden !== undefined && runInNewContext(item.hidden, { data }) === true) {
+    return [];
+  }
+  return [item.href ?? [], ...Object.values(item.items ?? {}).map(part => linksShown(part, data))].flat();
+};
+
 describe("H-11 the user's own Client ID in the developer access, the app's public client in the app access", () => {
   /** The Client ID of every request that went out. */
   const asked: Array<string | null> = [];
   beforeEach(() => {
     asked.length = 0;
-    answers.length = 0;
     installation.objects = {};
     vi.stubGlobal("fetch", (_url: unknown, init?: { body?: string }) => {
       asked.push(new URLSearchParams(init?.body).get("client_id"));
@@ -81,6 +95,11 @@ describe("H-11 the user's own Client ID in the developer access, the app's publi
     await new Homeconnect().emit("ready");
     await settle();
     expect(asked).toEqual([OWN_CLIENT]);
+  });
+
+  it("developer access: the settings lead to the portal, where users create their own Client ID", () => {
+    const page = JSON.parse(readFileSync(join(process.cwd(), "admin/jsonConfig.json"), "utf8")) as PageItem;
+    expect(linksShown(page, { accessMode: "api" })).toContain("https://developer.home-connect.com/applications/add");
   });
 
   it("developer access: has no Client ID of the adapter to fall back on", async () => {
@@ -99,20 +118,18 @@ describe("H-11 the user's own Client ID in the developer access, the app's publi
     expect(asked).toEqual([]);
   });
 
+  it("app access: opens the sign-in page with the public client of the Home Connect app", () => {
+    const link = appAuthorizeUrl("https://api.home-connect.com", "verifier", "state", "nonce");
+    expect(new URL(link).searchParams.get("client_id")).toBe(APP_CLIENT);
+  });
+
   it("app access: signs in with the public client of the Home Connect app", async () => {
     installation.config = { accessMode: "app", clientID: OWN_CLIENT, clientSecret: "" };
     const adapter = new Homeconnect();
     await adapter.emit("ready");
-    await adapter.emit("message", { command: "appSignInLink", message: {}, from: "admin", callback: { id: 1 } });
-    const link = (answers.at(-1) as { result?: string } | undefined)?.result ?? "https://no.link";
-    expect(new URL(link).searchParams.get("client_id")).toBe(APP_CLIENT);
+    await adapter.emit("message", { command: "appSignInLink", message: {}, from: "admin" });
     const address = "hcauth://auth/prod?code=THE-CODE";
-    await adapter.emit("message", {
-      command: "appSignInComplete",
-      message: { address },
-      from: "admin",
-      callback: { id: 2 },
-    });
+    await adapter.emit("message", { command: "appSignInComplete", message: { address }, from: "admin" });
     expect(asked).toEqual([APP_CLIENT]);
   });
 });
