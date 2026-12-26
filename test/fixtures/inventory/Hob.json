@@ -52,8 +52,7 @@
     },
     {
       "key": "BSH.Common.Status.StopWatchTime",
-      "value": 0,
-      "unit": "seconds"
+      "value": 0
     },
     {
       "key": "BSH.Common.Status.StopWatchState",
@@ -129,12 +128,11 @@
     },
     {
       "key": "Cooking.Hob.Status.Zone.500.Duration",
-      "value": 0,
-      "unit": "seconds"
+      "value": 0
     },
     {
       "key": "Cooking.Hob.Status.Zone.500.ElapsedProgramTime",
-      "value": 0,
+      "value": 1211,
       "unit": "seconds"
     },
     {
@@ -155,13 +153,11 @@
     },
     {
       "key": "Cooking.Hob.Status.Zone.500.CurrentTemperature",
-      "value": 0,
-      "unit": "°C"
+      "value": 0
     },
     {
       "key": "Cooking.Hob.Status.Zone.500.HeatupProgress",
-      "value": 0,
-      "unit": "%"
+      "value": 0
     },
     {
       "key": "BSH.Common.Status.WiFiSignalStrength",
@@ -523,8 +519,7 @@
     },
     {
       "key": "BSH.Common.Option.CurrentStepRemainingTime",
-      "value": 0,
-      "unit": "seconds"
+      "value": 0
     },
     {
       "key": "BSH.Common.Option.ElapsedProgramTime",
@@ -612,14 +607,17 @@
     "Cooking.Hob.Status.Zone.500.RemainingProgramTime.AutoCounting": "the cloud's values of a NEFF T68YYV4C0, screenshot of 2026-11-05 in https://github.com/renaudallard/homeassistant_homeconnect/issues/1",
     "Cooking.Hob.Status.Zone.500.Position": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json, recorded at zone 200",
     "Cooking.Hob.Status.Zone.500.FryingSensorLevel": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json, recorded at zone 200",
-    "Cooking.Hob.Status.Zone.500.Duration": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json, recorded at zone 200",
-    "Cooking.Hob.Status.Zone.500.ElapsedProgramTime": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json, recorded at zone 200",
+    "Cooking.Hob.Status.Zone.500.Duration": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json, recorded at zone 200: 0, no unit recorded",
+    "Cooking.Hob.Status.Zone.500.ElapsedProgramTime": "https://github.com/chris-mc1/homeconnect_local_hass/issues/319, a Siemens EX851LYV5E read in the home network, recorded at zone 400 as 1211; the seconds are its type (timeSpan)",
     "Cooking.Hob.Status.Zone.500.ElapsedProgramTime.AutoCounting": "not recorded: the type is that of the appliance's own description (https://github.com/Asmir1975/homeconnect_direct tests/fixtures/pid775hc1e_zones.json), the value its empty one",
     "Cooking.Hob.Status.Zone.500.ActiveProgram": "not recorded: a running zone runs the program it has selected, see SelectedProgram",
     "Cooking.Hob.Status.Zone.500.BaseProgram": "not recorded: a running zone runs the program it has selected, see SelectedProgram",
     "Cooking.Hob.Status.Zone.500.CookingSensorLevel": "not recorded: the type is that of the appliance's own description (https://github.com/Asmir1975/homeconnect_direct tests/fixtures/pid775hc1e_zones.json), the value its empty one",
-    "Cooking.Hob.Status.Zone.500.CurrentTemperature": "not recorded: the type is that of the appliance's own description (https://github.com/Asmir1975/homeconnect_direct tests/fixtures/pid775hc1e_zones.json), the value its empty one",
-    "Cooking.Hob.Status.Zone.500.HeatupProgress": "not recorded: the type is that of the appliance's own description (https://github.com/Asmir1975/homeconnect_direct tests/fixtures/pid775hc1e_zones.json), the value its empty one",
-    "BSH.Common.Status.WiFiSignalStrength": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json"
+    "Cooking.Hob.Status.Zone.500.CurrentTemperature": "https://github.com/fabioscarparo/bosch-homeconnect-cards/issues/6 hob_left_center_active.json, a NEFF T69YYV4C0 read in the home network: 0, no unit recorded",
+    "Cooking.Hob.Status.Zone.500.HeatupProgress": "https://github.com/fabioscarparo/bosch-homeconnect-cards/issues/6 hob_left_center_active.json, a NEFF T69YYV4C0 read in the home network: 0, no unit recorded",
+    "BSH.Common.Status.WiFiSignalStrength": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json",
+    "BSH.Common.Option.CurrentStepRemainingTime": "not recorded: the type is that of an appliance's own description (openHAB binding homeconnectdirect, test data BOSCH-MCC9555DWC), the value its empty one",
+    "BSH.Common.Status.StopWatchTime": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json: 0, no unit recorded",
+    "BSH.Common.Status.StopWatchState": "https://github.com/Asmir1975/homeconnect_direct tests/fixtures/ex851lyv5e_hob.json"
   }
 }

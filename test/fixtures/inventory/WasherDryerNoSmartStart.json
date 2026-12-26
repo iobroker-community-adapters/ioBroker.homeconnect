@@ -1,0 +1,261 @@
+{
+  "type": "WasherDryer",
+  "recorded": "A real washer-dryer that is ready with a program selected and names no Smart Start option, diagnostics report of 2026-12-16. Left out: its settings, counters and program records, 17 of its 18 programs, and the texts in the language of the account.",
+  "status": [
+    {
+      "key": "BSH.Common.Status.DoorState",
+      "value": "BSH.Common.EnumType.DoorState.Closed"
+    },
+    {
+      "key": "BSH.Common.Status.LocalControlActive",
+      "value": false
+    },
+    {
+      "key": "BSH.Common.Status.OperationState",
+      "value": "BSH.Common.EnumType.OperationState.Ready"
+    },
+    {
+      "key": "BSH.Common.Status.RemoteControlActive",
+      "value": true
+    },
+    {
+      "key": "BSH.Common.Status.RemoteControlStartAllowed",
+      "value": false
+    }
+  ],
+  "settings": [],
+  "programs": ["LaundryCare.WasherDryer.Program.Cotton.Eco4060"],
+  "programOptions": [
+    {
+      "key": "BSH.Common.Option.FinishInRelative",
+      "type": "Int",
+      "constraints": {
+        "min": 0,
+        "max": 86400,
+        "stepsize": 60,
+        "default": 0
+      },
+      "unit": "seconds"
+    },
+    {
+      "key": "LaundryCare.Common.Option.SilentMode",
+      "type": "Boolean",
+      "constraints": {
+        "default": false,
+        "liveupdate": true
+      }
+    },
+    {
+      "key": "LaundryCare.Washer.Option.IDos1Active",
+      "type": "Boolean"
+    },
+    {
+      "key": "LaundryCare.Washer.Option.IDos2Active",
+      "type": "Boolean"
+    },
+    {
+      "key": "LaundryCare.Washer.Option.LessIroning",
+      "type": "Boolean",
+      "constraints": {
+        "default": false,
+        "liveupdate": true
+      }
+    },
+    {
+      "key": "LaundryCare.Washer.Option.MultipleSoak",
+      "type": "LaundryCare.Washer.EnumType.MultipleSoak",
+      "constraints": {
+        "allowedvalues": [
+          "LaundryCare.Washer.EnumType.MultipleSoak.Off",
+          "LaundryCare.Washer.EnumType.MultipleSoak.Plus1",
+          "LaundryCare.Washer.EnumType.MultipleSoak.Plus2",
+          "LaundryCare.Washer.EnumType.MultipleSoak.Plus3"
+        ],
+        "default": "LaundryCare.Washer.EnumType.MultipleSoak.Off",
+        "liveupdate": true
+      }
+    },
+    {
+      "key": "LaundryCare.Washer.Option.Prewash",
+      "type": "Boolean",
+      "constraints": {
+        "default": false,
+        "liveupdate": true
+      }
+    },
+    {
+      "key": "LaundryCare.Washer.Option.RinseHold",
+      "type": "Boolean",
+      "constraints": {
+        "default": false,
+        "liveupdate": true
+      }
+    },
+    {
+      "key": "LaundryCare.Washer.Option.RinsePlus",
+      "type": "LaundryCare.Washer.EnumType.RinsePlus",
+      "constraints": {
+        "allowedvalues": [
+          "LaundryCare.Washer.EnumType.RinsePlus.Off",
+          "LaundryCare.Washer.EnumType.RinsePlus.Plus1",
+          "LaundryCare.Washer.EnumType.RinsePlus.Plus2",
+          "LaundryCare.Washer.EnumType.RinsePlus.Plus3"
+        ],
+        "default": "LaundryCare.Washer.EnumType.RinsePlus.Off",
+        "liveupdate": true
+      }
+    },
+    {
+      "key": "LaundryCare.Washer.Option.SpinSpeed",
+      "type": "LaundryCare.Washer.EnumType.SpinSpeed",
+      "constraints": {
+        "allowedvalues": [
+          "LaundryCare.Washer.EnumType.SpinSpeed.RPM400",
+          "LaundryCare.Washer.EnumType.SpinSpeed.RPM600",
+          "LaundryCare.Washer.EnumType.SpinSpeed.RPM700",
+          "LaundryCare.Washer.EnumType.SpinSpeed.RPM800",
+          "LaundryCare.Washer.EnumType.SpinSpeed.RPM900",
+          "LaundryCare.Washer.EnumType.SpinSpeed.RPM1000",
+          "LaundryCare.Washer.EnumType.SpinSpeed.RPM1200",
+          "LaundryCare.Washer.EnumType.SpinSpeed.RPM1400"
+        ],
+        "default": "LaundryCare.Washer.EnumType.SpinSpeed.RPM1400",
+        "liveupdate": true
+      }
+    },
+    {
+      "key": "LaundryCare.Washer.Option.Stains",
+      "type": "LaundryCare.Washer.EnumType.Stains",
+      "constraints": {
+        "allowedvalues": [
+          "LaundryCare.Washer.EnumType.Stains.Off",
+          "LaundryCare.Washer.EnumType.Stains.BabyFood",
+          "LaundryCare.Washer.EnumType.Stains.Blood",
+          "LaundryCare.Washer.EnumType.Stains.Egg",
+          "LaundryCare.Washer.EnumType.Stains.Mud",
+          "LaundryCare.Washer.EnumType.Stains.Grass",
+          "LaundryCare.Washer.EnumType.Stains.Coffee",
+          "LaundryCare.Washer.EnumType.Stains.Cosmetics",
+          "LaundryCare.Washer.EnumType.Stains.RedWine",
+          "LaundryCare.Washer.EnumType.Stains.Chocolate",
+          "LaundryCare.Washer.EnumType.Stains.Perspiration",
+          "LaundryCare.Washer.EnumType.Stains.Socks",
+          "LaundryCare.Washer.EnumType.Stains.ButterOil",
+          "LaundryCare.Washer.EnumType.Stains.Tea",
+          "LaundryCare.Washer.EnumType.Stains.TomatoSauce",
+          "LaundryCare.Washer.EnumType.Stains.Strawberry",
+          "LaundryCare.Washer.EnumType.Stains.Orange"
+        ],
+        "default": "LaundryCare.Washer.EnumType.Stains.Off",
+        "liveupdate": true
+      }
+    },
+    {
+      "key": "LaundryCare.Washer.Option.WaterPlus",
+      "type": "Boolean",
+      "constraints": {
+        "default": false,
+        "liveupdate": true
+      }
+    },
+    {
+      "key": "LaundryCare.WasherDryer.Option.LowTemperatureHygiene",
+      "type": "Boolean",
+      "constraints": {
+        "default": false,
+        "liveupdate": true
+      }
+    },
+    {
+      "key": "LaundryCare.WasherDryer.Option.ProgramMode",
+      "type": "LaundryCare.WasherDryer.EnumType.ProgramMode",
+      "constraints": {
+        "allowedvalues": [
+          "LaundryCare.WasherDryer.EnumType.ProgramMode.Washing",
+          "LaundryCare.WasherDryer.EnumType.ProgramMode.WashingAndDrying",
+          "LaundryCare.WasherDryer.EnumType.ProgramMode.Drying"
+        ],
+        "default": "LaundryCare.WasherDryer.EnumType.ProgramMode.Washing",
+        "liveupdate": true
+      }
+    }
+  ],
+  "commands": [],
+  "selectedOptions": [
+    {
+      "key": "BSH.Common.Option.FinishInRelative",
+      "value": 14160,
+      "unit": "seconds"
+    },
+    {
+      "key": "BSH.Common.Option.EstimatedTotalProgramTime",
+      "value": 14160,
+      "unit": "seconds"
+    },
+    {
+      "key": "BSH.Common.Option.RemainingProgramTimeIsEstimated",
+      "value": true
+    },
+    {
+      "key": "LaundryCare.Common.Option.LoadRecommendation",
+      "value": 10500,
+      "unit": "gram"
+    },
+    {
+      "key": "LaundryCare.Common.Option.SilentMode",
+      "value": false
+    },
+    {
+      "key": "LaundryCare.Washer.Option.IDos1Active",
+      "value": true
+    },
+    {
+      "key": "LaundryCare.Washer.Option.IDos2Active",
+      "value": true
+    },
+    {
+      "key": "LaundryCare.Washer.Option.LessIroning",
+      "value": false
+    },
+    {
+      "key": "LaundryCare.Washer.Option.MultipleSoak",
+      "value": "LaundryCare.Washer.EnumType.MultipleSoak.Off"
+    },
+    {
+      "key": "LaundryCare.Washer.Option.Prewash",
+      "value": false
+    },
+    {
+      "key": "LaundryCare.Washer.Option.RinseHold",
+      "value": false
+    },
+    {
+      "key": "LaundryCare.Washer.Option.RinsePlus",
+      "value": "LaundryCare.Washer.EnumType.RinsePlus.Off"
+    },
+    {
+      "key": "LaundryCare.Washer.Option.SpinSpeed",
+      "value": "LaundryCare.Washer.EnumType.SpinSpeed.RPM1400"
+    },
+    {
+      "key": "LaundryCare.Washer.Option.Stains",
+      "value": "LaundryCare.Washer.EnumType.Stains.Off"
+    },
+    {
+      "key": "LaundryCare.Washer.Option.Temperature",
+      "value": "LaundryCare.Washer.EnumType.Temperature.Auto"
+    },
+    {
+      "key": "LaundryCare.Washer.Option.WaterPlus",
+      "value": false
+    },
+    {
+      "key": "LaundryCare.WasherDryer.Option.LowTemperatureHygiene",
+      "value": false
+    },
+    {
+      "key": "LaundryCare.WasherDryer.Option.ProgramMode",
+      "value": "LaundryCare.WasherDryer.EnumType.ProgramMode.Washing"
+    }
+  ]
+}

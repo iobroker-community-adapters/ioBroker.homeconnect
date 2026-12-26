@@ -550,8 +550,7 @@
     },
     {
       "key": "BSH.Common.Option.CurrentStepRemainingTime",
-      "value": 0,
-      "unit": "seconds"
+      "value": 0
     },
     {
       "key": "BSH.Common.Option.ElapsedProgramTime",
@@ -640,5 +639,8 @@
       "value": 1800,
       "unit": "seconds"
     }
-  ]
+  ],
+  "sources": {
+    "BSH.Common.Option.CurrentStepRemainingTime": "not recorded: the type is that of an appliance's own description (openHAB binding homeconnectdirect, test data BOSCH-MCC9555DWC), the value its empty one"
+  }
 }

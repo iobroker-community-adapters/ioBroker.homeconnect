@@ -35,17 +35,17 @@
     "type": "state",
     "common": {
       "name": {
-        "de": "Name",
-        "en": "Name",
-        "es": "Nombre",
-        "fr": "Nom",
-        "it": "Nome",
-        "nl": "Naam",
-        "pl": "Nazwa",
-        "pt": "Nome",
-        "ru": "Название",
-        "uk": "Назва",
-        "zh-cn": "名称"
+        "de": "App-Favorit Fixture favourite: Name",
+        "en": "App favourite Fixture favourite: Name",
+        "es": "Favorito de la app Fixture favourite: Nombre",
+        "fr": "Favori de l'application Fixture favourite: Nom",
+        "it": "Preferito dell'app Fixture favourite: Nome",
+        "nl": "App-favoriet Fixture favourite: Naam",
+        "pl": "Ulubiony aplikacji Fixture favourite: Nazwa",
+        "pt": "Favorito da aplicação Fixture favourite: Nome",
+        "ru": "Избранное приложения Fixture favourite: Название",
+        "uk": "Обране застосунку Fixture favourite: Назва",
+        "zh-cn": "应用收藏 Fixture favourite: 名称"
       },
       "desc": {
         "de": "Der Name, den der Favorit in der Home-Connect-App hat.",
@@ -74,17 +74,17 @@
     "type": "state",
     "common": {
       "name": {
-        "de": "Starten",
-        "en": "Start",
-        "es": "Iniciar",
-        "fr": "Démarrer",
-        "it": "Avvia",
-        "nl": "Starten",
-        "pl": "Uruchom",
-        "pt": "Iniciar",
-        "ru": "Запустить",
-        "uk": "Запустити",
-        "zh-cn": "启动"
+        "de": "App-Favorit Fixture favourite: Starten",
+        "en": "App favourite Fixture favourite: Start",
+        "es": "Favorito de la app Fixture favourite: Iniciar",
+        "fr": "Favori de l'application Fixture favourite: Démarrer",
+        "it": "Preferito dell'app Fixture favourite: Avvia",
+        "nl": "App-favoriet Fixture favourite: Starten",
+        "pl": "Ulubiony aplikacji Fixture favourite: Uruchom",
+        "pt": "Favorito da aplicação Fixture favourite: Iniciar",
+        "ru": "Избранное приложения Fixture favourite: Запустить",
+        "uk": "Обране застосунку Fixture favourite: Запустити",
+        "zh-cn": "应用收藏 Fixture favourite: 启动"
       },
       "type": "boolean",
       "role": "button",
@@ -449,7 +449,7 @@
     },
     "_id": "homeconnect.0.hcfixoven-0001.camera.insidePictureTime"
   },
-  "homeconnect.0.hcfixwasherdryer-0001.programs.recommendedStart": {
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs.recommendedStart": {
     "type": "state",
     "common": {
       "name": {
@@ -486,6 +486,6 @@
     "native": {
       "nameSource": "i18n"
     },
-    "_id": "homeconnect.0.hcfixwasherdryer-0001.programs.recommendedStart"
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs.recommendedStart"
   }
 }

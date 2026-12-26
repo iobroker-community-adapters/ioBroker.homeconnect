@@ -927,7 +927,7 @@ class Homeconnect extends utils.Adapter {
       openMove: id => this.openMove(id),
       apiGet: path => this.apiGet(path),
       errorBudgetLeft: () => this.errorBudgetLeft(Date.now()),
-      apiWrite: req => this.apiWrite(req),
+      apiWrite: (req, goesOnFrom) => this.apiWrite(req, goesOnFrom),
       services: () => this.accountServices,
       writeOwnFile: (name, data) => this.writeOwnFile(name, data),
       // `fileExists` answers for a file only, never for a folder (js-controller 7.2.5, both object databases), so the
@@ -1864,9 +1864,10 @@ class Homeconnect extends utils.Adapter {
    * user action — it gets a visible (deduped) log line.
    *
    * @param req the resolved request
+   * @param goesOnFrom the one error key the caller goes on from with another request: no command is lost, no warning
    * @returns the JSON result, or undefined if not signed in / paused
    */
-  private async apiWrite(req: WriteRequest): Promise<JsonResult | undefined> {
+  private async apiWrite(req: WriteRequest, goesOnFrom?: string): Promise<JsonResult | undefined> {
     if (this.terminating) {
       return undefined;
     }
@@ -1912,6 +1913,8 @@ class Homeconnect extends utils.Adapter {
     this.record(req.method, req.path, res, req.body);
     if (res.ok) {
       this.restLog.recovered(restLogKey(source), `${source} succeeded.`);
+    } else if (res.error !== undefined && res.error === goesOnFrom) {
+      this.restLog.recovered(restLogKey(source), `${source} succeeded: ${res.error} (a normal appliance answer).`);
     } else {
       this.handleRestFailure(source, res);
     }

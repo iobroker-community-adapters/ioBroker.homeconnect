@@ -648,8 +648,7 @@
     },
     {
       "key": "BSH.Common.Option.CurrentStepRemainingTime",
-      "value": 0,
-      "unit": "seconds"
+      "value": 0
     },
     {
       "key": "BSH.Common.Option.ElapsedProgramTime",
@@ -724,6 +723,7 @@
   "sources": {
     "BSH.Common.Setting.Favorite.001.Functionality": "diagnostics report of a dishwasher, 2026-12-15",
     "BSH.Common.Setting.Favorite.001.Name": "diagnostics report of a dishwasher, 2026-12-15",
-    "BSH.Common.Setting.Favorite.001.Program": "diagnostics report of a dishwasher, 2026-12-15; the report carried PreRinse, here it is the first program of this fixture"
+    "BSH.Common.Setting.Favorite.001.Program": "diagnostics report of a dishwasher, 2026-12-15; the report carried PreRinse, here it is the first program of this fixture",
+    "BSH.Common.Option.CurrentStepRemainingTime": "not recorded: the type is that of an appliance's own description (openHAB binding homeconnectdirect, test data BOSCH-MCC9555DWC), the value its empty one"
   }
 }

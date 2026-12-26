@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ApplianceSync, type AdapterPort } from "../lib/appliance-sync";
 import { FakeAdapter } from "../lib/adapter-fake";
 import type { WriteRequest } from "../lib/command-dispatch";
-import { moveDatapoints, replaceDatapoints, type MoveResult } from "../lib/datapoint-move";
+import { moveDatapoints, replaceDatapoints, type MoveOptions, type MoveResult } from "../lib/datapoint-move";
 import type { JsonResult } from "../lib/http";
 
 // adapter-core's I18n needs a running adapter; a name is not what this guard checks.
@@ -68,7 +68,9 @@ class MemoryPort implements AdapterPort {
     return this.adapter.getForeignObjectsAsync("enum.*", "enum");
   }
   moveDatapoints(from: string, to: string, options?: { fill?: boolean }): Promise<MoveResult> {
-    return moveDatapoints(this.adapter, this.adapter.full(from), this.adapter.full(to), String, { ...options });
+    // the building block keeps its list of unfinished moves in `open`; none stays unfinished here
+    const how = { ...options, open: { keep: () => undefined } } as unknown as MoveOptions;
+    return moveDatapoints(this.adapter, this.adapter.full(from), this.adapter.full(to), String, how);
   }
   replaceDatapoints(from: string, successors: ReadonlyMap<string, readonly string[]>): Promise<number> {
     return replaceDatapoints(this.adapter, this.adapter.full(from), id => successors.get(id) ?? [], String, {});

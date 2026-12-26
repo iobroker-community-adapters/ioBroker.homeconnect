@@ -109,6 +109,10 @@ class FakePort implements AdapterPort {
   /** path → unwrapped data; absent ⇒ apiGet resolves undefined (a failure). */
   readonly getResponses = new Map<string, unknown>();
   writeResult: JsonResult | undefined = ok;
+  /** Answers for the next writes, one each; {@link writeResult} answers once they are used up. */
+  writeResults: JsonResult[] = [];
+  /** Per write the refusal the sync goes on from — main warns about every other one. */
+  goesOnFrom: (string | undefined)[] = [];
   primeDevices: Record<string, ioBroker.Object> = {};
   primeStates: Record<string, ioBroker.Object> = {};
   primeChannels: Record<string, ioBroker.Object> = {};
@@ -484,9 +488,10 @@ class FakePort implements AdapterPort {
       t.cb();
     }
   }
-  apiWrite(req: WriteRequest): Promise<JsonResult | undefined> {
+  apiWrite(req: WriteRequest, goesOnFrom?: string): Promise<JsonResult | undefined> {
     this.writes.push(req);
-    return Promise.resolve(this.writeResult);
+    this.goesOnFrom.push(goesOnFrom);
+    return Promise.resolve(this.writeResults.shift() ?? this.writeResult);
   }
 }
 
@@ -5543,6 +5548,21 @@ describe("ApplianceSync findings of the 2026-09-07 audit", () => {
       expect(port.writes.at(-1)?.body?.options).toContainEqual({ key: START, value: 1800 });
     });
 
+    for (const state of ["Run", "Pause"]) {
+      it(`never sends a start value to the running program (${state})`, async () => {
+        const { port, sync, id } = await wished();
+        notify(sync, [
+          { key: "BSH.Common.Status.OperationState", value: `BSH.Common.EnumType.OperationState.${state}` },
+          { key: "BSH.Common.Root.ActiveProgram", value: "Dishcare.Dishwasher.Program.Eco50" },
+        ]);
+        await flush();
+        port.userWrite(id, 45);
+        await sync.handleWrite(`${NS}.${id}`, 45);
+        expect(port.writes).toEqual([]);
+        expect(port.acks.get(id)).toBe(false);
+      });
+    }
+
     it("keeps the start value against the appliance's 0 until the start", async () => {
       const { port, sync, deviceId, id } = await wished();
       notify(sync, [{ key: START, value: 0, unit: "seconds" }]);
@@ -5625,6 +5645,200 @@ describe("ApplianceSync findings of the 2026-09-07 audit", () => {
       expect(port.acks.get(id)).toBe(false);
       await sync.handleWrite(`${NS}.${deviceId}.programs.start`, true);
       expect(port.writes.at(-1)?.body?.options).toContainEqual({ key: START, value: 1800 });
+    });
+  });
+
+  describe("an option while a program runs (krobi 2026-12-26: it goes to the running program)", () => {
+    const BASE = "/api/homeappliances/HA-1";
+    const VENTING = "Cooking.Common.Program.Hood.Venting";
+    const AUTOMATIC = "Cooking.Common.Program.Hood.Automatic";
+    const LEVEL = "Cooking.Common.Option.Hood.VentingLevel";
+    const COLOR = "Cooking.Common.Option.Hood.ColorTemperature";
+    const LEVELS = [1, 2, 3].map(n => `Cooking.Hood.EnumType.Stage.FanStage0${n}`);
+    const NO_PROGRAM = { status: 409, ok: false, data: undefined, error: "SDK.Error.NoProgramActive" };
+    const REFUSED = { status: 409, ok: false, data: undefined, error: "SDK.Error.InvalidOptionState" };
+    const notify = (sync: ApplianceSync, items: unknown[]): void =>
+      sync.handleStreamEvent({ event: "NOTIFY", data: JSON.stringify({ haId: "HA-1", items }), id: undefined });
+
+    /**
+     * A synced hood: the venting program has the fan level, the automatic one the colour temperature.
+     *
+     * @param state the operation state it reports
+     * @param selected the selected program (`null` = none, the hood's own answer while its fan runs)
+     * @param extra a further option of the automatic program
+     * @returns the port, the sync and the two options' ids
+     */
+    async function hood(
+      state: string,
+      selected: string | null,
+      extra?: Record<string, unknown>,
+    ): Promise<{ port: FakePort; sync: ApplianceSync; level: string; color: string }> {
+      const port = new FakePort();
+      port.getResponses.set("/api/homeappliances", {
+        homeappliances: [{ haId: "HA-1", name: "Haube", connected: true, type: "Hood", enumber: "LD88/1" }],
+      });
+      port.getResponses.set(`${BASE}/status`, {
+        status: [{ key: "BSH.Common.Status.OperationState", value: `BSH.Common.EnumType.OperationState.${state}` }],
+      });
+      port.getResponses.set(`${BASE}/settings`, { settings: [] });
+      port.getResponses.set(`${BASE}/commands`, { commands: [] });
+      port.getResponses.set(`${BASE}/programs/available`, { programs: [{ key: VENTING }, { key: AUTOMATIC }] });
+      port.getResponses.set(`${BASE}/programs/available/${VENTING}`, {
+        key: VENTING,
+        options: [{ key: LEVEL, type: "Cooking.Hood.EnumType.Stage", constraints: { allowedvalues: LEVELS } }],
+      });
+      port.getResponses.set(`${BASE}/programs/available/${AUTOMATIC}`, {
+        key: AUTOMATIC,
+        options: [{ key: COLOR, type: "Int", constraints: { min: 0, max: 100 } }, ...(extra ? [extra] : [])],
+      });
+      port.getResponses.set(`${BASE}/programs/selected`, selected === null ? null : { key: selected, options: [] });
+      port.getResponses.set(`${BASE}/programs/active`, {
+        key: VENTING,
+        options: [{ key: LEVEL, value: LEVELS[0] }],
+      });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      port.writes.length = 0;
+      port.goesOnFrom.length = 0;
+      port.getCalls.length = 0;
+      return { port, sync, level: "ld88-1.options.hoodVentingLevel", color: "ld88-1.options.hoodColorTemperature" };
+    }
+
+    /**
+     * A user writes an option.
+     *
+     * @param port the port
+     * @param sync the sync
+     * @param id the option's id
+     * @param value the value
+     */
+    async function write(port: FakePort, sync: ApplianceSync, id: string, value: ioBroker.StateValue): Promise<void> {
+      port.userWrite(id, value);
+      await sync.handleWrite(`${NS}.${id}`, value);
+    }
+
+    for (const state of ["Run", "Pause"]) {
+      it(`goes to the running program in ${state}, also when no program is selected`, async () => {
+        const { port, sync, level } = await hood(state, null);
+        await write(port, sync, level, "fanstage03");
+        expect(port.writes).toEqual([
+          { method: "PUT", path: `${BASE}/programs/active/options/${LEVEL}`, body: { key: LEVEL, value: LEVELS[2] } },
+        ]);
+      });
+    }
+
+    it("goes to the running program when the same program is selected too", async () => {
+      const { port, sync, level } = await hood("Run", VENTING);
+      await write(port, sync, level, "fanstage02");
+      expect(port.writes.map(w => w.path)).toEqual([`${BASE}/programs/active/options/${LEVEL}`]);
+    });
+
+    it("goes to the running program the stream named, not to the one read at the start", async () => {
+      const { port, sync, color } = await hood("Run", null);
+      notify(sync, [{ key: "BSH.Common.Root.ActiveProgram", value: AUTOMATIC }]);
+      await flush();
+      await write(port, sync, color, 40);
+      expect(port.writes.map(w => w.path)).toEqual([`${BASE}/programs/active/options/${COLOR}`]);
+    });
+
+    it("goes to the selected program when only that one has the option", async () => {
+      const { port, sync, color } = await hood("Run", AUTOMATIC);
+      await write(port, sync, color, 40);
+      expect(port.writes.map(w => w.path)).toEqual([`${BASE}/programs/selected/options/${COLOR}`]);
+    });
+
+    it("is not sent when neither the running nor the selected program has it", async () => {
+      const { port, sync, color } = await hood("Run", null);
+      await write(port, sync, color, 40);
+      expect(port.writes).toEqual([]);
+    });
+
+    for (const state of ["Ready", "Finished", "DelayedStart"]) {
+      it(`goes to the selected program in ${state}`, async () => {
+        const { port, sync, level } = await hood(state, VENTING);
+        await write(port, sync, level, "fanstage02");
+        expect(port.writes.map(w => w.path)).toEqual([`${BASE}/programs/selected/options/${LEVEL}`]);
+      });
+    }
+
+    it("goes to the selected program once Home Connect answers that no program is active", async () => {
+      const { port, sync, level } = await hood("Run", VENTING);
+      port.writeResults = [NO_PROGRAM];
+      await write(port, sync, level, "fanstage02");
+      expect(port.writes.map(w => w.path)).toEqual([
+        `${BASE}/programs/active/options/${LEVEL}`,
+        `${BASE}/programs/selected/options/${LEVEL}`,
+      ]);
+      // Only the first refusal costs the user nothing; a refusal of the second one is a lost command.
+      expect(port.goesOnFrom).toEqual(["SDK.Error.NoProgramActive", undefined]);
+      expect(port.getCalls).toEqual([]);
+    });
+
+    it("sends nothing to a selected program that lacks the option", async () => {
+      const { port, sync, level } = await hood("Run", null);
+      port.writeResults = [NO_PROGRAM];
+      await write(port, sync, level, "fanstage02");
+      expect(port.writes.map(w => w.path)).toEqual([`${BASE}/programs/active/options/${LEVEL}`]);
+      // The command is lost: its refusal is reported.
+      expect(port.goesOnFrom).toEqual([undefined]);
+    });
+
+    it("sends nothing to a selected program that lacks the value, and the refusal is reported", async () => {
+      const { port, sync, level } = await hood("Run", AUTOMATIC, {
+        key: "Cooking.Oven.Option.Hood.VentingLevel",
+        type: "Cooking.Oven.EnumType.Stage",
+        constraints: { allowedvalues: ["Cooking.Oven.EnumType.Stage.FanStage01"] },
+      });
+      port.writeResults = [NO_PROGRAM, REFUSED];
+      await write(port, sync, level, "fanstage01");
+      expect(port.goesOnFrom).toEqual(["SDK.Error.NoProgramActive", undefined]);
+      // The second request speaks the selected program's own key and values, and its refusal is read back there.
+      const own = "Cooking.Oven.Option.Hood.VentingLevel";
+      expect(port.writes[1]).toEqual({
+        method: "PUT",
+        path: `${BASE}/programs/selected/options/${own}`,
+        body: { key: own, value: "Cooking.Oven.EnumType.Stage.FanStage01" },
+      });
+      expect(port.getCalls).toEqual([`${BASE}/programs/selected`]);
+      port.writes.length = 0;
+      port.goesOnFrom.length = 0;
+      port.writeResults = [NO_PROGRAM];
+      await write(port, sync, level, "fanstage03");
+      expect(port.writes.map(w => w.path)).toEqual([`${BASE}/programs/active/options/${LEVEL}`]);
+      expect(port.goesOnFrom).toEqual([undefined]);
+    });
+
+    for (const selected of [null, VENTING]) {
+      it(`ignores a start value only the running program knows (selected: ${selected ?? "none"})`, async () => {
+        const START = "BSH.Common.Option.StartInRelative";
+        const { port, sync } = await hood("Run", selected, {
+          key: START,
+          type: "Int",
+          unit: "seconds",
+          constraints: { min: 0, max: 86400 },
+        });
+        notify(sync, [{ key: "BSH.Common.Root.ActiveProgram", value: AUTOMATIC }]);
+        await flush();
+        const id = "ld88-1.options.startInRelative";
+        await write(port, sync, id, 30);
+        expect(port.writes).toEqual([]);
+        // No wish is kept: no start would send it, and it would hide what the appliance reports.
+        expect(port.logs.filter(l => l.includes("kept and sent with the next program start"))).toEqual([]);
+        notify(sync, [{ key: START, value: 600, unit: "seconds" }]);
+        await flush();
+        expect(port.states.get(id)).toBe(10);
+        expect(port.acks.get(id)).toBe(true);
+      });
+    }
+
+    it("restores the running program's value after a refusal, without asking the selected program", async () => {
+      const { port, sync, level } = await hood("Run", VENTING);
+      port.writeResults = [REFUSED];
+      await write(port, sync, level, "fanstage03");
+      expect(port.writes.map(w => w.path)).toEqual([`${BASE}/programs/active/options/${LEVEL}`]);
+      expect(port.getCalls).toEqual([`${BASE}/programs/active`]);
+      expect(port.states.get(level)).toBe("fanstage01");
+      expect(port.acks.get(level)).toBe(true);
     });
   });
 
@@ -9862,16 +10076,17 @@ describe("decoded program records (decision 40)", () => {
   });
 });
 
-describe("object writes per start (every fixture appliance type)", () => {
+describe("object writes per start (every fixture appliance)", () => {
   // The fleet measured at most three writes per object and start (tooling round 60):
   // create, and at most two metadata refreshes while the pass learns lists. This
   // replays each inventory fixture the way the fixture server answers it.
   const DIR = join(__dirname, "../../test/fixtures/inventory");
   const MAX_OBJECT_WRITES = 3;
   for (const file of readdirSync(DIR).filter(f => f.endsWith(".json"))) {
-    const type = file.replace(/\.json$/, "");
-    it(`writes no object of a ${type} more than ${MAX_OBJECT_WRITES} times, and gives no two datapoints one name`, async () => {
+    const name = file.replace(/\.json$/, "");
+    it(`writes no object of a ${name} more than ${MAX_OBJECT_WRITES} times, and gives no two datapoints one name`, async () => {
       const fixture = JSON.parse(readFileSync(join(DIR, file), "utf8")) as {
+        type: string;
         status: Array<Record<string, unknown>>;
         settings: Array<Record<string, unknown>>;
         programs: string[];
@@ -9881,8 +10096,8 @@ describe("object writes per start (every fixture appliance type)", () => {
       const port = new FakePort();
       port.language = "de";
       const base = "/api/homeappliances/HA-1";
-      appliance(port, "HA-1", type, {
-        type,
+      appliance(port, "HA-1", name, {
+        type: fixture.type,
         status: fixture.status,
         settings: fixture.settings.map(({ constraints: _drop, ...rest }) => rest),
         available: fixture.programs,
@@ -11377,6 +11592,191 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       await settle(port);
       expect(port.states.get("sx87-1.programs.recommendedStart")).toBeNull();
       expect(port.pendingTimers()).toEqual([]);
+    });
+
+    // The datapoint waits for the selected program and its duration: before that nobody knows whether the appliance
+    // plans its start itself, because it tells that only with the options of the selected program.
+    const OWN_START_SELECTION = {
+      key: ECO,
+      options: [
+        { key: "BSH.Common.Option.RemainingProgramTime", value: 7200, unit: "seconds" },
+        { key: "BSH.Common.Option.SmartEnergyService.SmartStartEnabled", value: false },
+      ],
+    };
+
+    it("creates nothing for an own Smart Start when the timer runs out while the appliance is still read", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.getResponses.set("/api/homeappliances/HA-1/programs/selected", OWN_START_SELECTION);
+      const get = port.apiGet.bind(port);
+      let early = 0;
+      port.apiGet = async (path: string): Promise<unknown> => {
+        if (path.endsWith("/programs/selected")) {
+          early += port.pendingTimers().length;
+          port.fire();
+          await flush();
+        }
+        return get(path);
+      };
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await settle(port);
+      expect(early).toBeGreaterThan(0);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+    });
+
+    it("creates nothing for an own Smart Start when no program is selected at the first start", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.getResponses.set("/api/homeappliances/HA-1/status", {
+        status: [{ key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Inactive" }],
+      });
+      port.getResponses.set("/api/homeappliances/HA-1/programs/selected", null);
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await settle(port);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+      await notify(sync, [
+        { key: "BSH.Common.Status.OperationState", value: READY },
+        { key: "BSH.Common.Root.SelectedProgram", value: ECO },
+        ...OWN_START_SELECTION.options,
+      ]);
+      await settle(port);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+    });
+
+    it("creates nothing for an own Smart Start while the selected program's definition is read before its options", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      // the account lists another program, so the selected one is read on its own
+      port.getResponses.set("/api/homeappliances/HA-1/programs/available", { programs: [{ key: QUICK }] });
+      port.getResponses.set(`/api/homeappliances/HA-1/programs/available/${encodeURIComponent(QUICK)}`, {
+        key: QUICK,
+        options: [{ key: START, type: "Int", unit: "seconds", constraints: { min: 0, max: 86400 } }],
+      });
+      port.getResponses.set("/api/homeappliances/HA-1/programs/selected", OWN_START_SELECTION);
+      const get = port.apiGet.bind(port);
+      let selectedRead = false;
+      let early = 0;
+      port.apiGet = async (path: string): Promise<unknown> => {
+        selectedRead ||= path.endsWith("/programs/selected");
+        if (selectedRead && path.includes("/programs/available/")) {
+          early += port.pendingTimers().length;
+          port.fire();
+          await flush();
+        }
+        return get(path);
+      };
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await settle(port);
+      expect(early).toBeGreaterThan(0);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+    });
+
+    /**
+     * Let the settle timer run out at every write from `path` on — the slow database between two values of one answer.
+     *
+     * @param port the port whose writes are slow
+     * @param path the answer from which on they are
+     * @returns how many armed timers ran out during a write
+     */
+    function timerRunsOutWhileWriting(port: AppPort, path?: string): () => number {
+      let slow = path === undefined;
+      let ranOut = 0;
+      port.onGet = asked => {
+        slow ||= path !== undefined && asked.endsWith(path);
+      };
+      const runOut = async (): Promise<void> => {
+        if (slow) {
+          // a timer never runs out inside a call, only once the loop is free again
+          await flush();
+          ranOut += port.pendingTimers().length;
+          port.fire();
+          await flush();
+        }
+      };
+      const write = port.setStateChanged.bind(port);
+      port.setStateChanged = async (id: string, state: ioBroker.SettableState): Promise<unknown> => {
+        await runOut();
+        return write(id, state);
+      };
+      const create = port.extendObject.bind(port);
+      port.extendObject = async (id: string, obj: ioBroker.PartialObject): Promise<unknown> => {
+        await runOut();
+        return create(id, obj);
+      };
+      return () => ranOut;
+    }
+
+    for (const [which, selected, active] of [
+      ["selected", OWN_START_SELECTION, null],
+      ["running", { key: ECO, options: [] }, OWN_START_SELECTION],
+    ] as const) {
+      it(`creates nothing when the timer runs out between the duration and the own Smart Start of the ${which} program`, async () => {
+        const port = new AppPort();
+        readyDishwasher(port);
+        port.getResponses.set("/api/homeappliances/HA-1/programs/selected", selected);
+        port.getResponses.set("/api/homeappliances/HA-1/programs/active", active);
+        const ranOut = timerRunsOutWhileWriting(port, "/programs/selected");
+        const sync = new ApplianceSync(port);
+        await sync.syncAppliances();
+        await settle(port);
+        await sync.settled();
+        expect(ranOut()).toBeGreaterThan(0);
+        expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+      });
+    }
+
+    it("creates nothing when one event brings the program, its duration and the own Smart Start last", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.getResponses.set("/api/homeappliances/HA-1/programs/selected", null);
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await settle(port);
+      const ranOut = timerRunsOutWhileWriting(port);
+      await notify(sync, [
+        { key: "BSH.Common.Root.SelectedProgram", value: ECO },
+        { key: "BSH.Common.Option.RemainingProgramTime", value: 7200 },
+        { key: "BSH.Common.Option.SmartEnergyService.SmartStartEnabled", value: false },
+      ]);
+      await sync.settled();
+      await settle(port);
+      await sync.settled();
+      expect(ranOut()).toBeGreaterThan(0);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+    });
+
+    it("brings the datapoint with the first program selected after the start", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.getResponses.set("/api/homeappliances/HA-1/programs/selected", null);
+      port.fake.start = Date.now() + 3_600_000;
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await settle(port);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+      await notify(sync, [
+        { key: "BSH.Common.Root.SelectedProgram", value: ECO },
+        { key: "BSH.Common.Option.RemainingProgramTime", value: 7200 },
+      ]);
+      await settle(port);
+      expect(port.states.get("sx87-1.programs.recommendedStart")).toBe(port.fake.start);
+    });
+
+    it("shows the datapoint empty and asks nothing while the selected program is paused", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.getResponses.set("/api/homeappliances/HA-1/status", {
+        status: [{ key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Pause" }],
+      });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await settle(port);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(true);
+      expect(port.states.get("sx87-1.programs.recommendedStart")).toBeNull();
+      expect(port.fake.starts).toEqual([]);
     });
 
     it("asks nothing once the appliance reports the Smart Start option itself", async () => {

@@ -606,6 +606,12 @@
     "unit": "%",
     "file": "test/fixtures/inventory/Hob.json"
   },
+  "hcfixhob-0001.zones.*.elapsedProgramTime": {
+    "id": "hcfixhob-0001.zones.500.elapsedProgramTime",
+    "recorded": 1211,
+    "unit": "s",
+    "file": "test/fixtures/inventory/Hob.json"
+  },
   "hcfixhob-0001.zones.*.programProgress": {
     "id": "hcfixhob-0001.zones.500.programProgress",
     "recorded": 40,
@@ -1279,6 +1285,24 @@
     "recorded": 7565,
     "unit": "s",
     "file": "test/fixtures/inventory/WasherDryer.json"
+  },
+  "hcfixwasherdryernosmartstart-0001.options.finishInRelative": {
+    "id": "hcfixwasherdryernosmartstart-0001.options.finishInRelative",
+    "recorded": 14160,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryerNoSmartStart.json"
+  },
+  "hcfixwasherdryernosmartstart-0001.run.estimatedTotalProgramTime": {
+    "id": "hcfixwasherdryernosmartstart-0001.run.estimatedTotalProgramTime",
+    "recorded": 14160,
+    "unit": "s",
+    "file": "test/fixtures/inventory/WasherDryerNoSmartStart.json"
+  },
+  "hcfixwasherdryernosmartstart-0001.run.loadRecommendation": {
+    "id": "hcfixwasherdryernosmartstart-0001.run.loadRecommendation",
+    "recorded": 10500,
+    "unit": "g",
+    "file": "test/fixtures/inventory/WasherDryerNoSmartStart.json"
   },
   "hcfixwinecooler-0001.settings.ambientLightBrightness": {
     "id": "hcfixwinecooler-0001.settings.ambientLightBrightness",

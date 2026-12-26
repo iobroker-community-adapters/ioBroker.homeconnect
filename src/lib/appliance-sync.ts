@@ -186,8 +186,11 @@ export interface AdapterPort {
    * successive requests that end in one, so definition reads stop short of it.
    */
   errorBudgetLeft(): boolean;
-  /** Send a Home Connect write (token + 401-refresh handled by main). */
-  apiWrite(req: WriteRequest): Promise<JsonResult | undefined>;
+  /**
+   * Send a Home Connect write (token + 401-refresh handled by main). A refusal is a lost command and is reported —
+   * except the one error key the caller goes on from (`goesOnFrom`).
+   */
+  apiWrite(req: WriteRequest, goesOnFrom?: string): Promise<JsonResult | undefined>;
   /** Arm a managed timeout (the adapter's `setTimeout`, never the native one). */
   setTimer(cb: () => void, ms: number): unknown;
   /** Cancel a timeout armed through {@link setTimer}. */
@@ -458,6 +461,8 @@ const OPERATION_STATE_KEY = "BSH.Common.Status.OperationState";
  * both there too ("Otherwise, some sensors report erroneous values", `sensor.py`), decision 48.
  */
 const PROGRAM_UNDER_WAY = new Set(["delayedstart", "run", "pause", "finished"]);
+/** The operation states in which an option goes to the running program (decision 7). */
+const PROGRAM_RUNS = new Set(["run", "pause"]);
 /**
  * The start values (krobi 2026-11-05 18:50, "Als Startwerte"): Home Connect takes them only with the program start
  * ("this option can't be used in a program selection command. This is only supported by the program start command",
@@ -529,6 +534,8 @@ const RUN_VALUE_KEYS: ReadonlyMap<string, string> = new Map([
   ["BSH.Common.Option.ProgramProgress", "run.programProgress"],
 ]);
 const ACTIVE_PROGRAM_KEY = "BSH.Common.Root.ActiveProgram";
+/** What Home Connect answers to an option of the active program when none is active. */
+const NO_ACTIVE_PROGRAM = "SDK.Error.NoProgramActive";
 
 /** The translated channel names — the adapter's own structure, not cloud text. */
 const CHANNEL_KEYS: Record<string, I18nKey> = {
@@ -5082,6 +5089,7 @@ export class ApplianceSync {
    * @param knownKeys every program the appliance offers (from the list or the cache)
    */
   private async applySelectedProgram(deviceId: string, selected: unknown, knownKeys: string[]): Promise<void> {
+    this.noteOwnSmartStart(deviceId, selected);
     const selectedKey = isRecord(selected) && typeof selected.key === "string" ? selected.key : "";
     if (
       selectedKey.length > 0 ||
@@ -5164,17 +5172,7 @@ export class ApplianceSync {
     }
 
     const active = await this.port.apiGet(appliancePath(haId, "/programs/active"));
-    if (active !== undefined) {
-      const activeKey = isRecord(active) && typeof active.key === "string" ? active.key : "";
-      // Written when there is a value, when the appliance has programs — or when the
-      // state already exists: then an "idle" ("") must still overwrite a stale name.
-      if (activeKey.length > 0 || knownKeys.length > 0 || this.knownStates.has(`${deviceId}.programs.activeProgram`)) {
-        await this.applyBshItem(deviceId, { key: ACTIVE_PROGRAM_KEY, value: activeKey }, "sync");
-      }
-      if (isRecord(active)) {
-        await this.applyProgramOptions(deviceId, active.options);
-      }
-    }
+    await this.applyActiveProgram(deviceId, active, knownKeys.length > 0);
 
     // Start/stop only make sense for an appliance that actually has programs.
     if (knownKeys.length > 0) {
@@ -5196,6 +5194,29 @@ export class ApplianceSync {
         undefined,
         tName("stopProgramDesc"),
       );
+    }
+  }
+
+  /**
+   * Apply the answer of `/programs/active`: which program runs, and its options.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param active the answer (`null` = none runs, `undefined` = it did not arrive: nothing is known)
+   * @param hasPrograms whether the appliance has programs
+   */
+  private async applyActiveProgram(deviceId: string, active: unknown, hasPrograms: boolean): Promise<void> {
+    if (active === undefined) {
+      return;
+    }
+    this.noteOwnSmartStart(deviceId, active);
+    const activeKey = isRecord(active) && typeof active.key === "string" ? active.key : "";
+    // Written when there is a value, when the appliance has programs — or when the
+    // state already exists: then an "idle" ("") must still overwrite a stale name.
+    if (activeKey.length > 0 || hasPrograms || this.knownStates.has(`${deviceId}.programs.activeProgram`)) {
+      await this.applyBshItem(deviceId, { key: ACTIVE_PROGRAM_KEY, value: activeKey }, "sync");
+    }
+    if (isRecord(active)) {
+      await this.applyProgramOptions(deviceId, active.options);
     }
   }
 
@@ -5756,11 +5777,13 @@ export class ApplianceSync {
         }
         return;
       }
-      // Only options from the selected program's definition are writable — a
+      // Only options from the running or the selected program's definition are writable — a
       // script write to a read-only display option (RemainingProgramTime, …)
       // would only produce a server-side error, so it is not sent at all.
-      if (channel === "options" && !this.optionKeys.get(deviceId)?.has(stateId)) {
-        this.port.log.debug(`Write to ${rel} ignored (not a writable option of the selected program).`);
+      const runningKey = channel === "options" ? this.runningOptionKey(deviceId, stateId) : undefined;
+      const selectable = channel === "options" && this.optionKeys.get(deviceId)?.has(stateId) === true;
+      if (channel === "options" && runningKey === undefined && !selectable) {
+        this.port.log.debug(`Write to ${rel} ignored (not a writable option of the running or the selected program).`);
         return;
       }
       // A setting is written only where its datapoint is writable — that is, where Home Connect described it so
@@ -5777,9 +5800,10 @@ export class ApplianceSync {
         return;
       }
       value = typed;
-      // An option goes out with the key the SELECTED program uses for it, and its
+      // An option goes out with the key the program it goes to uses for it, and its
       // value is resolved within that key's value family (see ProgramDef.keys).
-      const optionKey = channel === "options" ? this.optionKeyFor(deviceId, stateId, meta?.bshKey) : undefined;
+      const selectedKey = channel === "options" ? this.optionKeyFor(deviceId, stateId, meta?.bshKey) : undefined;
+      const optionKey = runningKey ?? selectedKey;
       const startValue = channel === "options" && START_VALUE_KEYS.has(optionKey ?? meta?.bshKey ?? "");
       const delayed = this.operationStateByDeviceId.get(deviceId) === "delayedstart";
       if (startValue && !delayed) {
@@ -5799,19 +5823,35 @@ export class ApplianceSync {
         value,
         applianceType: this.typeByDeviceId.get(deviceId),
         reportedOff: this.reportedPowerOff.get(deviceId),
-        toActiveProgram: startValue && delayed,
+        toActiveProgram: runningKey !== undefined || (startValue && delayed),
       };
       if (channel === "programs" && stateId === "start") {
         ctx.selectedProgramKey = await this.resolveSelectedProgramKey(deviceId);
         ctx.selectedOptions = await this.collectSelectedOptions(deviceId);
       }
-      const req = resolveWrite(ctx);
+      let req = resolveWrite(ctx);
       // Whether Home Connect answered the request at all (taken or refused) — a button press nobody answered stays
       // pressed and unconfirmed.
       let answered = false;
       if (req) {
         const sentAt = Date.now();
-        const res = await this.port.apiWrite(req);
+        // The run may have ended with its operation state still on its way: then the option belongs to the next start.
+        // Without such a second way the refusal loses the command, and it is reported like every other one.
+        const next =
+          runningKey !== undefined && selectable
+            ? resolveWrite({
+                ...ctx,
+                bshKey: selectedKey,
+                bshValues: familyOf(meta?.bshValues, selectedKey),
+                toActiveProgram: false,
+              })
+            : undefined;
+        let res = await this.port.apiWrite(req, next ? NO_ACTIVE_PROGRAM : undefined);
+        if (next && res?.error === NO_ACTIVE_PROGRAM) {
+          req = next;
+          ctx.toActiveProgram = false;
+          res = await this.port.apiWrite(next);
+        }
         answered = res !== undefined && res.status !== 0;
         if (res?.ok && channel === "commands" && SNAPSHOT_COMMAND.test(meta?.bshKey ?? "")) {
           this.readAfterSnapshot(deviceId, haId, sentAt, 0);
@@ -5826,7 +5866,14 @@ export class ApplianceSync {
           // the datapoint with ack:false and nothing corrected it — no poll, and
           // the stream reports changes at the appliance, where nothing changed.
           // One targeted read restores the real value. `undefined` = not sent.
-          await this.readBackAfterRejection(deviceId, haId, channel, stateId, meta?.bshKey);
+          await this.readBackAfterRejection(
+            deviceId,
+            haId,
+            channel,
+            stateId,
+            meta?.bshKey,
+            ctx.toActiveProgram === true,
+          );
         }
       } else if (channel === "programs" && stateId === "selectedProgram" && this.isSeenOnlyProgram(deviceId, value)) {
         // A program the appliance ran but the cloud does not offer: it is in the
@@ -5880,6 +5927,25 @@ export class ApplianceSync {
     const armed = this.armedProgramByDeviceId.get(deviceId);
     const key = armed ? this.programDefs.get(deviceId)?.[armed]?.keys?.[stateId] : undefined;
     return key ?? fallback;
+  }
+
+  /**
+   * The BSH key of an option of the program that runs right now: while it runs or pauses, a change goes to it
+   * (decision 7) — a hood keeps no selected program while its fan runs, so its fan level could not be changed
+   * otherwise. A start value is none of them: it goes with the next start, which sends only the selected program's
+   * options — a wish kept for one that only the running program knows would never go out and hide the appliance's value.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param stateId the option's state id
+   * @returns the key, or undefined when no program runs or the running one does not let the option be set
+   */
+  private runningOptionKey(deviceId: string, stateId: string): string | undefined {
+    if (!PROGRAM_RUNS.has(this.operationStateByDeviceId.get(deviceId) ?? "")) {
+      return undefined;
+    }
+    const program = this.runningProgram.get(deviceId)?.key;
+    const key = program === undefined ? undefined : this.programDefs.get(deviceId)?.[program]?.keys?.[stateId];
+    return key !== undefined && !START_VALUE_KEYS.has(key) ? key : undefined;
   }
 
   // ── The app's account services (app access only): Smart Start, the app's favourites, ConnectedDry ──────────────
@@ -5984,6 +6050,20 @@ export class ApplianceSync {
   }
 
   /**
+   * Note before the first value of a program answer is written that the appliance plans its start itself: the answer
+   * names the duration before the Smart Start option, and the recommendation must not be asked in between.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param program the answer of `/programs/selected` or `/programs/active`
+   */
+  private noteOwnSmartStart(deviceId: string, program: unknown): void {
+    const options = isRecord(program) && Array.isArray(program.options) ? program.options : [];
+    if (options.some(option => isRecord(option) && option.key === OWN_SMART_START_KEY)) {
+      this.ownSmartStart.add(deviceId);
+    }
+  }
+
+  /**
    * Whether the appliance plans its start itself — it offers the Smart Start option, and the app then asks no
    * recommendation.
    *
@@ -6005,7 +6085,8 @@ export class ApplianceSync {
   /**
    * `programs.recommendedStart`: the start the account recommends for the selected program, by the share of
    * renewable power in the grid — asked like the app asks it, only while the appliance is ready, once per program and
-   * duration; empty without a program, while a program runs, and when the account recommends nothing.
+   * duration; empty without a program, while a program runs, and when the account recommends nothing. It is created
+   * with the first selected program whose duration is known.
    *
    * @param deviceId the id-safe device path segment
    */
@@ -6019,8 +6100,14 @@ export class ApplianceSync {
     if (range === undefined) {
       return;
     }
+    const input = this.smartStartInput.get(deviceId);
+    const duration = input?.remaining ?? input?.estimated;
     const id = `${deviceId}.programs.recommendedStart`;
     if (!this.knownStates.has(id)) {
+      if (!input?.program || duration === undefined) {
+        // Whether the appliance plans its start itself comes only with the options of the selected program.
+        return;
+      }
       await this.createState(
         deviceId,
         "programs",
@@ -6037,8 +6124,6 @@ export class ApplianceSync {
         "i18n",
       );
     }
-    const input = this.smartStartInput.get(deviceId);
-    const duration = input?.remaining ?? input?.estimated;
     if (!input?.program || duration === undefined || this.operationStateByDeviceId.get(deviceId) !== "ready") {
       this.smartStartAsked.delete(deviceId);
       await this.port.setStateChanged(id, { val: null, ack: true });
@@ -6511,8 +6596,8 @@ export class ApplianceSync {
    * After the appliance rejected a write: read the affected resource back once
    * so the datapoint shows what the appliance really has (decision 8). A
    * setting comes from its single-setting endpoint; the program selection and
-   * its options from `/programs/selected`, through the same path the sync
-   * uses. Costs one request per rejection; a script that stubbornly repeats a
+   * its options from `/programs/selected`, an option sent to the running program
+   * from `/programs/active`, through the same path the sync uses. Costs one request per rejection; a script that stubbornly repeats a
    * rejected write pays two per attempt.
    *
    * @param deviceId the id-safe device path segment
@@ -6520,6 +6605,7 @@ export class ApplianceSync {
    * @param channel the written state's channel
    * @param stateId the within-channel id
    * @param bshKey the written state's BSH key, if known
+   * @param toActiveProgram whether the write went to the active program
    */
   private async readBackAfterRejection(
     deviceId: string,
@@ -6527,6 +6613,7 @@ export class ApplianceSync {
     channel: string,
     stateId: string,
     bshKey: string | undefined,
+    toActiveProgram = false,
   ): Promise<void> {
     if (channel === "settings" && bshKey !== undefined) {
       const item = await this.port.apiGet(appliancePath(haId, `/settings/${encodeURIComponent(bshKey)}`));
@@ -6539,6 +6626,10 @@ export class ApplianceSync {
       // This read is its own "pass" for the stale-value check: only a stream value
       // newer than THIS request may win over its answer.
       this.passStartedAt.set(deviceId, Date.now());
+      if (toActiveProgram) {
+        await this.applyActiveProgram(deviceId, await this.port.apiGet(appliancePath(haId, "/programs/active")), true);
+        return;
+      }
       const selected = await this.port.apiGet(appliancePath(haId, "/programs/selected"));
       if (selected !== undefined) {
         // Value only — the program list is the live list's business (see syncPrograms).

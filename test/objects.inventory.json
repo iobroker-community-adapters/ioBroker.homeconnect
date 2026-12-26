@@ -4165,10 +4165,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -14906,10 +14905,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -15113,8 +15111,7 @@
       "type": "number",
       "role": "value",
       "read": true,
-      "write": false,
-      "unit": "ml"
+      "write": false
     },
     "native": {
       "bshKey": "ConsumerProducts.CoffeeMaker.Option.FillQuantity.Recommendation",
@@ -18361,10 +18358,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -19944,6 +19940,30 @@
               "BSH.Common.EnumType.PowerState.On",
               "BSH.Common.EnumType.PowerState.Off"
             ],
+            "access": "readWrite"
+          },
+          "v": 1
+        },
+        "BSH.Common.Setting.Favorite.001.Functionality": {
+          "constraints": {
+            "allowedvalues": [
+              "BSH.Common.EnumType.Favorite.Functionality.Off",
+              "BSH.Common.EnumType.Favorite.Functionality.Program"
+            ],
+            "access": "readWrite"
+          },
+          "v": 1
+        },
+        "BSH.Common.Setting.Favorite.001.Name": {
+          "constraints": {
+            "min": 0,
+            "max": 30,
+            "access": "readWrite"
+          },
+          "v": 1
+        },
+        "BSH.Common.Setting.Favorite.001.Program": {
+          "constraints": {
             "access": "readWrite"
           },
           "v": 1
@@ -25063,6 +25083,179 @@
     },
     "_id": "homeconnect.0.hcfixdishwasher-0001.events.waterheaterCalcified"
   },
+  "homeconnect.0.hcfixdishwasher-0001.favorites": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Favoriten",
+        "en": "Favourites",
+        "es": "Favoritos",
+        "fr": "Favoris",
+        "it": "Preferiti",
+        "nl": "Favorieten",
+        "pl": "Ulubione",
+        "pt": "Favoritos",
+        "ru": "Избранное",
+        "uk": "Обране",
+        "zh-cn": "收藏"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixdishwasher-0001.favorites"
+  },
+  "homeconnect.0.hcfixdishwasher-0001.favorites.001": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Favorit 1",
+        "en": "Favourite 1",
+        "es": "Favorito 1",
+        "fr": "Favori 1",
+        "it": "Preferito 1",
+        "nl": "Favoriet 1",
+        "pl": "Ulubiony 1",
+        "pt": "Favorito 1",
+        "ru": "Избранное 1",
+        "uk": "Обране 1",
+        "zh-cn": "收藏 1"
+      }
+    },
+    "native": {
+      "favorite": "001"
+    },
+    "_id": "homeconnect.0.hcfixdishwasher-0001.favorites.001"
+  },
+  "homeconnect.0.hcfixdishwasher-0001.favorites.001.action": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Favorit 1: Aktion beim Drücken",
+        "en": "Favourite 1: Action on press",
+        "es": "Favorito 1: Acción al pulsar",
+        "fr": "Favori 1: Action à l'appui",
+        "it": "Preferito 1: Azione alla pressione",
+        "nl": "Favoriet 1: Actie bij indrukken",
+        "pl": "Ulubiony 1: Działanie po naciśnięciu",
+        "pt": "Favorito 1: Ação ao premir",
+        "ru": "Избранное 1: Действие при нажатии",
+        "uk": "Обране 1: Дія при натисканні",
+        "zh-cn": "收藏 1: 按下时的操作"
+      },
+      "desc": {
+        "de": "Was das Gerät tut, wenn die Favoriten-Taste gedrückt wird: nichts, oder das gespeicherte Programm starten.",
+        "en": "What the appliance does when the favourite button is pressed: nothing, or start the stored program.",
+        "es": "Lo que hace el aparato al pulsar la tecla del favorito: nada, o iniciar el programa guardado.",
+        "fr": "Ce que fait l'appareil quand on appuie sur la touche du favori : rien, ou lancer le programme enregistré.",
+        "it": "Cosa fa l'apparecchio quando si preme il tasto del preferito: niente, oppure avvia il programma salvato.",
+        "nl": "Wat het apparaat doet als de favorietenknop wordt ingedrukt: niets, of het opgeslagen programma starten.",
+        "pl": "Co robi urządzenie po naciśnięciu przycisku ulubionego: nic albo uruchamia zapisany program.",
+        "pt": "O que o aparelho faz quando o botão de favorito é premido: nada, ou iniciar o programa guardado.",
+        "ru": "Что делает прибор при нажатии кнопки избранного: ничего или запуск сохранённой программы.",
+        "uk": "Що робить прилад після натискання кнопки обраного: нічого або запускає збережену програму.",
+        "zh-cn": "按下收藏键时设备的操作：无操作，或启动已保存的程序。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "off": "Off",
+        "program": "Program"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Setting.Favorite.001.Functionality",
+      "bshValues": [
+        "BSH.Common.EnumType.Favorite.Functionality.Off",
+        "BSH.Common.EnumType.Favorite.Functionality.Program"
+      ],
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixdishwasher-0001.favorites.001.action"
+  },
+  "homeconnect.0.hcfixdishwasher-0001.favorites.001.name": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Favorit 1: Name",
+        "en": "Favourite 1: Name",
+        "es": "Favorito 1: Nombre",
+        "fr": "Favori 1: Nom",
+        "it": "Preferito 1: Nome",
+        "nl": "Favoriet 1: Naam",
+        "pl": "Ulubiony 1: Nazwa",
+        "pt": "Favorito 1: Nome",
+        "ru": "Избранное 1: Название",
+        "uk": "Обране 1: Назва",
+        "zh-cn": "收藏 1: 名称"
+      },
+      "desc": {
+        "de": "Der Name des Favoriten, wie er in der App steht.",
+        "en": "The favourite's name as it stands in the app.",
+        "es": "El nombre del favorito tal como aparece en la aplicación.",
+        "fr": "Le nom du favori tel qu'il figure dans l'application.",
+        "it": "Il nome del preferito come compare nell'app.",
+        "nl": "De naam van de favoriet zoals die in de app staat.",
+        "pl": "Nazwa ulubionego, tak jak widnieje w aplikacji.",
+        "pt": "O nome do favorito tal como aparece na aplicação.",
+        "ru": "Название избранного, как оно указано в приложении.",
+        "uk": "Назва обраного, як вона вказана в застосунку.",
+        "zh-cn": "收藏在应用中显示的名称。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true
+    },
+    "native": {
+      "bshKey": "BSH.Common.Setting.Favorite.001.Name",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixdishwasher-0001.favorites.001.name"
+  },
+  "homeconnect.0.hcfixdishwasher-0001.favorites.001.program": {
+    "type": "state",
+    "common": {
+      "read": true,
+      "write": false,
+      "name": {
+        "de": "Favorit 1: Programm",
+        "en": "Favourite 1: Program",
+        "es": "Favorito 1: Programa",
+        "fr": "Favori 1: Programme",
+        "it": "Preferito 1: Programma",
+        "nl": "Favoriet 1: Programma",
+        "pl": "Ulubiony 1: Program",
+        "pt": "Favorito 1: Programa",
+        "ru": "Избранное 1: Программа",
+        "uk": "Обране 1: Програма",
+        "zh-cn": "收藏 1: 程序"
+      },
+      "desc": {
+        "de": "Das Programm, das in diesem Favoriten-Platz des Geräts gespeichert ist.",
+        "en": "The program stored in this favourite slot of the appliance.",
+        "es": "El programa guardado en esta posición de favorito del aparato.",
+        "fr": "Le programme enregistré dans cet emplacement favori de l'appareil.",
+        "it": "Il programma memorizzato in questa posizione preferita dell'apparecchio.",
+        "nl": "Het programma dat in deze favorietenplaats van het apparaat is opgeslagen.",
+        "pl": "Program zapisany w tym miejscu ulubionych urządzenia.",
+        "pt": "O programa guardado nesta posição de favorito do aparelho.",
+        "ru": "Программа, сохранённая в этой ячейке избранного прибора.",
+        "uk": "Програма, збережена в цьому місці обраного приладу.",
+        "zh-cn": "设备此收藏位中保存的程序。"
+      },
+      "type": "string",
+      "role": "text",
+      "states": {
+        "eco50": "Eco 50 °C"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Setting.Favorite.001.Program",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixdishwasher-0001.favorites.001.program"
+  },
   "homeconnect.0.hcfixdishwasher-0001.history": {
     "type": "folder",
     "common": {
@@ -27366,10 +27559,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -35282,10 +35474,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -38234,6 +38425,7 @@
           "constraints": {
             "min": 0,
             "max": 100,
+            "stepsize": 1,
             "access": "readWrite"
           },
           "v": 1
@@ -39379,7 +39571,8 @@
       "write": true,
       "unit": "%",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "step": 1
     },
     "native": {
       "bshKey": "Refrigeration.Common.Setting.Light.Internal.Brightness",
@@ -40378,6 +40571,7 @@
           "constraints": {
             "min": 0,
             "max": 100,
+            "stepsize": 1,
             "access": "readWrite"
           },
           "v": 1
@@ -42655,7 +42849,8 @@
       "write": true,
       "unit": "%",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "step": 1
     },
     "native": {
       "bshKey": "Refrigeration.Common.Setting.Light.Internal.Brightness",
@@ -45175,6 +45370,47 @@
     },
     "_id": "homeconnect.0.hcfixhob-0001.info.reachable"
   },
+  "homeconnect.0.hcfixhob-0001.info.wifiSignal": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "WLAN-Signalstärke",
+        "en": "Wi-Fi signal strength",
+        "es": "Intensidad de la señal Wi-Fi",
+        "fr": "Puissance du signal Wi-Fi",
+        "it": "Intensità del segnale Wi-Fi",
+        "nl": "Wifi-signaalsterkte",
+        "pl": "Siła sygnału Wi-Fi",
+        "pt": "Intensidade do sinal Wi-Fi",
+        "ru": "Уровень сигнала Wi-Fi",
+        "uk": "Рівень сигналу Wi-Fi",
+        "zh-cn": "Wi-Fi 信号强度"
+      },
+      "desc": {
+        "de": "Stärke des WLAN-Empfangs am Gerät in dBm; je näher an 0, desto besser.",
+        "en": "Strength of the appliance's Wi-Fi reception in dBm; the closer to 0, the better.",
+        "es": "Intensidad de la recepción Wi-Fi del aparato en dBm; cuanto más cerca de 0, mejor.",
+        "fr": "Puissance de la réception Wi-Fi de l'appareil en dBm ; plus elle est proche de 0, mieux c'est.",
+        "it": "Intensità della ricezione Wi-Fi dell'apparecchio in dBm; più è vicina a 0, meglio è.",
+        "nl": "Sterkte van de wifi-ontvangst van het apparaat in dBm; hoe dichter bij 0, hoe beter.",
+        "pl": "Siła odbioru Wi-Fi urządzenia w dBm; im bliżej 0, tym lepiej.",
+        "pt": "Intensidade da receção Wi-Fi do aparelho em dBm; quanto mais perto de 0, melhor.",
+        "ru": "Уровень приёма Wi-Fi прибора в дБм; чем ближе к 0, тем лучше.",
+        "uk": "Рівень прийому Wi-Fi приладу в дБм; чим ближче до 0, тим краще.",
+        "zh-cn": "设备 Wi-Fi 接收强度，单位 dBm；越接近 0 越好。"
+      },
+      "type": "number",
+      "role": "value.rssi",
+      "unit": "dBm",
+      "read": true,
+      "write": false
+    },
+    "native": {
+      "bshKey": "BSH.Common.Status.WiFiSignalStrength",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.info.wifiSignal"
+  },
   "homeconnect.0.hcfixhob-0001.options": {
     "type": "channel",
     "common": {
@@ -45910,10 +46146,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -47493,16 +47728,842 @@
         "zh-cn": "设备秒表上的时间。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Status.StopWatchTime",
       "nameSource": "i18n"
     },
     "_id": "homeconnect.0.hcfixhob-0001.status.stopWatchTime"
+  },
+  "homeconnect.0.hcfixhob-0001.zones": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Kochzonen",
+        "en": "Cooking zones",
+        "es": "Zonas de cocción",
+        "fr": "Zones de cuisson",
+        "it": "Zone di cottura",
+        "nl": "Kookzones",
+        "pl": "Pola grzejne",
+        "pt": "Zonas de cozedura",
+        "ru": "Конфорки",
+        "uk": "Зони нагріву",
+        "zh-cn": "烹饪区"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixhob-0001.zones"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Kochzone Mitte",
+        "en": "Cooking zone centre",
+        "es": "Zona de cocción central",
+        "fr": "Zone de cuisson centrale",
+        "it": "Zona di cottura centrale",
+        "nl": "Kookzone midden",
+        "pl": "Pole grzejne środkowe",
+        "pt": "Zona de cozedura central",
+        "ru": "Конфорка в центре",
+        "uk": "Зона нагріву посередині",
+        "zh-cn": "中间烹饪区"
+      }
+    },
+    "native": {
+      "zone": "500",
+      "zoneSelector": "Cooking.Hob.EnumType.ZoneSelector.Center"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.activeProgram": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Laufendes Programm",
+        "en": "Cooking zone 500: Active program",
+        "es": "Zona de cocción 500: Programa activo",
+        "fr": "Zone de cuisson 500: Programme actif",
+        "it": "Zona di cottura 500: Programma attivo",
+        "nl": "Kookzone 500: Actief programma",
+        "pl": "Pole grzejne 500: Aktywny program",
+        "pt": "Zona de cozedura 500: Programa ativo",
+        "ru": "Конфорка 500: Активная программа",
+        "uk": "Зона нагріву 500: Активна програма",
+        "zh-cn": "烹饪区 500: 当前程序"
+      },
+      "desc": {
+        "de": "Leer, wenn gerade nichts läuft.",
+        "en": "Empty while nothing is running.",
+        "es": "Vacío cuando no hay nada en marcha.",
+        "fr": "Vide lorsque rien ne tourne.",
+        "it": "Vuoto quando non è in corso nulla.",
+        "nl": "Leeg wanneer er niets loopt.",
+        "pl": "Puste, gdy nic nie działa.",
+        "pt": "Vazio quando nada está a decorrer.",
+        "ru": "Пусто, когда ничего не выполняется.",
+        "uk": "Порожньо, коли нічого не виконується.",
+        "zh-cn": "当前无程序运行时为空。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "powerlevelmode": "Power level"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.ActiveProgram",
+      "seenValues": [
+        "Cooking.Hob.Program.PowerLevelMode"
+      ],
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.activeProgram"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.baseProgram": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Basisprogramm",
+        "en": "Cooking zone 500: Base program",
+        "es": "Zona de cocción 500: Programa base",
+        "fr": "Zone de cuisson 500: Programme de base",
+        "it": "Zona di cottura 500: Programma di base",
+        "nl": "Kookzone 500: Basisprogramma",
+        "pl": "Pole grzejne 500: Program bazowy",
+        "pt": "Zona de cozedura 500: Programa base",
+        "ru": "Конфорка 500: Базовая программа",
+        "uk": "Зона нагріву 500: Базова програма",
+        "zh-cn": "烹饪区 500: 基础程序"
+      },
+      "desc": {
+        "de": "Das Programm, auf dem das gewählte aufbaut.",
+        "en": "The program the selected one is built on.",
+        "es": "El programa en el que se basa el seleccionado.",
+        "fr": "Le programme sur lequel repose celui qui est sélectionné.",
+        "it": "Il programma su cui si basa quello selezionato.",
+        "nl": "Het programma waarop het gekozen programma is gebaseerd.",
+        "pl": "Program, na którym opiera się wybrany.",
+        "pt": "O programa em que o programa selecionado se baseia.",
+        "ru": "Программа, на которой основана выбранная.",
+        "uk": "Програма, на якій ґрунтується вибрана.",
+        "zh-cn": "所选程序所基于的基础程序。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "powerlevelmode": "Power level"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.BaseProgram",
+      "seenValues": [
+        "Cooking.Hob.Program.PowerLevelMode"
+      ],
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.baseProgram"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.cookingSensorLevel": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Kochsensor-Stufe",
+        "en": "Cooking zone 500: Cooking sensor level",
+        "es": "Zona de cocción 500: Nivel del sensor de cocción",
+        "fr": "Zone de cuisson 500: Niveau du capteur de cuisson",
+        "it": "Zona di cottura 500: Livello del sensore di cottura",
+        "nl": "Kookzone 500: Stand van de kooksensor",
+        "pl": "Pole grzejne 500: Poziom czujnika gotowania",
+        "pt": "Zona de cozedura 500: Nível do sensor de cozedura",
+        "ru": "Конфорка 500: Ступень датчика варки",
+        "uk": "Зона нагріву 500: Рівень датчика варіння",
+        "zh-cn": "烹饪区 500: 烹煮传感器档位"
+      },
+      "desc": {
+        "de": "Die Temperatur, die der Kochsensor im Topf hält.",
+        "en": "The temperature the cooking sensor holds in the pot.",
+        "es": "La temperatura que el sensor de cocción mantiene en la olla.",
+        "fr": "La température que le capteur de cuisson maintient dans la casserole.",
+        "it": "La temperatura che il sensore di cottura mantiene nella pentola.",
+        "nl": "De temperatuur die de kooksensor in de pan aanhoudt.",
+        "pl": "Temperatura, którą czujnik gotowania utrzymuje w garnku.",
+        "pt": "A temperatura que o sensor de cozedura mantém na panela.",
+        "ru": "Температура, которую датчик варки поддерживает в кастрюле.",
+        "uk": "Температура, яку датчик варіння підтримує в каструлі.",
+        "zh-cn": "烹煮传感器在锅中保持的温度。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "off": "Off"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.CookingSensorLevel",
+      "seenValues": [
+        "Cooking.Hob.EnumType.CookingSensorLevel.Off"
+      ],
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.cookingSensorLevel"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.currentTemperature": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Temperatur",
+        "en": "Cooking zone 500: Temperature",
+        "es": "Zona de cocción 500: Temperatura",
+        "fr": "Zone de cuisson 500: Température",
+        "it": "Zona di cottura 500: Temperatura",
+        "nl": "Kookzone 500: Temperatuur",
+        "pl": "Pole grzejne 500: Temperatura",
+        "pt": "Zona de cozedura 500: Temperatura",
+        "ru": "Конфорка 500: Температура",
+        "uk": "Зона нагріву 500: Температура",
+        "zh-cn": "烹饪区 500: 温度"
+      },
+      "desc": {
+        "de": "Die Temperatur, die die Kochzone gerade misst.",
+        "en": "The temperature the cooking zone measures right now.",
+        "es": "La temperatura que mide ahora la zona de cocción.",
+        "fr": "La température que la zone de cuisson mesure en ce moment.",
+        "it": "La temperatura che la zona di cottura misura in questo momento.",
+        "nl": "De temperatuur die de kookzone nu meet.",
+        "pl": "Temperatura, którą pole grzejne teraz mierzy.",
+        "pt": "A temperatura que a zona de cozedura mede neste momento.",
+        "ru": "Температура, которую конфорка измеряет сейчас.",
+        "uk": "Температура, яку зона нагріву зараз вимірює.",
+        "zh-cn": "烹饪区当前测得的温度。"
+      },
+      "type": "number",
+      "role": "value",
+      "read": true,
+      "write": false
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.CurrentTemperature",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.currentTemperature"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.duration": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Abschalt-Timer",
+        "en": "Cooking zone 500: Switch-off timer",
+        "es": "Zona de cocción 500: Temporizador de desconexión",
+        "fr": "Zone de cuisson 500: Minuterie d'arrêt",
+        "it": "Zona di cottura 500: Timer di spegnimento",
+        "nl": "Kookzone 500: Uitschakeltimer",
+        "pl": "Pole grzejne 500: Timer wyłączania",
+        "pt": "Zona de cozedura 500: Temporizador de desligamento",
+        "ru": "Конфорка 500: Таймер отключения",
+        "uk": "Зона нагріву 500: Таймер вимкнення",
+        "zh-cn": "烹饪区 500: 关闭定时器"
+      },
+      "desc": {
+        "de": "Nach dieser Zeit schaltet die Kochzone ab.",
+        "en": "After this time the cooking zone switches off.",
+        "es": "Tras este tiempo se apaga la zona de cocción.",
+        "fr": "Après ce temps, la zone de cuisson s'éteint.",
+        "it": "Dopo questo tempo la zona di cottura si spegne.",
+        "nl": "Na deze tijd schakelt de kookzone uit.",
+        "pl": "Po tym czasie pole grzejne się wyłącza.",
+        "pt": "Após este tempo, a zona de cozedura desliga-se.",
+        "ru": "По истечении этого времени конфорка отключается.",
+        "uk": "Після цього часу зона нагріву вимикається.",
+        "zh-cn": "经过此时间后烹饪区关闭。"
+      },
+      "type": "number",
+      "role": "value",
+      "read": true,
+      "write": false
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.Duration",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.duration"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.elapsedProgramTime": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Verstrichene Programmzeit",
+        "en": "Cooking zone 500: Elapsed program time",
+        "es": "Zona de cocción 500: Tiempo de programa transcurrido",
+        "fr": "Zone de cuisson 500: Temps de programme écoulé",
+        "it": "Zona di cottura 500: Tempo di programma trascorso",
+        "nl": "Kookzone 500: Verstreken programmatijd",
+        "pl": "Pole grzejne 500: Miniony czas programu",
+        "pt": "Zona de cozedura 500: Tempo de programa decorrido",
+        "ru": "Конфорка 500: Прошедшее время программы",
+        "uk": "Зона нагріву 500: Минулий час програми",
+        "zh-cn": "烹饪区 500: 已用程序时间"
+      },
+      "desc": {
+        "de": "Wie lange das Programm bereits läuft.",
+        "en": "How long the program has been running.",
+        "es": "Cuánto tiempo lleva funcionando el programa.",
+        "fr": "Depuis combien de temps le programme fonctionne.",
+        "it": "Da quanto tempo il programma è in funzione.",
+        "nl": "Hoe lang het programma al loopt.",
+        "pl": "Jak długo program już trwa.",
+        "pt": "Há quanto tempo o programa está a decorrer.",
+        "ru": "Сколько времени уже выполняется программа.",
+        "uk": "Скільки часу програма вже виконується.",
+        "zh-cn": "程序已运行的时长。"
+      },
+      "type": "number",
+      "role": "time.span",
+      "read": true,
+      "write": false,
+      "unit": "min"
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.ElapsedProgramTime",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.elapsedProgramTime"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.elapsedProgramTimeAutoCounting": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Verstrichene Zeit läuft mit",
+        "en": "Cooking zone 500: Elapsed time counts up",
+        "es": "Zona de cocción 500: El tiempo transcurrido avanza",
+        "fr": "Zone de cuisson 500: Le temps écoulé défile",
+        "it": "Zona di cottura 500: Il tempo trascorso avanza",
+        "nl": "Kookzone 500: Verstreken tijd loopt mee",
+        "pl": "Pole grzejne 500: Czas, który upłynął, biegnie",
+        "pt": "Zona de cozedura 500: Tempo decorrido a contar",
+        "ru": "Конфорка 500: Прошедшее время идёт",
+        "uk": "Зона нагріву 500: Час, що минув, іде",
+        "zh-cn": "烹饪区 500: 已用时间正在计时"
+      },
+      "type": "boolean",
+      "role": "indicator",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Ob die verstrichene Programmzeit zwischen zwei Meldungen des Geräts weiterläuft; der Adapter zählt sie dann selbst weiter.",
+        "en": "Whether the elapsed programme time runs on between two reports of the appliance; the adapter then counts it on itself.",
+        "es": "Si el tiempo transcurrido del programa sigue avanzando entre dos avisos del aparato; en ese caso lo sigue contando el adaptador.",
+        "fr": "Si le temps de programme écoulé continue d'avancer entre deux messages de l'appareil ; l'adaptateur le compte alors lui-même.",
+        "it": "Se il tempo trascorso del programma avanza tra due messaggi dell'apparecchio; in tal caso lo conta l'adattatore.",
+        "nl": "Of de verstreken programmatijd tussen twee meldingen van het apparaat doorloopt; de adapter telt dan zelf verder.",
+        "pl": "Czy czas, który upłynął, biegnie dalej między dwoma komunikatami urządzenia; wtedy liczy go adapter.",
+        "pt": "Se o tempo decorrido do programa continua a avançar entre duas mensagens do aparelho; nesse caso é o adaptador que o conta.",
+        "ru": "Идёт ли прошедшее время программы дальше между двумя сообщениями прибора; тогда его отсчитывает сам адаптер.",
+        "uk": "Чи час, що минув, іде далі між двома повідомленнями приладу; тоді його рахує сам адаптер.",
+        "zh-cn": "在设备两次报告之间，已用的程序时间是否继续累加；此时由适配器自行计时。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.ElapsedProgramTime.AutoCounting",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.elapsedProgramTimeAutoCounting"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.fryingSensorLevel": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Bratsensor-Stufe",
+        "en": "Cooking zone 500: Frying sensor level",
+        "es": "Zona de cocción 500: Nivel del sensor de fritura",
+        "fr": "Zone de cuisson 500: Niveau du capteur de friture",
+        "it": "Zona di cottura 500: Livello del sensore di frittura",
+        "nl": "Kookzone 500: Stand braadsensor",
+        "pl": "Pole grzejne 500: Poziom czujnika smażenia",
+        "pt": "Zona de cozedura 500: Nível do sensor de fritura",
+        "ru": "Конфорка 500: Уровень датчика жарки",
+        "uk": "Зона нагріву 500: Рівень датчика смаження",
+        "zh-cn": "烹饪区 500: 煎炸传感器等级"
+      },
+      "desc": {
+        "de": "Stufe des Bratsensors (PerfectFry): jede Stufe hält die Pfanne auf ihrer eigenen Temperatur.",
+        "en": "Level of the frying sensor (PerfectFry): each level keeps the pan at its own temperature.",
+        "es": "Nivel del sensor de fritura (PerfectFry): cada nivel mantiene la sartén a su propia temperatura.",
+        "fr": "Niveau du capteur de friture (PerfectFry) : chaque niveau maintient la poêle à sa propre température.",
+        "it": "Livello del sensore di frittura (PerfectFry): ogni livello mantiene la padella alla propria temperatura.",
+        "nl": "Stand van de braadsensor (PerfectFry): elke stand houdt de pan op een eigen temperatuur.",
+        "pl": "Poziom czujnika smażenia (PerfectFry): każdy poziom utrzymuje patelnię w innej temperaturze.",
+        "pt": "Nível do sensor de fritura (PerfectFry): cada nível mantém a frigideira à sua própria temperatura.",
+        "ru": "Уровень датчика жарки (PerfectFry): каждый уровень поддерживает свою температуру сковороды.",
+        "uk": "Рівень датчика смаження (PerfectFry): кожен рівень підтримує сковороду при власній температурі.",
+        "zh-cn": "煎炸传感器（PerfectFry）的等级：每个等级让煎锅保持各自的温度。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "off": "Off"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.FryingSensorLevel",
+      "seenValues": [
+        "Cooking.Hob.EnumType.FryingSensorLevel.Off"
+      ],
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.fryingSensorLevel"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.heatupProgress": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Aufheizen",
+        "en": "Cooking zone 500: Heat-up progress",
+        "es": "Zona de cocción 500: Progreso del calentamiento",
+        "fr": "Zone de cuisson 500: Progression du préchauffage",
+        "it": "Zona di cottura 500: Avanzamento del riscaldamento",
+        "nl": "Kookzone 500: Opwarmen",
+        "pl": "Pole grzejne 500: Postęp nagrzewania",
+        "pt": "Zona de cozedura 500: Progresso do aquecimento",
+        "ru": "Конфорка 500: Ход нагрева",
+        "uk": "Зона нагріву 500: Перебіг нагрівання",
+        "zh-cn": "烹饪区 500: 加热进度"
+      },
+      "desc": {
+        "de": "Wie weit die Kochzone auf dem Weg zur eingestellten Temperatur ist.",
+        "en": "How far the cooking zone has got towards the set temperature.",
+        "es": "Cuánto ha avanzado la zona de cocción hacia la temperatura ajustada.",
+        "fr": "Où en est la zone de cuisson par rapport à la température réglée.",
+        "it": "A che punto è la zona di cottura rispetto alla temperatura impostata.",
+        "nl": "Hoe ver de kookzone op weg is naar de ingestelde temperatuur.",
+        "pl": "Jak daleko pole grzejne jest na drodze do ustawionej temperatury.",
+        "pt": "Até que ponto a zona de cozedura se aproximou da temperatura definida.",
+        "ru": "Насколько конфорка приблизилась к заданной температуре.",
+        "uk": "Наскільки зона нагріву наблизилася до заданої температури.",
+        "zh-cn": "烹饪区距设定温度的进度。"
+      },
+      "type": "number",
+      "role": "value",
+      "read": true,
+      "write": false
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.HeatupProgress",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.heatupProgress"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.operationState": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Betriebszustand",
+        "en": "Cooking zone 500: Operating state",
+        "es": "Zona de cocción 500: Estado de funcionamiento",
+        "fr": "Zone de cuisson 500: État de fonctionnement",
+        "it": "Zona di cottura 500: Stato di funzionamento",
+        "nl": "Kookzone 500: Bedrijfstoestand",
+        "pl": "Pole grzejne 500: Stan pracy",
+        "pt": "Zona de cozedura 500: Estado de funcionamento",
+        "ru": "Конфорка 500: Рабочее состояние",
+        "uk": "Зона нагріву 500: Робочий стан",
+        "zh-cn": "烹饪区 500: 运行状态"
+      },
+      "desc": {
+        "de": "Betriebszustand: aus, bereit, läuft, pausiert, fertig, Störung.",
+        "en": "Operating state: off, ready, running, paused, finished, fault.",
+        "es": "Estado de funcionamiento: apagado, listo, en marcha, en pausa, terminado, avería.",
+        "fr": "État de fonctionnement : arrêt, prêt, en cours, en pause, terminé, défaut.",
+        "it": "Stato di funzionamento: spento, pronto, in corso, in pausa, terminato, guasto.",
+        "nl": "Bedrijfstoestand: uit, gereed, bezig, gepauzeerd, klaar, storing.",
+        "pl": "Stan pracy: wyłączone, gotowe, działa, wstrzymane, zakończone, usterka.",
+        "pt": "Estado de funcionamento: desligado, pronto, a decorrer, em pausa, concluído, avaria.",
+        "ru": "Рабочее состояние: выключено, готово, выполняется, пауза, готово, ошибка.",
+        "uk": "Робочий стан: вимкнено, готово, виконується, пауза, завершено, несправність.",
+        "zh-cn": "运行状态：关闭、就绪、运行中、暂停、完成、故障。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "inactive": "Inactive",
+        "ready": "Ready",
+        "delayedstart": "Delayed start",
+        "run": "Running",
+        "pause": "Paused",
+        "actionrequired": "Action required",
+        "finished": "Finished",
+        "error": "Error",
+        "aborting": "Aborting"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.OperationState",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.operationState"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.powerLevel": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Leistungsstufe",
+        "en": "Cooking zone 500: Power level",
+        "es": "Zona de cocción 500: Nivel de potencia",
+        "fr": "Zone de cuisson 500: Niveau de puissance",
+        "it": "Zona di cottura 500: Livello di potenza",
+        "nl": "Kookzone 500: Vermogensstand",
+        "pl": "Pole grzejne 500: Stopień mocy",
+        "pt": "Zona de cozedura 500: Nível de potência",
+        "ru": "Конфорка 500: Уровень мощности",
+        "uk": "Зона нагріву 500: Рівень потужності",
+        "zh-cn": "烹饪区 500: 功率等级"
+      },
+      "desc": {
+        "de": "Die Stufe, auf der die Kochzone gerade heizt.",
+        "en": "The level the cooking zone heats at right now.",
+        "es": "El nivel al que calienta ahora la zona de cocción.",
+        "fr": "Le niveau auquel la zone de cuisson chauffe en ce moment.",
+        "it": "Il livello a cui la zona di cottura riscalda in questo momento.",
+        "nl": "De stand waarop de kookzone nu verwarmt.",
+        "pl": "Poziom, na którym pole grzejne teraz grzeje.",
+        "pt": "O nível a que a zona de cozedura aquece neste momento.",
+        "ru": "Ступень, на которой конфорка нагревается сейчас.",
+        "uk": "Рівень, на якому зона нагріву зараз гріє.",
+        "zh-cn": "烹饪区当前的加热档位。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "70": "7.0"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.PowerLevel",
+      "seenValues": [
+        "Cooking.Hob.EnumType.PowerLevel.70"
+      ],
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.powerLevel"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.programName": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Programmname",
+        "en": "Cooking zone 500: Program name",
+        "es": "Zona de cocción 500: Nombre del programa",
+        "fr": "Zone de cuisson 500: Nom du programme",
+        "it": "Zona di cottura 500: Nome del programma",
+        "nl": "Kookzone 500: Programmanaam",
+        "pl": "Pole grzejne 500: Nazwa programu",
+        "pt": "Zona de cozedura 500: Nome do programa",
+        "ru": "Конфорка 500: Название программы",
+        "uk": "Зона нагріву 500: Назва програми",
+        "zh-cn": "烹饪区 500: 程序名称"
+      },
+      "desc": {
+        "de": "Name des Programms, wie ihn das Gerät meldet.",
+        "en": "Name of the program as the appliance reports it.",
+        "es": "Nombre del programa tal como lo indica el aparato.",
+        "fr": "Nom du programme tel que l'appareil l'indique.",
+        "it": "Nome del programma così come lo riporta l'apparecchio.",
+        "nl": "Naam van het programma zoals het apparaat die meldt.",
+        "pl": "Nazwa programu zgłaszana przez urządzenie.",
+        "pt": "Nome do programa tal como o aparelho o comunica.",
+        "ru": "Название программы в том виде, как его сообщает прибор.",
+        "uk": "Назва програми в тому вигляді, як її повідомляє прилад.",
+        "zh-cn": "家电报告的程序名称。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.ProgramName",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.programName"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.programProgress": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Programmfortschritt",
+        "en": "Cooking zone 500: Program progress",
+        "es": "Zona de cocción 500: Progreso del programa",
+        "fr": "Zone de cuisson 500: Progression du programme",
+        "it": "Zona di cottura 500: Avanzamento del programma",
+        "nl": "Kookzone 500: Programmavoortgang",
+        "pl": "Pole grzejne 500: Postęp programu",
+        "pt": "Zona de cozedura 500: Progresso do programa",
+        "ru": "Конфорка 500: Ход программы",
+        "uk": "Зона нагріву 500: Хід програми",
+        "zh-cn": "烹饪区 500: 程序进度"
+      },
+      "desc": {
+        "de": "Fortschritt des laufenden Programms in Prozent, wie das Gerät ihn meldet — leer, solange es keinen meldet; manche Geräte melden ihn nur mit eingestellter Dauer.",
+        "en": "Progress of the running program in percent, as the appliance reports it — empty while it reports none; some appliances report it only with a set duration.",
+        "es": "Progreso del programa en curso en porcentaje, tal como lo informa el aparato — vacío mientras no informe ninguno; algunos aparatos solo lo informan con una duración ajustada.",
+        "fr": "Avancement du programme en cours en pourcentage, tel que l'appareil le signale — vide tant qu'il n'en signale aucun ; certains appareils ne le signalent qu'avec une durée réglée.",
+        "it": "Avanzamento del programma in corso in percentuale, come lo segnala l'apparecchio — vuoto finché non ne segnala nessuno; alcuni apparecchi lo segnalano solo con una durata impostata.",
+        "nl": "Voortgang van het lopende programma in procent, zoals het apparaat die meldt — leeg zolang het er geen meldt; sommige apparaten melden die alleen met een ingestelde duur.",
+        "pl": "Postęp bieżącego programu w procentach, tak jak zgłasza go urządzenie — pusty, dopóki go nie zgłasza; niektóre urządzenia zgłaszają go tylko przy ustawionym czasie trwania.",
+        "pt": "Progresso do programa em curso em percentagem, tal como o aparelho o comunica — vazio enquanto não comunicar nenhum; alguns aparelhos só o comunicam com uma duração definida.",
+        "ru": "Ход текущей программы в процентах, как его сообщает прибор — пусто, пока он ничего не сообщает; некоторые приборы сообщают его только при заданной продолжительности.",
+        "uk": "Поступ поточної програми у відсотках, як його повідомляє прилад — порожньо, доки він нічого не повідомляє; деякі прилади повідомляють його лише із заданою тривалістю.",
+        "zh-cn": "当前程序的进度（百分比），以电器上报为准——电器未上报时为空；部分电器仅在设定时长后才上报。"
+      },
+      "type": "number",
+      "role": "value",
+      "read": true,
+      "write": false,
+      "unit": "%"
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.ProgramProgress",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.programProgress"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.remainingProgramTime": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Restlaufzeit",
+        "en": "Cooking zone 500: Remaining program time",
+        "es": "Zona de cocción 500: Tiempo de programa restante",
+        "fr": "Zone de cuisson 500: Temps de programme restant",
+        "it": "Zona di cottura 500: Tempo di programma rimanente",
+        "nl": "Kookzone 500: Resterende programmatijd",
+        "pl": "Pole grzejne 500: Pozostały czas programu",
+        "pt": "Zona de cozedura 500: Tempo de programa restante",
+        "ru": "Конфорка 500: Оставшееся время программы",
+        "uk": "Зона нагріву 500: Час до завершення програми",
+        "zh-cn": "烹饪区 500: 剩余程序时间"
+      },
+      "desc": {
+        "de": "Restzeit des laufenden Programms, wie das Gerät sie meldet — leer, solange es keine meldet.",
+        "en": "Remaining time of the running program, as the appliance reports it — empty while it reports none.",
+        "es": "Tiempo restante del programa en curso, tal como lo informa el aparato — vacío mientras no informe ninguno.",
+        "fr": "Temps restant du programme en cours, tel que l'appareil le signale — vide tant qu'il n'en signale aucun.",
+        "it": "Tempo residuo del programma in corso, come lo segnala l'apparecchio — vuoto finché non ne segnala nessuno.",
+        "nl": "Resterende tijd van het lopende programma, zoals het apparaat die meldt — leeg zolang het er geen meldt.",
+        "pl": "Pozostały czas bieżącego programu, tak jak zgłasza go urządzenie — pusty, dopóki go nie zgłasza.",
+        "pt": "Tempo restante do programa em curso, tal como o aparelho o comunica — vazio enquanto não comunicar nenhum.",
+        "ru": "Оставшееся время текущей программы, как его сообщает прибор — пусто, пока он ничего не сообщает.",
+        "uk": "Залишковий час поточної програми, як його повідомляє прилад — порожньо, доки він нічого не повідомляє.",
+        "zh-cn": "当前程序的剩余时间，以电器上报为准——电器未上报时为空。"
+      },
+      "type": "number",
+      "role": "time.span",
+      "read": true,
+      "write": false,
+      "unit": "min"
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.RemainingProgramTime",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.remainingProgramTime"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.remainingProgramTimeAutoCounting": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Restzeit läuft herunter",
+        "en": "Cooking zone 500: Remaining time counts down",
+        "es": "Zona de cocción 500: El tiempo restante decrece",
+        "fr": "Zone de cuisson 500: Le temps restant décompte",
+        "it": "Zona di cottura 500: Il tempo residuo scorre",
+        "nl": "Kookzone 500: Resterende tijd loopt af",
+        "pl": "Pole grzejne 500: Pozostały czas maleje",
+        "pt": "Zona de cozedura 500: Tempo restante a decrescer",
+        "ru": "Конфорка 500: Оставшееся время убывает",
+        "uk": "Зона нагріву 500: Час, що залишився, спливає",
+        "zh-cn": "烹饪区 500: 剩余时间正在倒计时"
+      },
+      "type": "boolean",
+      "role": "indicator",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Ob die Restzeit zwischen zwei Meldungen des Geräts herunterläuft; der Adapter zählt sie dann selbst herunter.",
+        "en": "Whether the remaining time runs down between two reports of the appliance; the adapter then counts it down itself.",
+        "es": "Si el tiempo restante sigue bajando entre dos avisos del aparato; en ese caso lo descuenta el adaptador.",
+        "fr": "Si le temps restant continue de diminuer entre deux messages de l'appareil ; l'adaptateur le décompte alors lui-même.",
+        "it": "Se il tempo residuo diminuisce tra due messaggi dell'apparecchio; in tal caso lo conta l'adattatore.",
+        "nl": "Of de resterende tijd tussen twee meldingen van het apparaat afloopt; de adapter telt dan zelf af.",
+        "pl": "Czy pozostały czas maleje między dwoma komunikatami urządzenia; wtedy odlicza go adapter.",
+        "pt": "Se o tempo restante continua a diminuir entre duas mensagens do aparelho; nesse caso é o adaptador que o desconta.",
+        "ru": "Уменьшается ли оставшееся время между двумя сообщениями прибора; тогда его отсчитывает сам адаптер.",
+        "uk": "Чи час, що залишився, зменшується між двома повідомленнями приладу; тоді його відлічує сам адаптер.",
+        "zh-cn": "在设备两次报告之间，剩余时间是否继续减少；此时由适配器自行倒数。"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.RemainingProgramTime.AutoCounting",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.remainingProgramTimeAutoCounting"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.selectedProgram": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Gewähltes Programm",
+        "en": "Cooking zone 500: Selected program",
+        "es": "Zona de cocción 500: Programa seleccionado",
+        "fr": "Zone de cuisson 500: Programme sélectionné",
+        "it": "Zona di cottura 500: Programma selezionato",
+        "nl": "Kookzone 500: Geselecteerd programma",
+        "pl": "Pole grzejne 500: Wybrany program",
+        "pt": "Zona de cozedura 500: Programa selecionado",
+        "ru": "Конфорка 500: Выбранная программа",
+        "uk": "Зона нагріву 500: Вибрана програма",
+        "zh-cn": "烹饪区 500: 所选程序"
+      },
+      "desc": {
+        "de": "Für diesen Teil des Geräts gewählt, noch nicht gestartet.",
+        "en": "Chosen for this part of the appliance, not started yet.",
+        "es": "Elegido para esta parte del aparato, aún no iniciado.",
+        "fr": "Choisi pour cette partie de l’appareil, pas encore démarré.",
+        "it": "Scelto per questa parte dell’apparecchio, non ancora avviato.",
+        "nl": "Gekozen voor dit deel van het apparaat, nog niet gestart.",
+        "pl": "Wybrany dla tej części urządzenia, jeszcze nieuruchomiony.",
+        "pt": "Escolhido para esta parte do aparelho, ainda não iniciado.",
+        "ru": "Выбрана для этой части прибора, ещё не запущена.",
+        "uk": "Вибрана для цієї частини приладу, ще не запущена.",
+        "zh-cn": "已为设备的此部分选择，尚未启动。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "powerlevelmode": "Power level"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.SelectedProgram",
+      "seenValues": [
+        "Cooking.Hob.Program.PowerLevelMode"
+      ],
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.selectedProgram"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.state": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Zustand",
+        "en": "Cooking zone 500: State",
+        "es": "Zona de cocción 500: Estado",
+        "fr": "Zone de cuisson 500: État",
+        "it": "Zona di cottura 500: Stato",
+        "nl": "Kookzone 500: Toestand",
+        "pl": "Pole grzejne 500: Stan",
+        "pt": "Zona de cozedura 500: Estado",
+        "ru": "Конфорка 500: Состояние",
+        "uk": "Зона нагріву 500: Стан",
+        "zh-cn": "烹饪区 500: 状态"
+      },
+      "desc": {
+        "de": "Aus, aktiv, Restwärme oder nicht wählbar.",
+        "en": "Off, active, residual heat or not selectable.",
+        "es": "Apagada, activa, calor residual o no seleccionable.",
+        "fr": "Éteinte, active, chaleur résiduelle ou non sélectionnable.",
+        "it": "Spenta, attiva, calore residuo o non selezionabile.",
+        "nl": "Uit, actief, restwarmte of niet te kiezen.",
+        "pl": "Wyłączone, aktywne, ciepło resztkowe lub niedostępne do wyboru.",
+        "pt": "Desligada, ativa, calor residual ou não selecionável.",
+        "ru": "Выключена, активна, остаточное тепло или недоступна для выбора.",
+        "uk": "Вимкнена, активна, залишкове тепло або недоступна для вибору.",
+        "zh-cn": "关闭、工作中、余热或不可选择。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "notselectable": "Not selectable",
+        "off": "Off",
+        "active": "Active",
+        "residuelheat": "Residual heat"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.State",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.state"
+  },
+  "homeconnect.0.hcfixhob-0001.zones.500.type": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kochzone 500: Art",
+        "en": "Cooking zone 500: Type",
+        "es": "Zona de cocción 500: Tipo",
+        "fr": "Zone de cuisson 500: Type",
+        "it": "Zona di cottura 500: Tipo",
+        "nl": "Kookzone 500: Soort",
+        "pl": "Pole grzejne 500: Rodzaj",
+        "pt": "Zona de cozedura 500: Tipo",
+        "ru": "Конфорка 500: Тип",
+        "uk": "Зона нагріву 500: Тип",
+        "zh-cn": "烹饪区 500: 类型"
+      },
+      "desc": {
+        "de": "Ob die Zone kocht oder den Dunst eines eingebauten Abzugs absaugt.",
+        "en": "Whether the zone cooks or extracts the steam of an integrated hood.",
+        "es": "Si la zona cocina o aspira el vapor mediante una campana integrada.",
+        "fr": "Si la zone cuit ou aspire la vapeur par une hotte intégrée.",
+        "it": "Se la zona cuoce o aspira il vapore tramite una cappa integrata.",
+        "nl": "Of de zone kookt of de damp van een ingebouwde afzuiging afzuigt.",
+        "pl": "Czy strefa gotuje, czy odciąga opary przez wbudowany okap.",
+        "pt": "Se a zona cozinha ou aspira o vapor através de um exaustor integrado.",
+        "ru": "Нагревает ли зона или вытягивает пар через встроенную вытяжку.",
+        "uk": "Чи зона готує, чи відводить пару через вбудовану витяжку.",
+        "zh-cn": "该区域用于烹饪，还是通过内置油烟机抽吸蒸汽。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "cooking": "Cooking"
+      }
+    },
+    "native": {
+      "bshKey": "Cooking.Hob.Status.Zone.500.Type",
+      "seenValues": [
+        "Cooking.Hob.EnumType.ZoneType.Cooking"
+      ],
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixhob-0001.zones.500.type"
   },
   "homeconnect.0.hcfixhood-0001": {
     "type": "device",
@@ -49380,10 +50441,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -56991,10 +58051,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -65251,10 +66310,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -67102,6 +68160,7 @@
           "constraints": {
             "min": 0,
             "max": 100,
+            "stepsize": 1,
             "access": "readWrite"
           },
           "v": 1
@@ -68747,7 +69806,8 @@
       "write": true,
       "unit": "%",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "step": 1
     },
     "native": {
       "bshKey": "Refrigeration.Common.Setting.Light.Internal.Brightness",
@@ -71051,10 +72111,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -81474,10 +82533,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -101989,10 +103047,9 @@
         "zh-cn": "当前步骤的剩余时间，而非整个程序。"
       },
       "type": "number",
-      "role": "time.span",
+      "role": "value",
       "read": true,
-      "write": false,
-      "unit": "min"
+      "write": false
     },
     "native": {
       "bshKey": "BSH.Common.Option.CurrentStepRemainingTime",
@@ -104990,6 +106047,3129 @@
     },
     "_id": "homeconnect.0.hcfixwasherdryer-0001.status.smartEnergyServiceSmartStartEnabled"
   },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001": {
+    "type": "device",
+    "common": {
+      "name": "Fixture WasherDryerNoSmartStart",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogIDxwYXRoIGQ9Ik0xNSA2aDM0YTUgNSAwIDAgMSA1IDV2NDJhNSA1IDAgMCAxIC01IDVoLTM0YTUgNSAwIDAgMSAtNSAtNXYtNDJhNSA1IDAgMCAxIDUgLTV6Ii8+CiAgPHBhdGggZD0iTTEwIDIwaDQ0Ii8+CiAgPGNpcmNsZSBjeD0iNDUiIGN5PSIxMyIgcj0iMi41IiBmaWxsPSJjdXJyZW50Q29sb3IiIHN0cm9rZT0ibm9uZSIvPgogIDxjaXJjbGUgY3g9IjMyIiBjeT0iMzkiIHI9IjEyIi8+CiAgPHBhdGggZD0iTTMyIDMwYy0zLjUgNC41LTUuNSA2LjUtNS41IDlhNS41IDUuNSAwIDAgMCAxMSAwYzAtMi41LTItNC41LTUuNS05eiIgc3Ryb2tlLXdpZHRoPSIzIi8+CiAgPHBhdGggZD0iTTI1IDQ4YzMuNS0zLjUgMy41IDMuNSA3IDBzMy41IDMuNSA3IDAiIHN0cm9rZS13aWR0aD0iMyIvPgo8L3N2Zz4K",
+      "statusStates": {
+        "onlineId": "homeconnect.0.hcfixwasherdryernosmartstart-0001.info.reachable"
+      }
+    },
+    "native": {
+      "haId": "SIEMENS-HCFIXWASHERDRYERNOSMARTSTART-0001",
+      "type": "WasherDryer",
+      "brand": "Siemens",
+      "vib": "HCFIXWasherDryerNoSmartStart",
+      "enumber": "HCFIXWasherDryerNoSmartStart/01",
+      "idScheme": 3,
+      "programOptions": {
+        "LaundryCare.WasherDryer.Program.Cotton.Eco4060": {
+          "ids": [
+            "finishInRelative",
+            "silentMode",
+            "iDos1Active",
+            "iDos2Active",
+            "lessIroning",
+            "multipleSoak",
+            "prewash",
+            "rinseHold",
+            "rinsePlus",
+            "spinSpeed",
+            "stains",
+            "waterPlus",
+            "lowTemperatureHygiene",
+            "programMode"
+          ],
+          "keys": {
+            "finishInRelative": "BSH.Common.Option.FinishInRelative",
+            "silentMode": "LaundryCare.Common.Option.SilentMode",
+            "iDos1Active": "LaundryCare.Washer.Option.IDos1Active",
+            "iDos2Active": "LaundryCare.Washer.Option.IDos2Active",
+            "lessIroning": "LaundryCare.Washer.Option.LessIroning",
+            "multipleSoak": "LaundryCare.Washer.Option.MultipleSoak",
+            "prewash": "LaundryCare.Washer.Option.Prewash",
+            "rinseHold": "LaundryCare.Washer.Option.RinseHold",
+            "rinsePlus": "LaundryCare.Washer.Option.RinsePlus",
+            "spinSpeed": "LaundryCare.Washer.Option.SpinSpeed",
+            "stains": "LaundryCare.Washer.Option.Stains",
+            "waterPlus": "LaundryCare.Washer.Option.WaterPlus",
+            "lowTemperatureHygiene": "LaundryCare.WasherDryer.Option.LowTemperatureHygiene",
+            "programMode": "LaundryCare.WasherDryer.Option.ProgramMode"
+          },
+          "v": 7,
+          "off": false,
+          "sel": true
+        }
+      }
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.doors": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Türen",
+        "en": "Doors",
+        "es": "Puertas",
+        "fr": "Portes",
+        "it": "Porte",
+        "nl": "Deuren",
+        "pl": "Drzwi",
+        "pt": "Portas",
+        "ru": "Двери",
+        "uk": "Двері",
+        "zh-cn": "门"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.doors"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.doors.door": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Tür offen",
+        "en": "Door open",
+        "es": "Puerta abierta",
+        "fr": "Porte ouverte",
+        "it": "Porta aperta",
+        "nl": "Deur open",
+        "pl": "Drzwi otwarte",
+        "pt": "Porta aberta",
+        "ru": "Дверца открыта",
+        "uk": "Дверцята відчинені",
+        "zh-cn": "门已打开"
+      },
+      "type": "boolean",
+      "role": "sensor.door",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Wahr, solange die Tür offen steht.",
+        "en": "True while the door stands open.",
+        "es": "Verdadero mientras la puerta esté abierta.",
+        "fr": "Vrai tant que la porte est ouverte.",
+        "it": "Vero finché la porta è aperta.",
+        "nl": "Waar zolang de deur openstaat.",
+        "pl": "Prawda, dopóki drzwi są otwarte.",
+        "pt": "Verdadeiro enquanto a porta estiver aberta.",
+        "ru": "Истина, пока дверь открыта.",
+        "uk": "Істина, доки двері відчинені.",
+        "zh-cn": "门打开时为真。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Status.DoorState",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.doors.door"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.doors.doorLocked": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Tür verriegelt",
+        "en": "Door locked",
+        "es": "Puerta bloqueada",
+        "fr": "Porte verrouillée",
+        "it": "Porta bloccata",
+        "nl": "Deur vergrendeld",
+        "pl": "Drzwi zablokowane",
+        "pt": "Porta bloqueada",
+        "ru": "Дверца заблокирована",
+        "uk": "Дверцята заблоковані",
+        "zh-cn": "门已锁定"
+      },
+      "type": "boolean",
+      "role": "indicator",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Wahr, während das Gerät die Tür gesperrt hält.",
+        "en": "True while the appliance keeps the door locked.",
+        "es": "Verdadero mientras el aparato mantiene la puerta bloqueada.",
+        "fr": "Vrai tant que l'appareil maintient la porte verrouillée.",
+        "it": "Vero finché l'apparecchio tiene la porta bloccata.",
+        "nl": "Waar zolang het apparaat de deur vergrendeld houdt.",
+        "pl": "Prawda, dopóki urządzenie trzyma drzwi zablokowane.",
+        "pt": "Verdadeiro enquanto o aparelho mantém a porta trancada.",
+        "ru": "Истина, пока прибор держит дверь заблокированной.",
+        "uk": "Істина, доки прилад тримає двері заблокованими.",
+        "zh-cn": "设备锁住门期间为真。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Status.DoorState",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.doors.doorLocked"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Ereignisse",
+        "en": "Events",
+        "es": "Eventos",
+        "fr": "Événements",
+        "it": "Eventi",
+        "nl": "Gebeurtenissen",
+        "pl": "Zdarzenia",
+        "pt": "Eventos",
+        "ru": "События",
+        "uk": "Події",
+        "zh-cn": "事件"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.aquaStopOccured": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Aqua-Stop: Wasseraustritt",
+        "en": "Aqua-Stop: water leak",
+        "es": "Aqua-Stop: fuga de agua",
+        "fr": "Aqua-Stop : fuite d'eau",
+        "it": "Aqua-Stop: perdita d'acqua",
+        "nl": "Aqua-Stop: waterlek",
+        "pl": "Aqua-Stop: wyciek wody",
+        "pt": "Aqua-Stop: fuga de água",
+        "ru": "Aqua-Stop: утечка воды",
+        "uk": "Aqua-Stop: витік води",
+        "zh-cn": "Aqua-Stop：漏水"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät hat einen Wasseraustritt erkannt und sein Aqua-Stop hat ausgelöst.",
+        "en": "The appliance detected a water leak and its Aqua-Stop was triggered.",
+        "es": "El aparato ha detectado una fuga de agua y se ha activado su Aqua-Stop.",
+        "fr": "L'appareil a détecté une fuite d'eau et son Aqua-Stop s'est déclenché.",
+        "it": "L'apparecchio ha rilevato una perdita d'acqua ed è scattato l'Aqua-Stop.",
+        "nl": "Het apparaat heeft een waterlek gedetecteerd en de Aqua-Stop is geactiveerd.",
+        "pl": "Urządzenie wykryło wyciek wody i zadziałał Aqua-Stop.",
+        "pt": "O aparelho detetou uma fuga de água e o Aqua-Stop foi acionado.",
+        "ru": "Прибор обнаружил утечку воды, и сработала защита Aqua-Stop.",
+        "uk": "Прилад виявив витік води, і спрацював Aqua-Stop.",
+        "zh-cn": "家电检测到漏水，Aqua-Stop 防漏保护已触发。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Event.AquaStopOccured",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.aquaStopOccured"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.circulationPumpErrorLockedRotor": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Pumpe blockiert (Läufer steht)",
+        "en": "Pump blocked (rotor locked)",
+        "es": "Bomba bloqueada (rotor parado)",
+        "fr": "Pompe bloquée (rotor bloqué)",
+        "it": "Pompa bloccata (rotore fermo)",
+        "nl": "Pomp geblokkeerd (rotor staat stil)",
+        "pl": "Pompa zablokowana (wirnik stoi)",
+        "pt": "Bomba bloqueada (rotor parado)",
+        "ru": "Насос заблокирован (ротор не вращается)",
+        "uk": "Насос заблоковано (ротор не обертається)",
+        "zh-cn": "水泵堵塞（转子卡住）"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät meldet seine Pumpe als blockiert: der Läufer dreht sich nicht.",
+        "en": "The appliance reports its pump as blocked: the rotor does not turn.",
+        "es": "El aparato indica la bomba como bloqueada: el rotor no gira.",
+        "fr": "L'appareil signale sa pompe comme bloquée : le rotor ne tourne pas.",
+        "it": "L'apparecchio segnala la pompa come bloccata: il rotore non gira.",
+        "nl": "Het apparaat meldt de pomp als geblokkeerd: de rotor draait niet.",
+        "pl": "Urządzenie zgłasza zablokowaną pompę: wirnik się nie obraca.",
+        "pt": "O aparelho indica a bomba como bloqueada: o rotor não gira.",
+        "ru": "Прибор сообщает, что насос заблокирован: ротор не вращается.",
+        "uk": "Прилад повідомляє, що насос заблоковано: ротор не обертається.",
+        "zh-cn": "家电报告水泵堵塞：转子不转动。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.Circulation.Pump.ErrorLockedRotor",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.circulationPumpErrorLockedRotor"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.circulationPumpErrorMaxTorque": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Pumpe blockiert (maximales Drehmoment)",
+        "en": "Pump blocked (maximum torque)",
+        "es": "Bomba bloqueada (par máximo)",
+        "fr": "Pompe bloquée (couple maximal)",
+        "it": "Pompa bloccata (coppia massima)",
+        "nl": "Pomp geblokkeerd (maximaal koppel)",
+        "pl": "Pompa zablokowana (maksymalny moment)",
+        "pt": "Bomba bloqueada (binário máximo)",
+        "ru": "Насос заблокирован (максимальный момент)",
+        "uk": "Насос заблоковано (максимальний момент)",
+        "zh-cn": "水泵堵塞（最大扭矩）"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät meldet seine Pumpe als blockiert: sie läuft mit maximalem Drehmoment.",
+        "en": "The appliance reports its pump as blocked: it runs at its maximum torque.",
+        "es": "El aparato indica la bomba como bloqueada: funciona a su par máximo.",
+        "fr": "L'appareil signale sa pompe comme bloquée : elle tourne à son couple maximal.",
+        "it": "L'apparecchio segnala la pompa come bloccata: gira alla coppia massima.",
+        "nl": "Het apparaat meldt de pomp als geblokkeerd: hij draait op maximaal koppel.",
+        "pl": "Urządzenie zgłasza zablokowaną pompę: pracuje z maksymalnym momentem.",
+        "pt": "O aparelho indica a bomba como bloqueada: funciona no binário máximo.",
+        "ru": "Прибор сообщает, что насос заблокирован: он работает на максимальном моменте.",
+        "uk": "Прилад повідомляє, що насос заблоковано: він працює на максимальному моменті.",
+        "zh-cn": "家电报告水泵堵塞：以最大扭矩运行。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.Circulation.Pump.ErrorMaxTorque",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.circulationPumpErrorMaxTorque"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.coolDownPhaseRunning": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Abkühlphase läuft",
+        "en": "Cool-down phase running",
+        "es": "Fase de enfriamiento en curso",
+        "fr": "Phase de refroidissement en cours",
+        "it": "Fase di raffreddamento in corso",
+        "nl": "Afkoelfase loopt",
+        "pl": "Trwa faza chłodzenia",
+        "pt": "Fase de arrefecimento em curso",
+        "ru": "Идёт фаза охлаждения",
+        "uk": "Триває фаза охолодження",
+        "zh-cn": "冷却阶段进行中"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Trockner ist in der Abkühlphase.",
+        "en": "The dryer is in its cooling phase.",
+        "es": "La secadora está en la fase de enfriamiento.",
+        "fr": "Le sèche-linge est en phase de refroidissement.",
+        "it": "L'asciugatrice è nella fase di raffreddamento.",
+        "nl": "De droger is in de afkoelfase.",
+        "pl": "Suszarka jest w fazie chłodzenia.",
+        "pt": "A máquina de secar está na fase de arrefecimento.",
+        "ru": "Сушилка находится в фазе охлаждения.",
+        "uk": "Сушарка перебуває у фазі охолодження.",
+        "zh-cn": "干衣机处于冷却阶段。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Dryer.Event.CoolDownPhaseRunning",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.coolDownPhaseRunning"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.customerServiceRequest": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kundendienst fragt Zugriff an",
+        "en": "Customer service requests access",
+        "es": "El servicio técnico solicita acceso",
+        "fr": "Le service client demande l'accès",
+        "it": "L'assistenza clienti chiede l'accesso",
+        "nl": "Klantenservice vraagt toegang",
+        "pl": "Serwis prosi o dostęp",
+        "pt": "A assistência técnica pede acesso",
+        "ru": "Сервисная служба запрашивает доступ",
+        "uk": "Сервісна служба запитує доступ",
+        "zh-cn": "客服请求访问"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Kundendienst des Herstellers bittet darum, sich zur Ferndiagnose mit dem Gerät zu verbinden.",
+        "en": "The manufacturer's customer service asks to connect to the appliance for a remote diagnosis.",
+        "es": "El servicio técnico del fabricante pide conectarse al aparato para un diagnóstico remoto.",
+        "fr": "Le service client du fabricant demande à se connecter à l'appareil pour un diagnostic à distance.",
+        "it": "L'assistenza clienti del produttore chiede di collegarsi all'apparecchio per una diagnosi remota.",
+        "nl": "De klantenservice van de fabrikant vraagt om voor een diagnose op afstand verbinding met het apparaat te maken.",
+        "pl": "Serwis producenta prosi o połączenie z urządzeniem w celu zdalnej diagnostyki.",
+        "pt": "A assistência técnica do fabricante pede para se ligar ao aparelho para um diagnóstico remoto.",
+        "ru": "Сервисная служба производителя просит подключиться к прибору для удалённой диагностики.",
+        "uk": "Сервісна служба виробника просить підключитися до приладу для віддаленої діагностики.",
+        "zh-cn": "制造商客服请求连接设备进行远程诊断。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Event.CustomerServiceRequest",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.customerServiceRequest"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.delayedShutdown": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Abschaltung verzögert",
+        "en": "Shutdown delayed",
+        "es": "Apagado retrasado",
+        "fr": "Arrêt différé",
+        "it": "Spegnimento ritardato",
+        "nl": "Uitschakelen uitgesteld",
+        "pl": "Wyłączenie opóźnione",
+        "pt": "Desligamento adiado",
+        "ru": "Отключение отложено",
+        "uk": "Вимкнення відкладено",
+        "zh-cn": "关机已延迟"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät schiebt sein Ausschalten auf.",
+        "en": "The appliance is postponing switching itself off.",
+        "es": "El aparato está aplazando su apagado.",
+        "fr": "L'appareil reporte sa mise à l'arrêt.",
+        "it": "L'apparecchio sta rimandando il proprio spegnimento.",
+        "nl": "Het apparaat stelt het uitschakelen uit.",
+        "pl": "Urządzenie odkłada swoje wyłączenie.",
+        "pt": "O aparelho está a adiar o seu desligamento.",
+        "ru": "Прибор откладывает своё выключение.",
+        "uk": "Прилад відкладає своє вимкнення.",
+        "zh-cn": "家电正在推迟自行关机。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Event.DelayedShutdown",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.delayedShutdown"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.delayedShutdownCanceled": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Verzögerte Abschaltung abgebrochen",
+        "en": "Delayed shutdown cancelled",
+        "es": "Apagado retrasado cancelado",
+        "fr": "Arrêt différé annulé",
+        "it": "Spegnimento ritardato annullato",
+        "nl": "Uitgesteld uitschakelen geannuleerd",
+        "pl": "Opóźnione wyłączenie anulowane",
+        "pt": "Desligamento adiado cancelado",
+        "ru": "Отложенное отключение отменено",
+        "uk": "Відкладене вимкнення скасовано",
+        "zh-cn": "延迟关机已取消"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das aufgeschobene Ausschalten wurde abgebrochen.",
+        "en": "The postponed switch-off was called off.",
+        "es": "Se ha cancelado el apagado aplazado.",
+        "fr": "La mise à l'arrêt reportée a été annulée.",
+        "it": "Lo spegnimento rimandato è stato annullato.",
+        "nl": "Het uitgestelde uitschakelen is afgebroken.",
+        "pl": "Odłożone wyłączenie zostało przerwane.",
+        "pt": "O desligamento adiado foi cancelado.",
+        "ru": "Отложенное выключение отменено.",
+        "uk": "Відкладене вимкнення скасовано.",
+        "zh-cn": "推迟的关机已被取消。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Event.DelayedShutdownCanceled",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.delayedShutdownCanceled"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.doorLockWaterLevelTooHigh": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Tür gesperrt: Wasserstand zu hoch",
+        "en": "Door locked: water level too high",
+        "es": "Puerta bloqueada: nivel de agua alto",
+        "fr": "Porte verrouillée : niveau d'eau trop haut",
+        "it": "Oblò bloccato: livello acqua troppo alto",
+        "nl": "Deur vergrendeld: waterpeil te hoog",
+        "pl": "Drzwi zablokowane: za wysoki poziom wody",
+        "pt": "Porta bloqueada: nível de água alto",
+        "ru": "Дверца заблокирована: высокий уровень воды",
+        "uk": "Дверцята заблоковано: високий рівень води",
+        "zh-cn": "门已锁：水位过高"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Die Tür lässt sich nicht öffnen, weil der Wasserstand zu hoch ist; erst muss das Programm Abpumpen laufen.",
+        "en": "The door cannot be opened because the water level is too high; the Drain program has to run first.",
+        "es": "La puerta no se puede abrir porque el nivel de agua es demasiado alto; primero hay que ejecutar el programa de vaciado.",
+        "fr": "La porte ne peut pas s'ouvrir car le niveau d'eau est trop haut ; lancer d'abord le programme de vidange.",
+        "it": "L'oblò non si apre perché il livello dell'acqua è troppo alto; prima va eseguito il programma di scarico.",
+        "nl": "De deur kan niet open omdat het waterpeil te hoog is; eerst moet het programma Wegpompen lopen.",
+        "pl": "Drzwi nie można otworzyć, bo poziom wody jest za wysoki; najpierw należy uruchomić program odpompowania.",
+        "pt": "A porta não abre porque o nível de água é demasiado alto; primeiro tem de correr o programa de escoamento.",
+        "ru": "Дверцу нельзя открыть из-за высокого уровня воды; сначала нужно запустить программу слива.",
+        "uk": "Дверцята не відчиняються через високий рівень води; спочатку треба запустити програму зливу.",
+        "zh-cn": "水位过高，门无法打开，需先运行排水程序。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Event.DoorLock.WaterLevelTooHigh",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.doorLockWaterLevelTooHigh"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.doorNotLockable": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Tür lässt sich nicht verriegeln",
+        "en": "Door cannot be locked",
+        "es": "No se puede bloquear la puerta",
+        "fr": "Impossible de verrouiller la porte",
+        "it": "Impossibile bloccare lo sportello",
+        "nl": "Deur kan niet worden vergrendeld",
+        "pl": "Nie można zablokować drzwi",
+        "pt": "Não é possível trancar a porta",
+        "ru": "Дверцу невозможно заблокировать",
+        "uk": "Дверцята неможливо заблокувати",
+        "zh-cn": "门无法锁定"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät konnte seine Tür nicht verriegeln.",
+        "en": "The appliance could not lock its door.",
+        "es": "El aparato no ha podido bloquear la puerta.",
+        "fr": "L'appareil n'a pas pu verrouiller sa porte.",
+        "it": "L'apparecchio non è riuscito a bloccare lo sportello.",
+        "nl": "Het apparaat kon de deur niet vergrendelen.",
+        "pl": "Urządzenie nie mogło zablokować drzwi.",
+        "pt": "O aparelho não conseguiu trancar a porta.",
+        "ru": "Прибору не удалось заблокировать дверцу.",
+        "uk": "Приладу не вдалося заблокувати дверцята.",
+        "zh-cn": "家电无法锁上门。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Event.DoorNotLockable",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.doorNotLockable"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.doorNotUnlockable": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Tür lässt sich nicht entriegeln",
+        "en": "Door cannot be unlocked",
+        "es": "No se puede desbloquear la puerta",
+        "fr": "Impossible de déverrouiller la porte",
+        "it": "Impossibile sbloccare lo sportello",
+        "nl": "Deur kan niet worden ontgrendeld",
+        "pl": "Nie można odblokować drzwi",
+        "pt": "Não é possível destrancar a porta",
+        "ru": "Дверцу невозможно разблокировать",
+        "uk": "Дверцята неможливо розблокувати",
+        "zh-cn": "门无法解锁"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät konnte seine Tür nicht entriegeln.",
+        "en": "The appliance could not unlock its door.",
+        "es": "El aparato no ha podido desbloquear la puerta.",
+        "fr": "L'appareil n'a pas pu déverrouiller sa porte.",
+        "it": "L'apparecchio non è riuscito a sbloccare lo sportello.",
+        "nl": "Het apparaat kon de deur niet ontgrendelen.",
+        "pl": "Urządzenie nie mogło odblokować drzwi.",
+        "pt": "O aparelho não conseguiu destrancar a porta.",
+        "ru": "Прибору не удалось разблокировать дверцу.",
+        "uk": "Приладу не вдалося розблокувати дверцята.",
+        "zh-cn": "家电无法解锁门。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Event.DoorNotUnlockable",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.doorNotUnlockable"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.doorOpen": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Tür schließen",
+        "en": "Close the door",
+        "es": "Cierre la puerta",
+        "fr": "Fermez la porte",
+        "it": "Chiudere lo sportello",
+        "nl": "Sluit de deur",
+        "pl": "Zamknij drzwi",
+        "pt": "Feche a porta",
+        "ru": "Закройте дверцу",
+        "uk": "Зачиніть дверцята",
+        "zh-cn": "请关门"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät verlangt, dass seine Tür geschlossen wird.",
+        "en": "The appliance asks for its door to be closed.",
+        "es": "El aparato pide que se cierre la puerta.",
+        "fr": "L'appareil demande que sa porte soit fermée.",
+        "it": "L'apparecchio chiede di chiudere lo sportello.",
+        "nl": "Het apparaat vraagt om de deur te sluiten.",
+        "pl": "Urządzenie prosi o zamknięcie drzwi.",
+        "pt": "O aparelho pede que a porta seja fechada.",
+        "ru": "Прибор просит закрыть дверцу.",
+        "uk": "Прилад просить зачинити дверцята.",
+        "zh-cn": "家电要求关上门。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Event.DoorOpen",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.doorOpen"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.drumCleanReminder": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Trommelreinigung fällig",
+        "en": "Drum cleaning due",
+        "es": "Limpieza del tambor pendiente",
+        "fr": "Nettoyage du tambour à faire",
+        "it": "Pulizia del cestello necessaria",
+        "nl": "Trommelreiniging nodig",
+        "pl": "Wymagane czyszczenie bębna",
+        "pt": "Limpeza do tambor necessária",
+        "ru": "Требуется очистка барабана",
+        "uk": "Потрібне очищення барабана",
+        "zh-cn": "需要清洁滚筒"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Bald sollte eine Trommelreinigung laufen, damit die Waschergebnisse gut bleiben.",
+        "en": "A drum cleaning should be run soon so the washing results stay good.",
+        "es": "Conviene hacer pronto una limpieza del tambor para mantener buenos resultados de lavado.",
+        "fr": "Un nettoyage du tambour devrait être lancé bientôt pour garder de bons résultats de lavage.",
+        "it": "Andrebbe eseguita presto una pulizia del cestello per mantenere buoni risultati di lavaggio.",
+        "nl": "Binnenkort moet een trommelreiniging lopen zodat de wasresultaten goed blijven.",
+        "pl": "Wkrótce należy uruchomić czyszczenie bębna, aby wyniki prania pozostały dobre.",
+        "pt": "Deve fazer em breve uma limpeza do tambor para manter bons resultados de lavagem.",
+        "ru": "Скоро нужно провести очистку барабана, чтобы результаты стирки оставались хорошими.",
+        "uk": "Незабаром треба провести очищення барабана, щоб результати прання залишалися добрими.",
+        "zh-cn": "应尽快清洁滚筒，以保持良好的洗涤效果。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.DrumCleanReminder",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.drumCleanReminder"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.dryingProcessFinished": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Trocknen beendet",
+        "en": "Drying finished",
+        "es": "Secado finalizado",
+        "fr": "Séchage terminé",
+        "it": "Asciugatura terminata",
+        "nl": "Drogen voltooid",
+        "pl": "Suszenie zakończone",
+        "pt": "Secagem concluída",
+        "ru": "Сушка завершена",
+        "uk": "Сушіння завершено",
+        "zh-cn": "烘干已完成"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Trockengang ist fertig.",
+        "en": "The drying cycle is done.",
+        "es": "El ciclo de secado ha terminado.",
+        "fr": "Le cycle de séchage est terminé.",
+        "it": "Il ciclo di asciugatura è finito.",
+        "nl": "De droogcyclus is klaar.",
+        "pl": "Cykl suszenia dobiegł końca.",
+        "pt": "O ciclo de secagem terminou.",
+        "ru": "Цикл сушки завершён.",
+        "uk": "Цикл сушіння завершено.",
+        "zh-cn": "烘干循环已结束。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Dryer.Event.DryingProcessFinished",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.dryingProcessFinished"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.evaporatorFrozen": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Verdampfer vereist",
+        "en": "Evaporator frozen",
+        "es": "Evaporador congelado",
+        "fr": "Évaporateur gelé",
+        "it": "Evaporatore congelato",
+        "nl": "Verdamper bevroren",
+        "pl": "Parownik zamarznięty",
+        "pt": "Evaporador congelado",
+        "ru": "Испаритель обледенел",
+        "uk": "Випарник обмерз",
+        "zh-cn": "蒸发器结冰"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Verdampfer ist vereist.",
+        "en": "The evaporator is frozen.",
+        "es": "El evaporador está congelado.",
+        "fr": "L'évaporateur est gelé.",
+        "it": "L'evaporatore è congelato.",
+        "nl": "De verdamper is bevroren.",
+        "pl": "Parownik jest zamarznięty.",
+        "pt": "O evaporador está congelado.",
+        "ru": "Испаритель обледенел.",
+        "uk": "Випарник обмерз.",
+        "zh-cn": "蒸发器已结冰。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Dryer.Event.EvaporatorFrozen",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.evaporatorFrozen"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.fatalErrorOccured": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Gerät neu starten",
+        "en": "Restart the appliance",
+        "es": "Reinicie el aparato",
+        "fr": "Redémarrez l'appareil",
+        "it": "Riavviare l'apparecchio",
+        "nl": "Start het apparaat opnieuw",
+        "pl": "Uruchom urządzenie ponownie",
+        "pt": "Reinicie o aparelho",
+        "ru": "Перезапустите прибор",
+        "uk": "Перезапустіть прилад",
+        "zh-cn": "请重启家电"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät hat einen schweren Fehler gemeldet und verlangt einen Neustart.",
+        "en": "The appliance reported a severe fault and asks to be restarted.",
+        "es": "El aparato ha notificado una avería grave y pide reiniciarse.",
+        "fr": "L'appareil a signalé une panne grave et demande à être redémarré.",
+        "it": "L'apparecchio ha segnalato un guasto grave e chiede di essere riavviato.",
+        "nl": "Het apparaat meldt een ernstige storing en vraagt om een herstart.",
+        "pl": "Urządzenie zgłosiło poważną usterkę i prosi o ponowne uruchomienie.",
+        "pt": "O aparelho comunicou uma avaria grave e pede para ser reiniciado.",
+        "ru": "Прибор сообщил о серьёзной неисправности и просит перезапуска.",
+        "uk": "Прилад повідомив про серйозну несправність і просить перезапуску.",
+        "zh-cn": "家电报告了严重故障，需要重启。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Event.FatalErrorOccured",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.fatalErrorOccured"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.foamDetection": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Schaum erkannt",
+        "en": "Foam detected",
+        "es": "Espuma detectada",
+        "fr": "Mousse détectée",
+        "it": "Schiuma rilevata",
+        "nl": "Schuim gedetecteerd",
+        "pl": "Wykryto pianę",
+        "pt": "Espuma detetada",
+        "ru": "Обнаружена пена",
+        "uk": "Виявлено піну",
+        "zh-cn": "检测到泡沫"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät hat Schaum erkannt.",
+        "en": "The appliance detected foam.",
+        "es": "El aparato ha detectado espuma.",
+        "fr": "L'appareil a détecté de la mousse.",
+        "it": "L'apparecchio ha rilevato della schiuma.",
+        "nl": "Het apparaat heeft schuim gedetecteerd.",
+        "pl": "Urządzenie wykryło pianę.",
+        "pt": "O aparelho detetou espuma.",
+        "ru": "Прибор обнаружил пену.",
+        "uk": "Прилад виявив піну.",
+        "zh-cn": "家电检测到泡沫。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Event.FoamDetection",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.foamDetection"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.homeConnectApplianceDataMissing": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Gerätedaten fehlen nach Reparatur",
+        "en": "Appliance data missing after repair",
+        "es": "Faltan datos del aparato tras la reparación",
+        "fr": "Données de l'appareil manquantes après réparation",
+        "it": "Dati dell'apparecchio mancanti dopo la riparazione",
+        "nl": "Apparaatgegevens ontbreken na reparatie",
+        "pl": "Brak danych urządzenia po naprawie",
+        "pt": "Dados do aparelho em falta após reparação",
+        "ru": "Данные прибора отсутствуют после ремонта",
+        "uk": "Дані приладу відсутні після ремонту",
+        "zh-cn": "维修后缺少家电数据"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Eine Reparatur ließ sich nicht abschließen, weil Gerätedaten fehlen; der Kundendienst muss gerufen werden (Code E7101).",
+        "en": "A repair could not be finished because appliance data is missing; customer service needs to be called (code E7101).",
+        "es": "No se pudo terminar una reparación porque faltan datos del aparato; hay que llamar al servicio técnico (código E7101).",
+        "fr": "Une réparation n'a pas pu être finalisée car des données de l'appareil manquent ; il faut appeler le service après-vente (code E7101).",
+        "it": "Non è stato possibile completare una riparazione perché mancano dati dell'apparecchio; occorre chiamare l'assistenza (codice E7101).",
+        "nl": "Een reparatie kon niet worden afgerond omdat apparaatgegevens ontbreken; de klantenservice moet worden gebeld (code E7101).",
+        "pl": "Nie można było zakończyć naprawy, ponieważ brakuje danych urządzenia; należy wezwać serwis (kod E7101).",
+        "pt": "Não foi possível concluir uma reparação porque faltam dados do aparelho; é preciso contactar a assistência técnica (código E7101).",
+        "ru": "Ремонт не удалось завершить из-за отсутствия данных прибора; нужно вызвать сервисную службу (код E7101).",
+        "uk": "Ремонт не вдалося завершити через відсутність даних приладу; потрібно викликати сервісну службу (код E7101).",
+        "zh-cn": "由于缺少家电数据，维修无法完成，需要联系客服（代码 E7101）。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Event.HomeConnectApplianceDataMissing",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.homeConnectApplianceDataMissing"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.iDos1FillLevelPoor": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "iDos 1 fast leer",
+        "en": "iDos 1 nearly empty",
+        "es": "iDos 1 casi vacío",
+        "fr": "iDos 1 presque vide",
+        "it": "iDos 1 quasi vuoto",
+        "nl": "iDos 1 bijna leeg",
+        "pl": "iDos 1 prawie pusty",
+        "pt": "iDos 1 quase vazio",
+        "ru": "iDos 1 почти пуст",
+        "uk": "iDos 1 майже порожній",
+        "zh-cn": "iDos 1 即将用尽"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Waschmittelvorrat geht zur Neige.",
+        "en": "The detergent reservoir is running low.",
+        "es": "La reserva de detergente se está agotando.",
+        "fr": "La réserve de lessive s'épuise.",
+        "it": "La riserva di detersivo sta finendo.",
+        "nl": "De wasmiddelvoorraad raakt op.",
+        "pl": "Zapas detergentu się kończy.",
+        "pt": "A reserva de detergente está a acabar.",
+        "ru": "Запас моющего средства заканчивается.",
+        "uk": "Запас мийного засобу закінчується.",
+        "zh-cn": "洗涤剂储量即将用尽。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.IDos1FillLevelPoor",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.iDos1FillLevelPoor"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.iDos2FillLevelPoor": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "iDos 2 fast leer",
+        "en": "iDos 2 nearly empty",
+        "es": "iDos 2 casi vacío",
+        "fr": "iDos 2 presque vide",
+        "it": "iDos 2 quasi vuoto",
+        "nl": "iDos 2 bijna leeg",
+        "pl": "iDos 2 prawie pusty",
+        "pt": "iDos 2 quase vazio",
+        "ru": "iDos 2 почти пуст",
+        "uk": "iDos 2 майже порожній",
+        "zh-cn": "iDos 2 即将用尽"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Weichspülervorrat geht zur Neige.",
+        "en": "The softener reservoir is running low.",
+        "es": "La reserva de suavizante se está agotando.",
+        "fr": "La réserve d'assouplissant s'épuise.",
+        "it": "La riserva di ammorbidente sta finendo.",
+        "nl": "De wasverzachtervoorraad raakt op.",
+        "pl": "Zapas płynu zmiękczającego się kończy.",
+        "pt": "A reserva de amaciador está a acabar.",
+        "ru": "Запас кондиционера заканчивается.",
+        "uk": "Запас кондиціонера закінчується.",
+        "zh-cn": "柔顺剂储量即将用尽。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.IDos2FillLevelPoor",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.iDos2FillLevelPoor"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.iDosIDosOpenTray": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Einspülschublade offen",
+        "en": "Detergent drawer open",
+        "es": "Cajón del detergente abierto",
+        "fr": "Tiroir à produit ouvert",
+        "it": "Cassetto del detersivo aperto",
+        "nl": "Wasmiddellade open",
+        "pl": "Szuflada na detergent otwarta",
+        "pt": "Gaveta do detergente aberta",
+        "ru": "Лоток для моющего средства открыт",
+        "uk": "Лоток для засобу відкритий",
+        "zh-cn": "洗涤剂抽屉已打开"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät bittet darum, die Einspülschublade zu öffnen - die automatische Dosierung braucht Nachschub.",
+        "en": "The appliance asks for the detergent drawer to be opened - the automatic dosing needs a refill.",
+        "es": "El aparato pide abrir el cajón del detergente - la dosificación automática necesita relleno.",
+        "fr": "L'appareil demande d'ouvrir le tiroir à produit - le dosage automatique doit être rempli.",
+        "it": "L'apparecchio chiede di aprire il cassetto del detersivo - il dosaggio automatico va rifornito.",
+        "nl": "Het apparaat vraagt om de wasmiddellade te openen - de automatische dosering moet worden bijgevuld.",
+        "pl": "Urządzenie prosi o otwarcie szuflady na detergent - automatyczne dozowanie wymaga uzupełnienia.",
+        "pt": "O aparelho pede que a gaveta do detergente seja aberta - a dosagem automática precisa de reabastecimento.",
+        "ru": "Прибор просит открыть лоток для моющего средства — автоматическому дозированию нужна дозаправка.",
+        "uk": "Прилад просить відкрити лоток для засобу — автоматичне дозування потребує поповнення.",
+        "zh-cn": "设备提示打开洗涤剂抽屉——自动投放需要补充。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.IDos.IDosOpenTray",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.iDosIDosOpenTray"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.iDosUnitDefect": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Manuell dosieren",
+        "en": "Manual dosing required",
+        "es": "Dosificación manual necesaria",
+        "fr": "Dosage manuel nécessaire",
+        "it": "Dosaggio manuale necessario",
+        "nl": "Handmatig doseren vereist",
+        "pl": "Wymagane ręczne dozowanie",
+        "pt": "Dosagem manual necessária",
+        "ru": "Требуется ручное дозирование",
+        "uk": "Потрібне ручне дозування",
+        "zh-cn": "需要手动投放"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Die automatische Dosierung (i-Dos) ist gestört — Waschmittel muss von Hand zugegeben werden.",
+        "en": "The automatic dosing (i-Dos) is out of order — detergent has to be added by hand.",
+        "es": "La dosificación automática (i-Dos) está averiada — el detergente se debe añadir a mano.",
+        "fr": "Le dosage automatique (i-Dos) est en panne — la lessive doit être ajoutée à la main.",
+        "it": "Il dosaggio automatico (i-Dos) è guasto — il detersivo va aggiunto a mano.",
+        "nl": "De automatische dosering (i-Dos) is defect — wasmiddel moet met de hand worden toegevoegd.",
+        "pl": "Automatyczne dozowanie (i-Dos) nie działa — detergent trzeba dodać ręcznie.",
+        "pt": "A dosagem automática (i-Dos) está avariada — o detergente tem de ser adicionado à mão.",
+        "ru": "Автоматическое дозирование (i-Dos) неисправно — моющее средство нужно добавлять вручную.",
+        "uk": "Автоматичне дозування (i-Dos) несправне — засіб потрібно додавати вручну.",
+        "zh-cn": "自动投放（i-Dos）故障——需手动添加洗涤剂。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.IDosUnitDefect",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.iDosUnitDefect"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.impregnationProgramStarted": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Imprägnierung gestartet",
+        "en": "Impregnation started",
+        "es": "Impermeabilización iniciada",
+        "fr": "Imperméabilisation démarrée",
+        "it": "Impermeabilizzazione avviata",
+        "nl": "Impregneren gestart",
+        "pl": "Impregnacja rozpoczęta",
+        "pt": "Impermeabilização iniciada",
+        "ru": "Пропитка запущена",
+        "uk": "Просочення запущено",
+        "zh-cn": "防水处理已开始"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Imprägniervorgang wurde gestartet.",
+        "en": "The impregnation procedure has been started.",
+        "es": "Se ha iniciado el proceso de impermeabilización.",
+        "fr": "Le processus d'imperméabilisation a démarré.",
+        "it": "Il processo di impermeabilizzazione è stato avviato.",
+        "nl": "Het impregneerproces is gestart.",
+        "pl": "Proces impregnacji został rozpoczęty.",
+        "pt": "O processo de impermeabilização foi iniciado.",
+        "ru": "Процесс пропитки запущен.",
+        "uk": "Процес просочення запущено.",
+        "zh-cn": "防水处理过程已开始。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.Impregnation.ProgramStarted",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.impregnationProgramStarted"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.impregnationResumePending": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Imprägnierung: wartet auf Fortsetzung",
+        "en": "Impregnation: waiting to continue",
+        "es": "Impermeabilización: esperando continuar",
+        "fr": "Imperméabilisation : en attente de reprise",
+        "it": "Impermeabilizzazione: in attesa di proseguire",
+        "nl": "Impregneren: wacht op voortzetting",
+        "pl": "Impregnacja: oczekuje na kontynuację",
+        "pt": "Impermeabilização: a aguardar continuação",
+        "ru": "Пропитка: ожидает продолжения",
+        "uk": "Просочення: очікує продовження",
+        "zh-cn": "防水处理：等待继续"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät wartet darauf, dass der Imprägniervorgang fortgesetzt wird.",
+        "en": "The appliance waits for the impregnation procedure to be continued.",
+        "es": "El aparato espera a que se continúe el proceso de impermeabilización.",
+        "fr": "L'appareil attend que le processus d'imperméabilisation soit poursuivi.",
+        "it": "L'apparecchio attende che il processo di impermeabilizzazione venga proseguito.",
+        "nl": "Het apparaat wacht tot het impregneerproces wordt voortgezet.",
+        "pl": "Urządzenie czeka na kontynuację procesu impregnacji.",
+        "pt": "O aparelho aguarda que o processo de impermeabilização continue.",
+        "ru": "Прибор ждёт продолжения процесса пропитки.",
+        "uk": "Прилад чекає на продовження процесу просочення.",
+        "zh-cn": "家电正在等待继续防水处理过程。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.Impregnation.ResumePending",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.impregnationResumePending"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.lowWaterPressure": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Wasserzulauf gestört",
+        "en": "Water supply disturbed",
+        "es": "Suministro de agua alterado",
+        "fr": "Arrivée d'eau perturbée",
+        "it": "Alimentazione idrica disturbata",
+        "nl": "Watertoevoer verstoord",
+        "pl": "Zakłócony dopływ wody",
+        "pt": "Abastecimento de água perturbado",
+        "ru": "Нарушена подача воды",
+        "uk": "Порушено подачу води",
+        "zh-cn": "供水异常"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Der Wasserdruck am Zulauf des Geräts ist zu niedrig.",
+        "en": "The water pressure at the appliance's inlet is too low.",
+        "es": "La presión del agua en la entrada del aparato es demasiado baja.",
+        "fr": "La pression d'eau à l'arrivée de l'appareil est trop faible.",
+        "it": "La pressione dell'acqua all'ingresso dell'apparecchio è troppo bassa.",
+        "nl": "De waterdruk bij de toevoer van het apparaat is te laag.",
+        "pl": "Ciśnienie wody na dopływie urządzenia jest za niskie.",
+        "pt": "A pressão da água na entrada do aparelho é demasiado baixa.",
+        "ru": "Давление воды на входе прибора слишком низкое.",
+        "uk": "Тиск води на вході приладу занизький.",
+        "zh-cn": "家电进水口的水压过低。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Event.LowWaterPressure",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.lowWaterPressure"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.missingCoolingWaterFlow": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kein Kühlwasserfluss",
+        "en": "No cooling water flow",
+        "es": "Sin caudal de agua de refrigeración",
+        "fr": "Pas de débit d'eau de refroidissement",
+        "it": "Nessun flusso d'acqua di raffreddamento",
+        "nl": "Geen koelwaterstroom",
+        "pl": "Brak przepływu wody chłodzącej",
+        "pt": "Sem fluxo de água de arrefecimento",
+        "ru": "Нет потока охлаждающей воды",
+        "uk": "Немає потоку охолоджувальної води",
+        "zh-cn": "无冷却水流"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät meldet, dass sein Kühlwasser nicht fließt.",
+        "en": "The appliance reports that its cooling water is not flowing.",
+        "es": "El aparato informa de que su agua de refrigeración no circula.",
+        "fr": "L'appareil signale que son eau de refroidissement ne circule pas.",
+        "it": "L'apparecchio segnala che la sua acqua di raffreddamento non scorre.",
+        "nl": "Het apparaat meldt dat zijn koelwater niet stroomt.",
+        "pl": "Urządzenie zgłasza, że woda chłodząca nie płynie.",
+        "pt": "O aparelho indica que a sua água de arrefecimento não está a fluir.",
+        "ru": "Прибор сообщает, что охлаждающая вода не течёт.",
+        "uk": "Прилад повідомляє, що охолоджувальна вода не тече.",
+        "zh-cn": "家电报告其冷却水未流动。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.WasherDryer.Event.MissingCoolingWaterFlow",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.missingCoolingWaterFlow"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.programAborted": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Programm abgebrochen",
+        "en": "Program aborted",
+        "es": "Programa cancelado",
+        "fr": "Programme interrompu",
+        "it": "Programma interrotto",
+        "nl": "Programma afgebroken",
+        "pl": "Program przerwany",
+        "pt": "Programa cancelado",
+        "ru": "Программа прервана",
+        "uk": "Програму перервано",
+        "zh-cn": "程序已中止"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Programm wurde vorzeitig beendet.",
+        "en": "The program was ended before it was done.",
+        "es": "El programa se terminó antes de tiempo.",
+        "fr": "Le programme a été arrêté avant la fin.",
+        "it": "Il programma è stato terminato in anticipo.",
+        "nl": "Het programma is voortijdig beëindigd.",
+        "pl": "Program zakończono przed czasem.",
+        "pt": "O programa foi terminado antes do fim.",
+        "ru": "Программа завершена досрочно.",
+        "uk": "Програму завершено достроково.",
+        "zh-cn": "程序被提前结束。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Event.ProgramAborted",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.programAborted"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.programFinished": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Programm beendet",
+        "en": "Program finished",
+        "es": "Programa finalizado",
+        "fr": "Programme terminé",
+        "it": "Programma terminato",
+        "nl": "Programma voltooid",
+        "pl": "Program zakończony",
+        "pt": "Programa concluído",
+        "ru": "Программа завершена",
+        "uk": "Програму завершено",
+        "zh-cn": "程序已完成"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das laufende Programm ist fertig.",
+        "en": "The running program has finished.",
+        "es": "El programa en curso ha terminado.",
+        "fr": "Le programme en cours est terminé.",
+        "it": "Il programma in corso è terminato.",
+        "nl": "Het lopende programma is klaar.",
+        "pl": "Bieżący program został zakończony.",
+        "pt": "O programa em curso terminou.",
+        "ru": "Запущенная программа завершилась.",
+        "uk": "Запущену програму завершено.",
+        "zh-cn": "正在运行的程序已结束。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Event.ProgramFinished",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.programFinished"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.pumpError": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Notentleerung nötig",
+        "en": "Emergency drain required",
+        "es": "Vaciado de emergencia necesario",
+        "fr": "Vidange d'urgence nécessaire",
+        "it": "Scarico di emergenza necessario",
+        "nl": "Noodafvoer vereist",
+        "pl": "Wymagane awaryjne opróżnienie",
+        "pt": "Esvaziamento de emergência necessário",
+        "ru": "Требуется аварийный слив",
+        "uk": "Потрібен аварійний злив",
+        "zh-cn": "需要紧急排水"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät kann sein Wasser nicht selbst abpumpen; es muss von Hand entleert werden.",
+        "en": "The appliance cannot pump its water out by itself; it has to be drained by hand.",
+        "es": "El aparato no puede bombear el agua por sí mismo; hay que vaciarlo a mano.",
+        "fr": "L'appareil ne peut pas évacuer son eau lui-même ; il doit être vidangé à la main.",
+        "it": "L'apparecchio non riesce a pompare via l'acqua da solo; va svuotato a mano.",
+        "nl": "Het apparaat kan het water niet zelf wegpompen; het moet met de hand worden geleegd.",
+        "pl": "Urządzenie nie może samo wypompować wody; trzeba je opróżnić ręcznie.",
+        "pt": "O aparelho não consegue bombear a água sozinho; tem de ser esvaziado à mão.",
+        "ru": "Прибор не может сам откачать воду; его нужно слить вручную.",
+        "uk": "Прилад не може сам відкачати воду; його потрібно злити вручну.",
+        "zh-cn": "家电无法自行排水，需手动排空。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.PumpError",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.pumpError"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.releaseRinseHoldPending": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Spülstopp: nächsten Schritt wählen",
+        "en": "Rinse hold: choose next step",
+        "es": "Parada en aclarado: elegir paso",
+        "fr": "Arrêt cuve pleine : choisir l'étape",
+        "it": "Stop risciacquo: scegliere il passo",
+        "nl": "Spoelstop: volgende stap kiezen",
+        "pl": "Stop płukania: wybierz krok",
+        "pt": "Paragem no enxaguamento: escolher passo",
+        "ru": "Стоп полоскания: выберите шаг",
+        "uk": "Стоп полоскання: виберіть крок",
+        "zh-cn": "漂洗暂停：选择下一步"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Programm hält nach dem letzten Spülen; es geht weiter mit Schleudern, mit angepasster Drehzahl oder endet mit Abpumpen ohne Schleudern.",
+        "en": "The program holds after the last rinse; it goes on with Spin, with an adjusted speed or ends with Drain without spinning.",
+        "es": "El programa se detiene tras el último aclarado; continúa con centrifugado, con velocidad ajustada o termina vaciando sin centrifugar.",
+        "fr": "Le programme s'arrête après le dernier rinçage ; il continue par l'essorage, avec une vitesse ajustée, ou se termine par une vidange sans essorage.",
+        "it": "Il programma si ferma dopo l'ultimo risciacquo; prosegue con la centrifuga, con velocità regolata o termina con lo scarico senza centrifuga.",
+        "nl": "Het programma stopt na de laatste spoeling; het gaat verder met centrifugeren, met aangepast toerental of eindigt met wegpompen zonder centrifugeren.",
+        "pl": "Program zatrzymuje się po ostatnim płukaniu; kontynuuje wirowaniem, ze zmienioną prędkością lub kończy odpompowaniem bez wirowania.",
+        "pt": "O programa para após o último enxaguamento; continua com centrifugação, com velocidade ajustada ou termina com escoamento sem centrifugar.",
+        "ru": "Программа остановлена после последнего полоскания; она продолжит отжимом, с изменённой скоростью или завершится сливом без отжима.",
+        "uk": "Програма зупинилася після останнього полоскання; вона продовжить віджимом, зі зміненою швидкістю або завершиться зливом без віджиму.",
+        "zh-cn": "程序在最后一次漂洗后暂停，可继续脱水、调整转速后脱水或直接排水不脱水结束。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.ReleaseRinseHoldPending",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.releaseRinseHoldPending"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.soakPauseEntered": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Einweichpause: Wäsche nachlegen",
+        "en": "Soak pause: add laundry",
+        "es": "Pausa de remojo: añadir ropa",
+        "fr": "Pause trempage : ajouter du linge",
+        "it": "Pausa ammollo: aggiungere bucato",
+        "nl": "Weekpauze: was bijleggen",
+        "pl": "Przerwa na namaczanie: dołóż pranie",
+        "pt": "Pausa de molho: adicionar roupa",
+        "ru": "Пауза замачивания: добавьте бельё",
+        "uk": "Пауза замочування: додайте білизну",
+        "zh-cn": "浸泡暂停：添加衣物"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Programm pausiert, damit Wäsche nachgelegt werden kann; sonst läuft es nach 15 Minuten von selbst weiter.",
+        "en": "The program pauses so laundry can be added; without it, it goes on by itself after 15 minutes.",
+        "es": "El programa hace una pausa para añadir ropa; si no, sigue solo tras 15 minutos.",
+        "fr": "Le programme fait une pause pour ajouter du linge ; sinon il reprend seul après 15 minutes.",
+        "it": "Il programma si ferma per aggiungere bucato; altrimenti riprende da solo dopo 15 minuti.",
+        "nl": "Het programma pauzeert zodat was kan worden bijgelegd; anders gaat het na 15 minuten vanzelf verder.",
+        "pl": "Program robi przerwę, aby można było dołożyć pranie; w przeciwnym razie wznowi się sam po 15 minutach.",
+        "pt": "O programa faz uma pausa para adicionar roupa; caso contrário, continua sozinho após 15 minutos.",
+        "ru": "Программа делает паузу, чтобы можно было добавить бельё; иначе продолжит сама через 15 минут.",
+        "uk": "Програма робить паузу, щоб можна було додати білизну; інакше продовжить сама через 15 хвилин.",
+        "zh-cn": "程序暂停以便添加衣物，否则 15 分钟后自动继续。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.Soak.PauseEntered",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.soakPauseEntered"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.soakPauseLeft": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Einweichpause beendet",
+        "en": "Soak pause finished",
+        "es": "Pausa de remojo terminada",
+        "fr": "Pause trempage terminée",
+        "it": "Pausa ammollo terminata",
+        "nl": "Weekpauze voorbij",
+        "pl": "Przerwa na namaczanie zakończona",
+        "pt": "Pausa de molho terminada",
+        "ru": "Пауза замачивания завершена",
+        "uk": "Паузу замочування завершено",
+        "zh-cn": "浸泡暂停已结束"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Die Einweichpause ist vorbei und das Programm läuft weiter.",
+        "en": "The soak pause has ended and the program goes on.",
+        "es": "La pausa de remojo ha terminado y el programa continúa.",
+        "fr": "La pause trempage est terminée et le programme reprend.",
+        "it": "La pausa ammollo è terminata e il programma prosegue.",
+        "nl": "De weekpauze is voorbij en het programma gaat verder.",
+        "pl": "Przerwa na namaczanie się skończyła i program działa dalej.",
+        "pt": "A pausa de molho terminou e o programa continua.",
+        "ru": "Пауза замачивания окончена, программа продолжается.",
+        "uk": "Паузу замочування завершено, програма триває.",
+        "zh-cn": "浸泡暂停已结束，程序继续运行。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.Soak.PauseLeft",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.soakPauseLeft"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.softwareDownloadAvailable": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Software-Download angeboten",
+        "en": "Software download offered",
+        "es": "Descarga de software disponible",
+        "fr": "Téléchargement de logiciel proposé",
+        "it": "Download del software disponibile",
+        "nl": "Softwaredownload aangeboden",
+        "pl": "Dostępne pobieranie oprogramowania",
+        "pt": "Transferência de software disponível",
+        "ru": "Доступна загрузка ПО",
+        "uk": "Доступне завантаження ПЗ",
+        "zh-cn": "有可下载的软件"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Eine neue Softwareversion kann auf das Gerät geladen werden, sobald der Download bestätigt ist.",
+        "en": "A new software version can be downloaded to the appliance once the download is confirmed.",
+        "es": "Se puede descargar una nueva versión de software al aparato en cuanto se confirme la descarga.",
+        "fr": "Une nouvelle version du logiciel peut être téléchargée sur l'appareil dès que le téléchargement est confirmé.",
+        "it": "Una nuova versione del software può essere scaricata sull'apparecchio non appena il download viene confermato.",
+        "nl": "Een nieuwe softwareversie kan naar het apparaat worden gedownload zodra de download is bevestigd.",
+        "pl": "Nową wersję oprogramowania można pobrać do urządzenia po potwierdzeniu pobierania.",
+        "pt": "Uma nova versão de software pode ser transferida para o aparelho assim que a transferência for confirmada.",
+        "ru": "Новую версию ПО можно загрузить в прибор после подтверждения загрузки.",
+        "uk": "Нову версію ПЗ можна завантажити в прилад після підтвердження завантаження.",
+        "zh-cn": "确认下载后，即可将新版本软件下载到家电。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Event.SoftwareDownloadAvailable",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.softwareDownloadAvailable"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.softwareUpdateAvailable": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Software-Update angeboten",
+        "en": "Software update offered",
+        "es": "Actualización de software ofrecida",
+        "fr": "Mise à jour logicielle proposée",
+        "it": "Aggiornamento software proposto",
+        "nl": "Software-update aangeboden",
+        "pl": "Zaproponowano aktualizację oprogramowania",
+        "pt": "Atualização de software proposta",
+        "ru": "Предложено обновление ПО",
+        "uk": "Запропоновано оновлення ПЗ",
+        "zh-cn": "提供软件更新"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Eine neue Softwareversion ist bereit und wird installiert, sobald die Installation bestätigt ist.",
+        "en": "A new software version is ready to be installed once the installation is confirmed.",
+        "es": "Una nueva versión de software está lista y se instala en cuanto se confirme la instalación.",
+        "fr": "Une nouvelle version du logiciel est prête et s'installe dès que l'installation est confirmée.",
+        "it": "Una nuova versione del software è pronta e viene installata non appena l'installazione viene confermata.",
+        "nl": "Een nieuwe softwareversie staat klaar en wordt geïnstalleerd zodra de installatie is bevestigd.",
+        "pl": "Nowa wersja oprogramowania jest gotowa i zostanie zainstalowana po potwierdzeniu instalacji.",
+        "pt": "Uma nova versão de software está pronta e é instalada assim que a instalação for confirmada.",
+        "ru": "Новая версия ПО готова и будет установлена после подтверждения установки.",
+        "uk": "Нова версія ПЗ готова й буде встановлена після підтвердження встановлення.",
+        "zh-cn": "新版本软件已就绪，确认安装后即会安装。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Event.SoftwareUpdateAvailable",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.softwareUpdateAvailable"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.softwareUpdateSuccessful": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Software-Update erfolgreich",
+        "en": "Software update successful",
+        "es": "Actualización de software correcta",
+        "fr": "Mise à jour logicielle réussie",
+        "it": "Aggiornamento software riuscito",
+        "nl": "Software-update geslaagd",
+        "pl": "Aktualizacja oprogramowania zakończona",
+        "pt": "Atualização de software concluída",
+        "ru": "Обновление ПО выполнено",
+        "uk": "Оновлення ПЗ виконано",
+        "zh-cn": "软件更新成功"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät hat eine neue Software-Version installiert.",
+        "en": "The appliance has installed a new software version.",
+        "es": "El aparato ha instalado una nueva versión de software.",
+        "fr": "L'appareil a installé une nouvelle version du logiciel.",
+        "it": "L'apparecchio ha installato una nuova versione del software.",
+        "nl": "Het apparaat heeft een nieuwe softwareversie geïnstalleerd.",
+        "pl": "Urządzenie zainstalowało nową wersję oprogramowania.",
+        "pt": "O aparelho instalou uma nova versão de software.",
+        "ru": "Прибор установил новую версию программного обеспечения.",
+        "uk": "Прилад встановив нову версію програмного забезпечення.",
+        "zh-cn": "设备已安装新的软件版本。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Event.SoftwareUpdateSuccessful",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.softwareUpdateSuccessful"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.spinSpinAbort": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Schleudern abgebrochen",
+        "en": "Spin cycle stopped",
+        "es": "Centrifugado interrumpido",
+        "fr": "Essorage interrompu",
+        "it": "Centrifuga interrotta",
+        "nl": "Centrifugeren afgebroken",
+        "pl": "Wirowanie przerwane",
+        "pt": "Centrifugação interrompida",
+        "ru": "Отжим прерван",
+        "uk": "Віджим перервано",
+        "zh-cn": "脱水已中止"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät hat das Schleudern vorzeitig beendet.",
+        "en": "The appliance stopped spinning before the end.",
+        "es": "El aparato ha detenido el centrifugado antes del final.",
+        "fr": "L'appareil a arrêté l'essorage avant la fin.",
+        "it": "L'apparecchio ha interrotto la centrifuga prima della fine.",
+        "nl": "Het apparaat is voortijdig gestopt met centrifugeren.",
+        "pl": "Urządzenie zakończyło wirowanie przed czasem.",
+        "pt": "O aparelho parou a centrifugação antes do fim.",
+        "ru": "Прибор прекратил отжим раньше времени.",
+        "uk": "Прилад припинив віджим передчасно.",
+        "zh-cn": "家电在结束前停止了脱水。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.Spin.SpinAbort",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.spinSpinAbort"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.supplyPowerBlackedOut": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Stromversorgung unterbrochen",
+        "en": "Power supply interrupted",
+        "es": "Suministro eléctrico interrumpido",
+        "fr": "Alimentation électrique interrompue",
+        "it": "Alimentazione elettrica interrotta",
+        "nl": "Stroomvoorziening onderbroken",
+        "pl": "Przerwa w zasilaniu",
+        "pt": "Alimentação elétrica interrompida",
+        "ru": "Электропитание прервано",
+        "uk": "Електроживлення перервано",
+        "zh-cn": "供电中断"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät war eine Zeit lang ohne Netzstrom.",
+        "en": "The appliance lost its mains power for a while.",
+        "es": "El aparato se quedó sin corriente de red durante un tiempo.",
+        "fr": "L'appareil a été privé de courant secteur pendant un moment.",
+        "it": "L'apparecchio è rimasto per un po' senza corrente di rete.",
+        "nl": "Het apparaat was een tijd zonder netstroom.",
+        "pl": "Urządzenie przez pewien czas nie miało zasilania sieciowego.",
+        "pt": "O aparelho ficou sem corrente elétrica durante algum tempo.",
+        "ru": "Прибор на время остался без сетевого питания.",
+        "uk": "Прилад деякий час був без мережевого живлення.",
+        "zh-cn": "家电曾断电一段时间。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Event.SupplyPower.BlackedOut",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.supplyPowerBlackedOut"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.supplyPowerSupplyVoltageTooLow": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Netzspannung zu niedrig",
+        "en": "Supply voltage too low",
+        "es": "Tensión de red demasiado baja",
+        "fr": "Tension secteur trop faible",
+        "it": "Tensione di rete troppo bassa",
+        "nl": "Netspanning te laag",
+        "pl": "Za niskie napięcie sieci",
+        "pt": "Tensão de rede demasiado baixa",
+        "ru": "Слишком низкое напряжение сети",
+        "uk": "Занизька напруга мережі",
+        "zh-cn": "电源电压过低"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Die Netzspannung am Gerät ist zu niedrig.",
+        "en": "The mains voltage at the appliance is too low.",
+        "es": "La tensión de red en el aparato es demasiado baja.",
+        "fr": "La tension secteur au niveau de l'appareil est trop faible.",
+        "it": "La tensione di rete all'apparecchio è troppo bassa.",
+        "nl": "De netspanning bij het apparaat is te laag.",
+        "pl": "Napięcie sieci przy urządzeniu jest za niskie.",
+        "pt": "A tensão de rede no aparelho é demasiado baixa.",
+        "ru": "Напряжение сети на приборе слишком низкое.",
+        "uk": "Напруга мережі на приладі занизька.",
+        "zh-cn": "家电处的电源电压过低。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Event.SupplyPower.SupplyVoltageTooLow",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.supplyPowerSupplyVoltageTooLow"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.waterSupplyWarmWaterAbsent": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Kein Warmwasser",
+        "en": "No warm water",
+        "es": "Sin agua caliente",
+        "fr": "Pas d'eau chaude",
+        "it": "Nessuna acqua calda",
+        "nl": "Geen warm water",
+        "pl": "Brak ciepłej wody",
+        "pt": "Sem água quente",
+        "ru": "Нет горячей воды",
+        "uk": "Немає гарячої води",
+        "zh-cn": "无热水"
+      },
+      "type": "boolean",
+      "role": "indicator.alarm",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Das Gerät bekommt über seinen Warmwasserzulauf kein Wasser.",
+        "en": "The appliance gets no water from its warm-water inlet.",
+        "es": "El aparato no recibe agua por su toma de agua caliente.",
+        "fr": "L'appareil ne reçoit pas d'eau par son arrivée d'eau chaude.",
+        "it": "L'apparecchio non riceve acqua dall'ingresso dell'acqua calda.",
+        "nl": "Het apparaat krijgt geen water via de warmwatertoevoer.",
+        "pl": "Urządzenie nie dostaje wody z dopływu ciepłej wody.",
+        "pt": "O aparelho não recebe água pela entrada de água quente.",
+        "ru": "Прибор не получает воду через вход горячей воды.",
+        "uk": "Прилад не отримує воду через вхід гарячої води.",
+        "zh-cn": "家电的热水进水口没有进水。"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Event.WaterSupply.WarmWaterAbsent",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.events.waterSupplyWarmWaterAbsent"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.info": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Informationen",
+        "en": "Information",
+        "es": "Información",
+        "fr": "Informations",
+        "it": "Informazioni",
+        "nl": "Informatie",
+        "pl": "Informacje",
+        "pt": "Informações",
+        "ru": "Информация",
+        "uk": "Інформація",
+        "zh-cn": "信息"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.info"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.info.reachable": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Mit Home Connect verbunden",
+        "en": "Connected to Home Connect",
+        "es": "Conectado a Home Connect",
+        "fr": "Connecté à Home Connect",
+        "it": "Connesso a Home Connect",
+        "nl": "Verbonden met Home Connect",
+        "pl": "Połączono z Home Connect",
+        "pt": "Ligado ao Home Connect",
+        "ru": "Подключено к Home Connect",
+        "uk": "Підключено до Home Connect",
+        "zh-cn": "已连接到 Home Connect"
+      },
+      "desc": {
+        "de": "Falsch, wenn das Gerät aus oder vom Netz getrennt ist.",
+        "en": "False when the appliance is switched off or disconnected from the network.",
+        "es": "Falso cuando el aparato está apagado o desconectado de la red.",
+        "fr": "Faux lorsque l'appareil est éteint ou déconnecté du réseau.",
+        "it": "Falso quando l'apparecchio è spento o scollegato dalla rete.",
+        "nl": "Onwaar wanneer het apparaat uit of van het netwerk losgekoppeld is.",
+        "pl": "Fałsz, gdy urządzenie jest wyłączone lub odłączone od sieci.",
+        "pt": "Falso quando o aparelho está desligado ou sem rede.",
+        "ru": "Ложь, если прибор выключен или отключён от сети.",
+        "uk": "Хиба, якщо прилад вимкнено або від'єднано від мережі.",
+        "zh-cn": "设备关闭或断网时为假。"
+      },
+      "type": "boolean",
+      "role": "indicator.reachable",
+      "read": true,
+      "write": false,
+      "def": false
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.info.reachable"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Programmoptionen",
+        "en": "Program options",
+        "es": "Opciones del programa",
+        "fr": "Options du programme",
+        "it": "Opzioni del programma",
+        "nl": "Programmaopties",
+        "pl": "Opcje programu",
+        "pt": "Opções do programa",
+        "ru": "Параметры программы",
+        "uk": "Параметри програми",
+        "zh-cn": "程序选项"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.finishInRelative": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Fertig in",
+        "en": "Finish in",
+        "es": "Listo en",
+        "fr": "Fin dans",
+        "it": "Termina tra",
+        "nl": "Klaar over",
+        "pl": "Gotowe za",
+        "pt": "Terminar em",
+        "ru": "Готово через",
+        "uk": "Готово через",
+        "zh-cn": "完成于"
+      },
+      "desc": {
+        "de": "Fertig-in-Zeit.",
+        "en": "Finish-in time.",
+        "es": "Tiempo hasta el fin.",
+        "fr": "Temps avant la fin.",
+        "it": "Tempo di fine tra.",
+        "nl": "Klaar-over-tijd.",
+        "pl": "Czas do zakończenia.",
+        "pt": "Tempo até estar pronto.",
+        "ru": "Время до готовности.",
+        "uk": "Час до готовності.",
+        "zh-cn": "距离完成的时间。"
+      },
+      "type": "number",
+      "role": "level.timer",
+      "read": true,
+      "write": true,
+      "unit": "min",
+      "min": 0,
+      "max": 1440,
+      "step": 1
+    },
+    "native": {
+      "bshKey": "BSH.Common.Option.FinishInRelative",
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.finishInRelative"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.iDos1Active": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "i-Dos 1 aktiv",
+        "en": "i-Dos 1 active",
+        "es": "i-Dos 1 activo",
+        "fr": "i-Dos 1 activé",
+        "it": "i-Dos 1 attivo",
+        "nl": "i-Dos 1 actief",
+        "pl": "i-Dos 1 aktywny",
+        "pt": "i-Dos 1 ativo",
+        "ru": "i-Dos 1 включён",
+        "uk": "i-Dos 1 увімкнено",
+        "zh-cn": "i-Dos 1 已启用"
+      },
+      "desc": {
+        "de": "Lässt die Maschine Waschmittel aus dem ersten Tank selbst dosieren.",
+        "en": "Lets the machine dose detergent from the first tank by itself.",
+        "es": "Deja que la máquina dosifique sola el detergente del primer depósito.",
+        "fr": "Laisse la machine doser elle-même la lessive du premier réservoir.",
+        "it": "Lascia che la macchina dosi da sola il detersivo dal primo serbatoio.",
+        "nl": "Laat de machine zelf wasmiddel uit de eerste tank doseren.",
+        "pl": "Pozwala pralce samodzielnie dozować detergent z pierwszego zbiornika.",
+        "pt": "Deixa a máquina dosear detergente do primeiro depósito sozinha.",
+        "ru": "Позволяет машине самой дозировать средство из первого резервуара.",
+        "uk": "Дозволяє машині самій дозувати засіб із першого резервуара.",
+        "zh-cn": "让机器自动从第一个储液罐投放洗涤剂。"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Option.IDos1Active",
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.iDos1Active"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.iDos2Active": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "i-Dos 2 aktiv",
+        "en": "i-Dos 2 active",
+        "es": "i-Dos 2 activo",
+        "fr": "i-Dos 2 activé",
+        "it": "i-Dos 2 attivo",
+        "nl": "i-Dos 2 actief",
+        "pl": "i-Dos 2 aktywny",
+        "pt": "i-Dos 2 ativo",
+        "ru": "i-Dos 2 включён",
+        "uk": "i-Dos 2 увімкнено",
+        "zh-cn": "i-Dos 2 已启用"
+      },
+      "desc": {
+        "de": "Lässt die Maschine Waschmittel aus dem zweiten Tank selbst dosieren.",
+        "en": "Lets the machine dose detergent from the second tank by itself.",
+        "es": "Deja que la máquina dosifique sola el detergente del segundo depósito.",
+        "fr": "Laisse la machine doser elle-même la lessive du deuxième réservoir.",
+        "it": "Lascia che la macchina dosi da sola il detersivo dal secondo serbatoio.",
+        "nl": "Laat de machine zelf wasmiddel uit de tweede tank doseren.",
+        "pl": "Pozwala pralce samodzielnie dozować detergent z drugiego zbiornika.",
+        "pt": "Deixa a máquina dosear detergente do segundo depósito sozinha.",
+        "ru": "Позволяет машине самой дозировать средство из второго резервуара.",
+        "uk": "Дозволяє машині самій дозувати засіб із другого резервуара.",
+        "zh-cn": "让机器自动从第二个储液罐投放洗涤剂。"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Option.IDos2Active",
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.iDos2Active"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.lessIroning": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Weniger Bügeln",
+        "en": "Less ironing",
+        "es": "Menos planchado",
+        "fr": "Moins de repassage",
+        "it": "Meno stiratura",
+        "nl": "Minder strijken",
+        "pl": "Mniej prasowania",
+        "pt": "Menos engomar",
+        "ru": "Меньше глажки",
+        "uk": "Менше прасування",
+        "zh-cn": "减少熨烫"
+      },
+      "desc": {
+        "de": "Schleudert schonender, damit die Wäsche weniger gebügelt werden muss.",
+        "en": "Spins more gently so the laundry needs less ironing.",
+        "es": "Centrifuga con más suavidad para que la ropa necesite menos plancha.",
+        "fr": "Essore plus doucement pour que le linge nécessite moins de repassage.",
+        "it": "Centrifuga più delicatamente perché il bucato richieda meno stiratura.",
+        "nl": "Centrifugeert zachter zodat het wasgoed minder gestreken hoeft te worden.",
+        "pl": "Wiruje delikatniej, aby pranie wymagało mniej prasowania.",
+        "pt": "Centrifuga com mais suavidade para a roupa precisar de menos engomar.",
+        "ru": "Отжимает бережнее, чтобы бельё меньше нуждалось в глажке.",
+        "uk": "Віджимає делікатніше, щоб білизну менше треба було прасувати.",
+        "zh-cn": "以更柔和的方式脱水，减少熨烫需求。"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Option.LessIroning",
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.lessIroning"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.lowTemperatureHygiene": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Hygiene bei niedriger Temperatur",
+        "en": "Low-temperature hygiene",
+        "es": "Higiene a baja temperatura",
+        "fr": "Hygiène à basse température",
+        "it": "Igiene a bassa temperatura",
+        "nl": "Hygiëne bij lage temperatuur",
+        "pl": "Higiena w niskiej temperaturze",
+        "pt": "Higiene a baixa temperatura",
+        "ru": "Гигиена при низкой температуре",
+        "uk": "Гігієна за низької температури",
+        "zh-cn": "低温除菌"
+      },
+      "desc": {
+        "de": "Erreicht ein hygienisches Ergebnis bei niedrigerer Waschtemperatur.",
+        "en": "Reaches a hygienic result at a lower washing temperature.",
+        "es": "Consigue un resultado higiénico a menor temperatura de lavado.",
+        "fr": "Obtient un résultat hygiénique à une température de lavage plus basse.",
+        "it": "Ottiene un risultato igienico a una temperatura di lavaggio più bassa.",
+        "nl": "Bereikt een hygiënisch resultaat bij een lagere wastemperatuur.",
+        "pl": "Zapewnia higieniczny efekt przy niższej temperaturze prania.",
+        "pt": "Obtém um resultado higiénico a uma temperatura de lavagem mais baixa.",
+        "ru": "Обеспечивает гигиеничный результат при более низкой температуре стирки.",
+        "uk": "Досягає гігієнічного результату за нижчої температури прання.",
+        "zh-cn": "在较低洗涤温度下达到卫生效果。"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false
+    },
+    "native": {
+      "bshKey": "LaundryCare.WasherDryer.Option.LowTemperatureHygiene",
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.lowTemperatureHygiene"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.multipleSoak": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Mehrfach einweichen",
+        "en": "Multiple soak",
+        "es": "Remojo múltiple",
+        "fr": "Trempage multiple",
+        "it": "Ammollo multiplo",
+        "nl": "Meervoudig weken",
+        "pl": "Wielokrotne namaczanie",
+        "pt": "Múltiplas demolhas",
+        "ru": "Многократное замачивание",
+        "uk": "Багаторазове замочування",
+        "zh-cn": "多次浸泡"
+      },
+      "desc": {
+        "de": "Weicht die Wäsche vor dem Waschen mehrfach ein.",
+        "en": "Soaks the laundry several times before washing.",
+        "es": "Remoja la ropa varias veces antes de lavar.",
+        "fr": "Fait tremper le linge plusieurs fois avant le lavage.",
+        "it": "Mette a bagno il bucato più volte prima del lavaggio.",
+        "nl": "Weekt het wasgoed meerdere keren voor het wassen.",
+        "pl": "Kilkakrotnie namacza pranie przed praniem właściwym.",
+        "pt": "Deixa a roupa de molho várias vezes antes de lavar.",
+        "ru": "Несколько раз замачивает бельё перед стиркой.",
+        "uk": "Кілька разів замочує білизну перед пранням.",
+        "zh-cn": "洗涤前对衣物进行多次浸泡。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "off": "Off",
+        "plus1": "+1",
+        "plus2": "+2",
+        "plus3": "+3"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Option.MultipleSoak",
+      "bshValues": [
+        "LaundryCare.Washer.EnumType.MultipleSoak.Off",
+        "LaundryCare.Washer.EnumType.MultipleSoak.Plus1",
+        "LaundryCare.Washer.EnumType.MultipleSoak.Plus2",
+        "LaundryCare.Washer.EnumType.MultipleSoak.Plus3"
+      ],
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.multipleSoak"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.prewash": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Vorwäsche",
+        "en": "Prewash",
+        "es": "Prelavado",
+        "fr": "Prélavage",
+        "it": "Prelavaggio",
+        "nl": "Voorwas",
+        "pl": "Pranie wstępne",
+        "pt": "Pré-lavagem",
+        "ru": "Предварительная стирка",
+        "uk": "Попереднє прання",
+        "zh-cn": "预洗"
+      },
+      "desc": {
+        "de": "Fährt vor dem Hauptwaschgang einen kurzen Gang bei starker Verschmutzung.",
+        "en": "Runs a short wash before the main one for heavy soiling.",
+        "es": "Realiza un lavado corto antes del principal para suciedad intensa.",
+        "fr": "Effectue un lavage court avant le principal en cas de fort encrassement.",
+        "it": "Esegue un lavaggio breve prima di quello principale per sporco intenso.",
+        "nl": "Draait bij zware vervuiling een korte wasgang voor de hoofdwas.",
+        "pl": "Wykonuje krótkie pranie przed głównym przy dużym zabrudzeniu.",
+        "pt": "Faz uma lavagem curta antes da principal para sujidade intensa.",
+        "ru": "Выполняет короткую стирку перед основной при сильном загрязнении.",
+        "uk": "Виконує коротке прання перед основним за сильного забруднення.",
+        "zh-cn": "重度污渍时在主洗前先短洗一次。"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Option.Prewash",
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.prewash"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.programMode": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Programmart",
+        "en": "Program mode",
+        "es": "Modo de programa",
+        "fr": "Mode de programme",
+        "it": "Modalità programma",
+        "nl": "Programmamodus",
+        "pl": "Tryb programu",
+        "pt": "Modo de programa",
+        "ru": "Режим программы",
+        "uk": "Режим програми",
+        "zh-cn": "程序模式"
+      },
+      "desc": {
+        "de": "Ob das Gerät wäscht, trocknet oder beides in einem Durchlauf tut.",
+        "en": "Whether the appliance washes, dries, or does both in one run.",
+        "es": "Si el aparato lava, seca o hace ambas cosas en un ciclo.",
+        "fr": "Si l'appareil lave, sèche, ou fait les deux en un seul cycle.",
+        "it": "Se l'apparecchio lava, asciuga o fa entrambe le cose in un unico ciclo.",
+        "nl": "Of het apparaat wast, droogt of beide in één cyclus doet.",
+        "pl": "Czy urządzenie pierze, suszy, czy robi obie rzeczy w jednym cyklu.",
+        "pt": "Se o aparelho lava, seca ou faz ambos num só ciclo.",
+        "ru": "Стирает ли прибор, сушит или делает и то и другое за один цикл.",
+        "uk": "Чи прилад пере, сушить або робить і те, і те за один цикл.",
+        "zh-cn": "设备是洗涤、烘干，还是一次完成两者。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "washing": "Washing",
+        "washinganddrying": "Washing and drying",
+        "drying": "Drying"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.WasherDryer.Option.ProgramMode",
+      "bshValues": [
+        "LaundryCare.WasherDryer.EnumType.ProgramMode.Washing",
+        "LaundryCare.WasherDryer.EnumType.ProgramMode.WashingAndDrying",
+        "LaundryCare.WasherDryer.EnumType.ProgramMode.Drying"
+      ],
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.programMode"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.rinseHold": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Spülstopp",
+        "en": "Rinse hold",
+        "es": "Parada con agua",
+        "fr": "Arrêt cuve pleine",
+        "it": "Fermo risciacquo",
+        "nl": "Spoelstop",
+        "pl": "Zatrzymanie płukania",
+        "pt": "Paragem com água",
+        "ru": "Остановка с водой",
+        "uk": "Зупинка з водою",
+        "zh-cn": "漂洗后暂停"
+      },
+      "desc": {
+        "de": "Lässt die Wäsche im Wasser stehen statt zu schleudern, damit sie nicht knittert.",
+        "en": "Leaves the laundry in water instead of spinning, so it does not crease.",
+        "es": "Deja la ropa en el agua en lugar de centrifugar, para que no se arrugue.",
+        "fr": "Laisse le linge dans l'eau au lieu d'essorer, pour éviter les plis.",
+        "it": "Lascia il bucato in acqua invece di centrifugare, così non si stropiccia.",
+        "nl": "Laat het wasgoed in het water staan in plaats van te centrifugeren, zodat het niet kreukt.",
+        "pl": "Zostawia pranie w wodzie zamiast wirować, aby się nie gniotło.",
+        "pt": "Deixa a roupa na água em vez de centrifugar, para não vincar.",
+        "ru": "Оставляет бельё в воде вместо отжима, чтобы оно не мялось.",
+        "uk": "Залишає білизну у воді замість віджиму, щоб вона не м'ялася.",
+        "zh-cn": "不脱水而将衣物留在水中，避免褶皱。"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Option.RinseHold",
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.rinseHold"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.rinsePlus": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Spülen Plus",
+        "en": "Rinse plus",
+        "es": "Aclarado plus",
+        "fr": "Rinçage plus",
+        "it": "Risciacquo plus",
+        "nl": "Spoelen plus",
+        "pl": "Płukanie plus",
+        "pt": "Enxaguamento plus",
+        "ru": "Полоскание плюс",
+        "uk": "Полоскання плюс",
+        "zh-cn": "增加漂洗"
+      },
+      "desc": {
+        "de": "Fügt Spülgänge hinzu, um mehr Waschmittel auszuspülen.",
+        "en": "Adds rinse cycles to wash out more detergent.",
+        "es": "Añade aclarados para eliminar más detergente.",
+        "fr": "Ajoute des rinçages pour éliminer davantage de lessive.",
+        "it": "Aggiunge risciacqui per eliminare più detersivo.",
+        "nl": "Voegt spoelgangen toe om meer wasmiddel uit te spoelen.",
+        "pl": "Dodaje płukania, aby wypłukać więcej detergentu.",
+        "pt": "Acrescenta enxaguamentos para retirar mais detergente.",
+        "ru": "Добавляет полоскания, чтобы вымыть больше моющего средства.",
+        "uk": "Додає полоскання, щоб вимити більше миючого засобу.",
+        "zh-cn": "增加漂洗次数以洗掉更多洗涤剂。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "off": "Off",
+        "plus1": "+1",
+        "plus2": "+2",
+        "plus3": "+3"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Option.RinsePlus",
+      "bshValues": [
+        "LaundryCare.Washer.EnumType.RinsePlus.Off",
+        "LaundryCare.Washer.EnumType.RinsePlus.Plus1",
+        "LaundryCare.Washer.EnumType.RinsePlus.Plus2",
+        "LaundryCare.Washer.EnumType.RinsePlus.Plus3"
+      ],
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.rinsePlus"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.silentMode": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Leise-Modus",
+        "en": "Silent mode",
+        "es": "Modo silencioso",
+        "fr": "Mode silencieux",
+        "it": "Modalità silenziosa",
+        "nl": "Stille modus",
+        "pl": "Tryb cichy",
+        "pt": "Modo silencioso",
+        "ru": "Тихий режим",
+        "uk": "Тихий режим",
+        "zh-cn": "静音模式"
+      },
+      "desc": {
+        "de": "Läuft leiser, wodurch das Programm länger dauert.",
+        "en": "Runs more quietly, which makes the program longer.",
+        "es": "Funciona más silencioso, lo que alarga el programa.",
+        "fr": "Fonctionne plus silencieusement, ce qui allonge le programme.",
+        "it": "Funziona più silenzioso, allungando così il programma.",
+        "nl": "Loopt stiller, waardoor het programma langer duurt.",
+        "pl": "Pracuje ciszej, przez co program trwa dłużej.",
+        "pt": "Funciona mais silencioso, o que torna o programa mais longo.",
+        "ru": "Работает тише, из-за чего программа длится дольше.",
+        "uk": "Працює тихіше, через що програма триває довше.",
+        "zh-cn": "运行更安静，因而程序时间更长。"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Option.SilentMode",
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.silentMode"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.spinSpeed": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Schleuderdrehzahl",
+        "en": "Spin speed",
+        "es": "Velocidad de centrifugado",
+        "fr": "Vitesse d'essorage",
+        "it": "Velocità di centrifuga",
+        "nl": "Centrifugetoerental",
+        "pl": "Prędkość wirowania",
+        "pt": "Velocidade de centrifugação",
+        "ru": "Скорость отжима",
+        "uk": "Швидкість віджиму",
+        "zh-cn": "脱水转速"
+      },
+      "desc": {
+        "de": "Wie schnell die Trommel am Ende schleudert — schneller heißt trocknere Wäsche.",
+        "en": "How fast the drum spins at the end — faster leaves the laundry drier.",
+        "es": "A qué velocidad centrifuga el tambor al final — más rápido deja la ropa más seca.",
+        "fr": "Vitesse d'essorage en fin de cycle — plus vite signifie un linge plus sec.",
+        "it": "A che velocità centrifuga il cesto alla fine — più veloce significa bucato più asciutto.",
+        "nl": "Hoe snel de trommel aan het eind centrifugeert — sneller betekent droger wasgoed.",
+        "pl": "Jak szybko bęben wiruje na końcu — szybciej oznacza suchsze pranie.",
+        "pt": "A que velocidade o tambor centrifuga no fim — mais rápido deixa a roupa mais seca.",
+        "ru": "С какой скоростью барабан отжимает в конце — быстрее означает суше бельё.",
+        "uk": "З якою швидкістю барабан віджимає наприкінці — швидше означає сухішу білизну.",
+        "zh-cn": "结束时滚筒的脱水转速——转速越高衣物越干。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "rpm400": "400 rpm",
+        "rpm600": "600 rpm",
+        "rpm700": "700 rpm",
+        "rpm800": "800 rpm",
+        "rpm900": "900 rpm",
+        "rpm1000": "1000 rpm",
+        "rpm1200": "1200 rpm",
+        "rpm1400": "1400 rpm"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Option.SpinSpeed",
+      "bshValues": [
+        "LaundryCare.Washer.EnumType.SpinSpeed.RPM400",
+        "LaundryCare.Washer.EnumType.SpinSpeed.RPM600",
+        "LaundryCare.Washer.EnumType.SpinSpeed.RPM700",
+        "LaundryCare.Washer.EnumType.SpinSpeed.RPM800",
+        "LaundryCare.Washer.EnumType.SpinSpeed.RPM900",
+        "LaundryCare.Washer.EnumType.SpinSpeed.RPM1000",
+        "LaundryCare.Washer.EnumType.SpinSpeed.RPM1200",
+        "LaundryCare.Washer.EnumType.SpinSpeed.RPM1400"
+      ],
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.spinSpeed"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.stains": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Fleckenart",
+        "en": "Stain type",
+        "es": "Tipo de mancha",
+        "fr": "Type de tache",
+        "it": "Tipo di macchia",
+        "nl": "Vlektype",
+        "pl": "Rodzaj plamy",
+        "pt": "Tipo de nódoa",
+        "ru": "Тип пятен",
+        "uk": "Тип плями",
+        "zh-cn": "污渍类型"
+      },
+      "desc": {
+        "de": "Passt den Waschgang an die genannte Fleckenart an.",
+        "en": "Adapts the wash to the kind of stain you name.",
+        "es": "Adapta el lavado al tipo de mancha indicado.",
+        "fr": "Adapte le lavage au type de tache indiqué.",
+        "it": "Adatta il lavaggio al tipo di macchia indicato.",
+        "nl": "Past de wasgang aan op het opgegeven soort vlek.",
+        "pl": "Dostosowuje pranie do wskazanego rodzaju plamy.",
+        "pt": "Adapta a lavagem ao tipo de nódoa indicado.",
+        "ru": "Подстраивает стирку под указанный тип пятна.",
+        "uk": "Пристосовує прання до вказаного типу плями.",
+        "zh-cn": "按指定的污渍类型调整洗涤方式。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "off": "Off",
+        "babyfood": "Stain: baby food",
+        "blood": "Blood",
+        "egg": "Eggs",
+        "mud": "Stain: mud",
+        "grass": "Stain: grass",
+        "coffee": "Coffee",
+        "cosmetics": "Stain: cosmetics",
+        "redwine": "Stain: red wine",
+        "chocolate": "Chocolate",
+        "perspiration": "Perspiration",
+        "socks": "Socks",
+        "butteroil": "Butter/oil",
+        "tea": "Stain: tea",
+        "tomatosauce": "Stain: tomato sauce",
+        "strawberry": "Stain: strawberry",
+        "orange": "Stain: orange"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Option.Stains",
+      "bshValues": [
+        "LaundryCare.Washer.EnumType.Stains.Off",
+        "LaundryCare.Washer.EnumType.Stains.BabyFood",
+        "LaundryCare.Washer.EnumType.Stains.Blood",
+        "LaundryCare.Washer.EnumType.Stains.Egg",
+        "LaundryCare.Washer.EnumType.Stains.Mud",
+        "LaundryCare.Washer.EnumType.Stains.Grass",
+        "LaundryCare.Washer.EnumType.Stains.Coffee",
+        "LaundryCare.Washer.EnumType.Stains.Cosmetics",
+        "LaundryCare.Washer.EnumType.Stains.RedWine",
+        "LaundryCare.Washer.EnumType.Stains.Chocolate",
+        "LaundryCare.Washer.EnumType.Stains.Perspiration",
+        "LaundryCare.Washer.EnumType.Stains.Socks",
+        "LaundryCare.Washer.EnumType.Stains.ButterOil",
+        "LaundryCare.Washer.EnumType.Stains.Tea",
+        "LaundryCare.Washer.EnumType.Stains.TomatoSauce",
+        "LaundryCare.Washer.EnumType.Stains.Strawberry",
+        "LaundryCare.Washer.EnumType.Stains.Orange"
+      ],
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.stains"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.temperature": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Temperatur",
+        "en": "Temperature",
+        "es": "Temperatura",
+        "fr": "Température",
+        "it": "Temperatura",
+        "nl": "Temperatuur",
+        "pl": "Temperatura",
+        "pt": "Temperatura",
+        "ru": "Температура",
+        "uk": "Температура",
+        "zh-cn": "温度"
+      },
+      "desc": {
+        "de": "Wassertemperatur für den Waschgang.",
+        "en": "Water temperature for the wash.",
+        "es": "Temperatura del agua para el lavado.",
+        "fr": "Température de l'eau pour le lavage.",
+        "it": "Temperatura dell'acqua per il lavaggio.",
+        "nl": "Watertemperatuur voor de wasgang.",
+        "pl": "Temperatura wody do prania.",
+        "pt": "Temperatura da água para a lavagem.",
+        "ru": "Температура воды для стирки.",
+        "uk": "Температура води для прання.",
+        "zh-cn": "洗涤用水的温度。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "auto": "Automatic",
+        "cold": "Cold",
+        "gc20": "20 °C",
+        "gc30": "30 °C",
+        "gc40": "40 °C",
+        "gc50": "50 °C",
+        "gc60": "60 °C",
+        "gc70": "70 °C",
+        "gc80": "80 °C",
+        "gc90": "90 °C",
+        "max": "Maximum",
+        "ulcold": "Cold",
+        "ulwarm": "Warm",
+        "ulhot": "Hot",
+        "ulextrahot": "Extra hot"
+      }
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Option.Temperature",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.temperature"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.waterPlus": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Wasser Plus",
+        "en": "Water plus",
+        "es": "Agua plus",
+        "fr": "Eau plus",
+        "it": "Acqua plus",
+        "nl": "Water plus",
+        "pl": "Woda plus",
+        "pt": "Água plus",
+        "ru": "Вода плюс",
+        "uk": "Вода плюс",
+        "zh-cn": "加水"
+      },
+      "desc": {
+        "de": "Nutzt mehr Wasser, damit Waschmittel besser ausgespült wird.",
+        "en": "Uses more water so detergent washes out better.",
+        "es": "Usa más agua para que el detergente se aclare mejor.",
+        "fr": "Utilise plus d'eau pour mieux éliminer la lessive.",
+        "it": "Usa più acqua perché il detersivo venga sciacquato meglio.",
+        "nl": "Gebruikt meer water zodat wasmiddel er beter uitspoelt.",
+        "pl": "Używa więcej wody, aby lepiej wypłukać detergent.",
+        "pt": "Usa mais água para o detergente sair melhor.",
+        "ru": "Использует больше воды, чтобы моющее средство лучше вымывалось.",
+        "uk": "Використовує більше води, щоб краще вимити миючий засіб.",
+        "zh-cn": "用水更多，使洗涤剂冲洗得更干净。"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false
+    },
+    "native": {
+      "bshKey": "LaundryCare.Washer.Option.WaterPlus",
+      "defGeneration": 7,
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.options.waterPlus"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Programme",
+        "en": "Programs",
+        "es": "Programas",
+        "fr": "Programmes",
+        "it": "Programmi",
+        "nl": "Programma's",
+        "pl": "Programy",
+        "pt": "Programas",
+        "ru": "Программы",
+        "uk": "Програми",
+        "zh-cn": "程序"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs.activeProgram": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Laufendes Programm",
+        "en": "Active program",
+        "es": "Programa activo",
+        "fr": "Programme actif",
+        "it": "Programma attivo",
+        "nl": "Actief programma",
+        "pl": "Aktywny program",
+        "pt": "Programa ativo",
+        "ru": "Активная программа",
+        "uk": "Активна програма",
+        "zh-cn": "当前程序"
+      },
+      "desc": {
+        "de": "Leer, wenn gerade nichts läuft.",
+        "en": "Empty while nothing is running.",
+        "es": "Vacío cuando no hay nada en marcha.",
+        "fr": "Vide lorsque rien ne tourne.",
+        "it": "Vuoto quando non è in corso nulla.",
+        "nl": "Leeg wanneer er niets loopt.",
+        "pl": "Puste, gdy nic nie działa.",
+        "pt": "Vazio quando nada está a decorrer.",
+        "ru": "Пусто, когда ничего не выполняется.",
+        "uk": "Порожньо, коли нічого не виконується.",
+        "zh-cn": "当前无程序运行时为空。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "": "No program",
+        "eco4060": "Eco 40-60"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Root.ActiveProgram",
+      "bshValues": [
+        "LaundryCare.WasherDryer.Program.Cotton.Eco4060"
+      ],
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs.activeProgram"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs.selectedProgram": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Gewähltes Programm",
+        "en": "Selected program",
+        "es": "Programa seleccionado",
+        "fr": "Programme sélectionné",
+        "it": "Programma selezionato",
+        "nl": "Geselecteerd programma",
+        "pl": "Wybrany program",
+        "pt": "Programa selecionado",
+        "ru": "Выбранная программа",
+        "uk": "Вибрана програма",
+        "zh-cn": "所选程序"
+      },
+      "desc": {
+        "de": "Am Gerät oder hier gewählt, noch nicht gestartet.",
+        "en": "Chosen on the appliance or here, not started yet.",
+        "es": "Elegido en el aparato o aquí, aún no iniciado.",
+        "fr": "Choisi sur l'appareil ou ici, pas encore démarré.",
+        "it": "Scelto sull'apparecchio o qui, non ancora avviato.",
+        "nl": "Op het apparaat of hier gekozen, nog niet gestart.",
+        "pl": "Wybrany na urządzeniu lub tutaj, jeszcze nieuruchomiony.",
+        "pt": "Escolhido no aparelho ou aqui, ainda não iniciado.",
+        "ru": "Выбрана на приборе или здесь, ещё не запущена.",
+        "uk": "Обрано на приладі або тут, ще не запущено.",
+        "zh-cn": "在设备上或此处选择，尚未启动。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "": "No program",
+        "eco4060": "Eco 40-60"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Root.SelectedProgram",
+      "bshValues": [
+        "LaundryCare.WasherDryer.Program.Cotton.Eco4060"
+      ],
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs.selectedProgram"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs.start": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Gewähltes Programm starten",
+        "en": "Start selected program",
+        "es": "Iniciar programa seleccionado",
+        "fr": "Démarrer le programme sélectionné",
+        "it": "Avvia programma selezionato",
+        "nl": "Geselecteerd programma starten",
+        "pl": "Uruchom wybrany program",
+        "pt": "Iniciar programa selecionado",
+        "ru": "Запустить выбранную программу",
+        "uk": "Запустити вибрану програму",
+        "zh-cn": "启动所选程序"
+      },
+      "type": "boolean",
+      "role": "button",
+      "read": false,
+      "write": true,
+      "desc": {
+        "de": "Startet nur bei am Gerät freigegebener Fernbedienung.",
+        "en": "Starts only when remote start is released on the appliance.",
+        "es": "Solo arranca si el inicio remoto está habilitado en el aparato.",
+        "fr": "Ne démarre que si le démarrage à distance est autorisé sur l'appareil.",
+        "it": "Si avvia solo con l'avvio remoto abilitato sull'apparecchio.",
+        "nl": "Start alleen als de bediening op afstand op het apparaat is vrijgegeven.",
+        "pl": "Uruchamia się tylko przy włączonym zdalnym starcie na urządzeniu.",
+        "pt": "Só arranca com o arranque remoto libertado no aparelho.",
+        "ru": "Запускается только при разрешённом дистанционном пуске на приборе.",
+        "uk": "Запускається лише за дозволеного дистанційного пуску на приладі.",
+        "zh-cn": "仅当设备上已允许远程启动时才会启动。"
+      }
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs.start"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs.stop": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Laufendes Programm stoppen",
+        "en": "Stop active program",
+        "es": "Detener programa activo",
+        "fr": "Arrêter le programme actif",
+        "it": "Arresta programma attivo",
+        "nl": "Actief programma stoppen",
+        "pl": "Zatrzymaj aktywny program",
+        "pt": "Parar programa ativo",
+        "ru": "Остановить активную программу",
+        "uk": "Зупинити активну програму",
+        "zh-cn": "停止当前程序"
+      },
+      "type": "boolean",
+      "role": "button",
+      "read": false,
+      "write": true,
+      "desc": {
+        "de": "Bricht das laufende Programm ab.",
+        "en": "Aborts the running program.",
+        "es": "Cancela el programa en curso.",
+        "fr": "Interrompt le programme en cours.",
+        "it": "Interrompe il programma in corso.",
+        "nl": "Breekt het lopende programma af.",
+        "pl": "Przerywa bieżący program.",
+        "pt": "Cancela o programa em curso.",
+        "ru": "Прерывает выполняемую программу.",
+        "uk": "Перериває виконувану програму.",
+        "zh-cn": "中止正在运行的程序。"
+      }
+    },
+    "native": {
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.programs.stop"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.run": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Laufendes Programm",
+        "en": "Running program",
+        "es": "Programa en curso",
+        "fr": "Programme en cours",
+        "it": "Programma in corso",
+        "nl": "Lopend programma",
+        "pl": "Bieżący program",
+        "pt": "Programa em curso",
+        "ru": "Текущая программа",
+        "uk": "Поточна програма",
+        "zh-cn": "运行中的程序"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.run"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.run.estimatedTotalProgramTime": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Voraussichtliche Gesamtdauer",
+        "en": "Estimated total program time",
+        "es": "Duración total estimada",
+        "fr": "Durée totale estimée",
+        "it": "Durata totale stimata",
+        "nl": "Verwachte totale programmatijd",
+        "pl": "Szacowany łączny czas programu",
+        "pt": "Duração total prevista",
+        "ru": "Ожидаемая общая длительность",
+        "uk": "Очікувана загальна тривалість",
+        "zh-cn": "预计总程序时间"
+      },
+      "desc": {
+        "de": "Voraussichtliche Gesamtdauer.",
+        "en": "Expected total duration.",
+        "es": "Duración total prevista.",
+        "fr": "Durée totale prévue.",
+        "it": "Durata totale prevista.",
+        "nl": "Verwachte totale duur.",
+        "pl": "Przewidywany łączny czas.",
+        "pt": "Duração total prevista.",
+        "ru": "Ожидаемая общая продолжительность.",
+        "uk": "Очікувана загальна тривалість.",
+        "zh-cn": "预计总时长。"
+      },
+      "type": "number",
+      "role": "time.span",
+      "read": true,
+      "write": false,
+      "unit": "min"
+    },
+    "native": {
+      "bshKey": "BSH.Common.Option.EstimatedTotalProgramTime",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.run.estimatedTotalProgramTime"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.run.loadRecommendation": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Empfohlene Beladung",
+        "en": "Recommended load",
+        "es": "Carga recomendada",
+        "fr": "Charge recommandée",
+        "it": "Carico consigliato",
+        "nl": "Aanbevolen belading",
+        "pl": "Zalecany wsad",
+        "pt": "Carga recomendada",
+        "ru": "Рекомендуемая загрузка",
+        "uk": "Рекомендоване завантаження",
+        "zh-cn": "建议装载量"
+      },
+      "desc": {
+        "de": "Maximale Beladung, die das Gerät für dieses Programm empfiehlt.",
+        "en": "Maximum load the appliance recommends for this program.",
+        "es": "Carga máxima que el aparato recomienda para este programa.",
+        "fr": "Charge maximale recommandée par l'appareil pour ce programme.",
+        "it": "Carico massimo consigliato dall'apparecchio per questo programma.",
+        "nl": "Maximale belading die het apparaat voor dit programma aanbeveelt.",
+        "pl": "Maksymalny wsad zalecany przez urządzenie dla tego programu.",
+        "pt": "Carga máxima que o aparelho recomenda para este programa.",
+        "ru": "Максимальная загрузка, рекомендуемая прибором для этой программы.",
+        "uk": "Максимальне завантаження, яке прилад рекомендує для цієї програми.",
+        "zh-cn": "该程序建议的最大装载量。"
+      },
+      "type": "number",
+      "role": "value",
+      "read": true,
+      "write": false,
+      "unit": "kg"
+    },
+    "native": {
+      "bshKey": "LaundryCare.Common.Option.LoadRecommendation",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.run.loadRecommendation"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.run.remainingProgramTimeIsEstimated": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Restzeit ist geschätzt",
+        "en": "Remaining time is an estimate",
+        "es": "El tiempo restante es una estimación",
+        "fr": "Le temps restant est une estimation",
+        "it": "Il tempo rimanente è una stima",
+        "nl": "Resterende tijd is een schatting",
+        "pl": "Pozostały czas jest szacowany",
+        "pt": "Tempo restante é estimado",
+        "ru": "Оставшееся время — оценка",
+        "uk": "Час, що лишився, є оцінкою",
+        "zh-cn": "剩余时间为估算值"
+      },
+      "type": "boolean",
+      "role": "indicator",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Wahr, wenn die Restzeit nur geschätzt ist.",
+        "en": "True when the remaining time is only an estimate.",
+        "es": "Verdadero cuando el tiempo restante es solo una estimación.",
+        "fr": "Vrai lorsque le temps restant n'est qu'une estimation.",
+        "it": "Vero quando il tempo residuo è solo stimato.",
+        "nl": "Waar wanneer de resterende tijd slechts een schatting is.",
+        "pl": "Prawda, gdy pozostały czas jest tylko szacunkiem.",
+        "pt": "Verdadeiro quando o tempo restante é apenas estimado.",
+        "ru": "Истина, если оставшееся время лишь оценка.",
+        "uk": "Істина, якщо залишковий час лише оцінка.",
+        "zh-cn": "剩余时间仅为估算时为真。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Option.RemainingProgramTimeIsEstimated",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.run.remainingProgramTimeIsEstimated"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.status": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Status",
+        "en": "Status",
+        "es": "Estado",
+        "fr": "État",
+        "it": "Stato",
+        "nl": "Status",
+        "pl": "Stan",
+        "pt": "Estado",
+        "ru": "Состояние",
+        "uk": "Стан",
+        "zh-cn": "状态"
+      }
+    },
+    "native": {},
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.status"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.status.localControlActive": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Wird am Gerät bedient",
+        "en": "Being operated on the appliance",
+        "es": "Se está manejando en el aparato",
+        "fr": "Utilisé sur l'appareil",
+        "it": "In uso sull'apparecchio",
+        "nl": "Wordt op het apparaat bediend",
+        "pl": "Obsługiwane na urządzeniu",
+        "pt": "A ser operado no aparelho",
+        "ru": "Управление на приборе",
+        "uk": "Керується на приладі",
+        "zh-cn": "正在设备上操作"
+      },
+      "type": "boolean",
+      "role": "indicator",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Wahr, während jemand direkt am Gerät bedient.",
+        "en": "True while somebody is operating the appliance directly.",
+        "es": "Verdadero mientras alguien maneja el aparato directamente.",
+        "fr": "Vrai tant que quelqu'un utilise l'appareil directement.",
+        "it": "Vero mentre qualcuno usa direttamente l'apparecchio.",
+        "nl": "Waar zolang iemand het apparaat direct bedient.",
+        "pl": "Prawda, gdy ktoś obsługuje urządzenie bezpośrednio.",
+        "pt": "Verdadeiro enquanto alguém opera diretamente o aparelho.",
+        "ru": "Истина, пока кто-то управляет прибором вручную.",
+        "uk": "Істина, доки хтось керує приладом безпосередньо.",
+        "zh-cn": "有人正在设备上直接操作时为真。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Status.LocalControlActive",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.status.localControlActive"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.status.operationState": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Betriebszustand",
+        "en": "Operating state",
+        "es": "Estado de funcionamiento",
+        "fr": "État de fonctionnement",
+        "it": "Stato di funzionamento",
+        "nl": "Bedrijfstoestand",
+        "pl": "Stan pracy",
+        "pt": "Estado de funcionamento",
+        "ru": "Рабочее состояние",
+        "uk": "Робочий стан",
+        "zh-cn": "运行状态"
+      },
+      "desc": {
+        "de": "Betriebszustand: aus, bereit, läuft, pausiert, fertig, Störung.",
+        "en": "Operating state: off, ready, running, paused, finished, fault.",
+        "es": "Estado de funcionamiento: apagado, listo, en marcha, en pausa, terminado, avería.",
+        "fr": "État de fonctionnement : arrêt, prêt, en cours, en pause, terminé, défaut.",
+        "it": "Stato di funzionamento: spento, pronto, in corso, in pausa, terminato, guasto.",
+        "nl": "Bedrijfstoestand: uit, gereed, bezig, gepauzeerd, klaar, storing.",
+        "pl": "Stan pracy: wyłączone, gotowe, działa, wstrzymane, zakończone, usterka.",
+        "pt": "Estado de funcionamento: desligado, pronto, a decorrer, em pausa, concluído, avaria.",
+        "ru": "Рабочее состояние: выключено, готово, выполняется, пауза, готово, ошибка.",
+        "uk": "Робочий стан: вимкнено, готово, виконується, пауза, завершено, несправність.",
+        "zh-cn": "运行状态：关闭、就绪、运行中、暂停、完成、故障。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "inactive": "Inactive",
+        "ready": "Ready",
+        "delayedstart": "Delayed start",
+        "run": "Running",
+        "pause": "Paused",
+        "actionrequired": "Action required",
+        "finished": "Finished",
+        "error": "Error",
+        "aborting": "Aborting"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Status.OperationState",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.status.operationState"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.status.programRunning": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Programm läuft",
+        "en": "Program running",
+        "es": "Programa en marcha",
+        "fr": "Programme en cours",
+        "it": "Programma in corso",
+        "nl": "Programma loopt",
+        "pl": "Program w toku",
+        "pt": "Programa em execução",
+        "ru": "Программа выполняется",
+        "uk": "Програма виконується",
+        "zh-cn": "程序运行中"
+      },
+      "type": "boolean",
+      "role": "indicator.working",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Aus dem Betriebszustand abgeleitet, für Skripte und Visualisierung.",
+        "en": "Derived from the operation state, for scripts and visualisation.",
+        "es": "Derivado del estado de funcionamiento, para scripts y visualización.",
+        "fr": "Déduit de l'état de fonctionnement, pour les scripts et la visualisation.",
+        "it": "Derivato dallo stato di funzionamento, per script e visualizzazione.",
+        "nl": "Afgeleid van de bedrijfstoestand, voor scripts en visualisatie.",
+        "pl": "Wyprowadzone ze stanu pracy, do skryptów i wizualizacji.",
+        "pt": "Derivado do estado de funcionamento, para scripts e visualização.",
+        "ru": "Выводится из рабочего состояния, для скриптов и визуализации.",
+        "uk": "Виведено з робочого стану, для скриптів і візуалізації.",
+        "zh-cn": "由运行状态推导，供脚本和可视化使用。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Status.OperationState",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.status.programRunning"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.status.remoteControlActive": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Fernbedienung erlaubt",
+        "en": "Remote control allowed",
+        "es": "Control remoto permitido",
+        "fr": "Commande à distance autorisée",
+        "it": "Controllo remoto consentito",
+        "nl": "Bediening op afstand toegestaan",
+        "pl": "Sterowanie zdalne dozwolone",
+        "pt": "Controlo remoto permitido",
+        "ru": "Дистанционное управление разрешено",
+        "uk": "Дистанційне керування дозволено",
+        "zh-cn": "允许远程控制"
+      },
+      "type": "boolean",
+      "role": "indicator",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Wahr, wenn das Gerät Fernbedienung überhaupt zulässt.",
+        "en": "True when the appliance allows remote operation at all.",
+        "es": "Verdadero cuando el aparato permite el manejo remoto.",
+        "fr": "Vrai lorsque l'appareil autorise la commande à distance.",
+        "it": "Vero quando l'apparecchio consente il comando a distanza.",
+        "nl": "Waar wanneer het apparaat bediening op afstand toestaat.",
+        "pl": "Prawda, gdy urządzenie w ogóle dopuszcza zdalną obsługę.",
+        "pt": "Verdadeiro quando o aparelho permite operação remota.",
+        "ru": "Истина, если прибор вообще допускает дистанционное управление.",
+        "uk": "Істина, якщо прилад узагалі дозволяє дистанційне керування.",
+        "zh-cn": "设备允许远程操作时为真。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Status.RemoteControlActive",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.status.remoteControlActive"
+  },
+  "homeconnect.0.hcfixwasherdryernosmartstart-0001.status.remoteControlStartAllowed": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Fernstart erlaubt",
+        "en": "Remote start allowed",
+        "es": "Inicio remoto permitido",
+        "fr": "Démarrage à distance autorisé",
+        "it": "Avvio remoto consentito",
+        "nl": "Start op afstand toegestaan",
+        "pl": "Zdalny start dozwolony",
+        "pt": "Arranque remoto permitido",
+        "ru": "Дистанционный запуск разрешён",
+        "uk": "Дистанційний запуск дозволено",
+        "zh-cn": "允许远程启动"
+      },
+      "type": "boolean",
+      "role": "indicator",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Wahr, wenn ein Start von außen erlaubt ist. Muss am Gerät freigegeben werden.",
+        "en": "True when a remote start is permitted. Has to be released on the appliance.",
+        "es": "Verdadero cuando se permite el inicio remoto. Debe habilitarse en el aparato.",
+        "fr": "Vrai lorsque le démarrage à distance est permis. À autoriser sur l'appareil.",
+        "it": "Vero quando l'avvio remoto è consentito. Va abilitato sull'apparecchio.",
+        "nl": "Waar wanneer starten op afstand is toegestaan. Moet op het apparaat worden vrijgegeven.",
+        "pl": "Prawda, gdy zdalny start jest dozwolony. Trzeba go włączyć na urządzeniu.",
+        "pt": "Verdadeiro quando o arranque remoto é permitido. Tem de ser libertado no aparelho.",
+        "ru": "Истина, если разрешён дистанционный запуск. Разрешается на приборе.",
+        "uk": "Істина, якщо дозволено дистанційний запуск. Дозволяється на приладі.",
+        "zh-cn": "允许远程启动时为真。需在设备上开启。"
+      }
+    },
+    "native": {
+      "bshKey": "BSH.Common.Status.RemoteControlStartAllowed",
+      "nameSource": "i18n"
+    },
+    "_id": "homeconnect.0.hcfixwasherdryernosmartstart-0001.status.remoteControlStartAllowed"
+  },
   "homeconnect.0.hcfixwinecooler-0001": {
     "type": "device",
     "common": {
@@ -105202,6 +109382,7 @@
           "constraints": {
             "min": 0,
             "max": 100,
+            "stepsize": 1,
             "access": "readWrite"
           },
           "v": 1
@@ -106104,7 +110285,8 @@
       "write": true,
       "unit": "%",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "step": 1
     },
     "native": {
       "bshKey": "Refrigeration.Common.Setting.Light.Internal.Brightness",

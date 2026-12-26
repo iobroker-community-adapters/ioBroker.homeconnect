@@ -1588,8 +1588,16 @@ module.exports = function inventory(own) {
     seedInstanceObjects,
     waitForAdapterWork,
   } = own);
+  // Round 204 (homeconnect 2026-12-25): the start on the default settings ends as in test/integration.js — code 11 only where
+  // fleet.json `suites.startStopsOnDefaults` names a setting it stops without. It is a test of @iobroker/testing alone:
+  // the suites below start through the harness, where every exit stays red
+  const fleetFile = path.join(ADAPTER_DIR, "fleet.json");
+  const fleet = fs.existsSync(fleetFile) ? JSON.parse(fs.readFileSync(fleetFile, "utf8")) : {};
+  const stops = fleet.suites?.startStopsOnDefaults;
+  const stopsOnDefaults = stops && typeof stops === "object" && Object.keys(stops).some(key => !key.startsWith("_"));
   tests.integration(ADAPTER_DIR, {
     controllerVersion: "stable",
+    allowedExitCodes: stopsOnDefaults ? [11] : [],
     defineAdditionalTests({ suite: harnessSuite }) {
       // Round 165: the template's own suites write their suites, tests, starts and stops into d06-events.jsonl like the
       // fleet suites (lab run 2026-10-31: without it 103 s of a 222 s D06 left events); B02 audit_inventory_suites_keyed.
@@ -1716,94 +1724,6 @@ module.exports = function inventory(own) {
           const objects = await dumpObjects(harness);
           assert.ok(Object.keys(objects).length > 0, "no objects created — fixtures did not reach the adapter");
           fs.writeFileSync(OBJECTS_SECOND_LANGUAGE, `${JSON.stringify(objects, null, 2)}\n`);
-        });
-      });
-
-      // R204-27 (findings c475be7bb262, b31242b2f7f0, 7bb4c8a2454f, 83ae5459d22a — homeconnect 2026-12-17: the datapoints
-      // of its app access reached neither the inventory nor G8): one start in every other value of the settings page
-      // (settingsWays), one after the other on the same installation as a user switches them; what only those settings
-      // create, and another form of a datapoint the inventory holds, goes beside the inventory (otherSettingsObjects). A way
-      // that reaches none of the counterparts src/lib/api-limits.json declares was never played (finding 53ed11ae0e25:
-      // homeconnect's app access without an app login asks no device and showed an empty tree)
-      suite("every other value of its settings", getHarness => {
-        let harness;
-        /** @type {{ way: Record<string, unknown>, objects: Record<string, any>, stopped: boolean, alone: boolean }[]} */
-        const runs = [];
-        before(async function () {
-          const ways = settingsWays(ADAPTER_DIR, await fixtureNative());
-          const declared = fs.existsSync(API_LIMITS) ? apiLimits() : [];
-          this.timeout((ways.length + 1) * (START_DEADLINE_MS + STOP_DEADLINE_MS + 120000));
-          harness = getHarness();
-          clearInstanceData(harness);
-          await seedInstanceObjects(harness);
-          await setSystemLanguage(harness, FIRST_LANGUAGE);
-          for (const way of ways) {
-            if (runs.length > 0) {
-              await harness.states.setState(`system.adapter.${ADAPTER}.0.alive`, {
-                val: false,
-                ack: true,
-                from: "system.host.testing",
-              });
-              internals(harness)._adapterExit = undefined;
-              // R204-73: it forgets the process only in stopAdapter — one that ended by itself would refuse the next start
-              internals(harness)._adapterProcess = undefined;
-              assert.ok(
-                !harness.didAdapterStop() && !harness.isAdapterRunning(),
-                "@iobroker/testing changed its exit marker — the ways need a new form",
-              );
-            }
-            const since = Date.now();
-            await resetInstanceNative(harness, { ...(await fixtureNative(way)), ...way });
-            const restarts = playControllerRestarts(harness, null, NETWORK_HOOK);
-            await withinDeadline(
-              harness.startAdapterAndWait(false, adapterEnv(NETWORK_HOOK)),
-              START_DEADLINE_MS,
-              `the adapter did not start with ${wayWords(way)}`,
-            );
-            await feedFixtures(harness);
-            await restarts.done;
-            await waitForAdapterWork(harness);
-            const calls = limitCalls(RESOURCE_DIR, readCalls(since), false, since);
-            const alone = reachedNoCounterpart(calls, declared);
-            runs.push({
-              way,
-              objects: await dumpObjects(harness),
-              // R204-73: the end of a run that ends itself (`common.mode` `schedule`, `once`) is no break
-              stopped: harness.didAdapterStop() && !endedItsRun(harness, ADAPTER_DIR),
-              alone,
-            });
-            if (!harness.didAdapterStop()) {
-              await withinDeadline(
-                harness.stopAdapter(),
-                STOP_DEADLINE_MS,
-                `the adapter did not stop with ${wayWords(way)}`,
-              );
-            }
-          }
-        });
-
-        it("runs in every other value of its settings", function () {
-          const ended = runs.filter(r => r.stopped).map(r => wayWords(r.way));
-          assert.deepStrictEqual(
-            ended,
-            [],
-            `ended in these settings — fixtureNative(extra) gives each the fixture it needs:\n${ended.join("\n")}`,
-          );
-        });
-
-        it("reaches a counterpart in every other value of its settings", function () {
-          const alone = runs.filter(r => r.alone).map(r => wayWords(r.way));
-          assert.deepStrictEqual(
-            alone,
-            [],
-            `reached no counterpart src/lib/api-limits.json declares in these settings, so the run shows nothing of them — fixtureNative(extra) gives each the fixture it needs (a login, a device):\n${alone.join("\n")}`,
-          );
-        });
-
-        it("writes test/objects.inventory.ways.json", function () {
-          const inventory = JSON.parse(fs.readFileSync(INVENTORY, "utf8"));
-          const found = otherSettingsObjects(inventory, runs);
-          fs.writeFileSync(OBJECTS_OTHER_SETTINGS, `${JSON.stringify(found, null, 2)}\n`);
         });
       });
 
@@ -2241,6 +2161,97 @@ module.exports = function inventory(own) {
           });
         });
       }
+
+      // R204-27 (findings c475be7bb262, b31242b2f7f0, 7bb4c8a2454f, 83ae5459d22a — homeconnect 2026-12-17: the datapoints
+      // of its app access reached neither the inventory nor G8): one start in every other value of the settings page
+      // (settingsWays), one after the other on the same installation as a user switches them; what only those settings
+      // create, and another form of a datapoint the inventory holds, goes beside the inventory (otherSettingsObjects). A way
+      // that reaches none of the counterparts src/lib/api-limits.json declares was never played (finding 53ed11ae0e25:
+      // homeconnect's app access without an app login asks no device and showed an empty tree)
+      // Its place (round 204, homeconnect 2026-12-25): behind the suites that take what the starts before them reached as
+      // what the next start reaches (`startHang`, the paths of `a taken port`) — a counterpart only another setting reaches
+      // is none of theirs —, and before `reaches every counterpart it declares`, which needs these starts
+      suite("every other value of its settings", getHarness => {
+        let harness;
+        /** @type {{ way: Record<string, unknown>, objects: Record<string, any>, stopped: boolean, alone: boolean }[]} */
+        const runs = [];
+        before(async function () {
+          const ways = settingsWays(ADAPTER_DIR, await fixtureNative());
+          const declared = fs.existsSync(API_LIMITS) ? apiLimits() : [];
+          this.timeout((ways.length + 1) * (START_DEADLINE_MS + STOP_DEADLINE_MS + 120000));
+          harness = getHarness();
+          clearInstanceData(harness);
+          await seedInstanceObjects(harness);
+          await setSystemLanguage(harness, FIRST_LANGUAGE);
+          for (const way of ways) {
+            if (runs.length > 0) {
+              await harness.states.setState(`system.adapter.${ADAPTER}.0.alive`, {
+                val: false,
+                ack: true,
+                from: "system.host.testing",
+              });
+              internals(harness)._adapterExit = undefined;
+              // R204-73: it forgets the process only in stopAdapter — one that ended by itself would refuse the next start
+              internals(harness)._adapterProcess = undefined;
+              assert.ok(
+                !harness.didAdapterStop() && !harness.isAdapterRunning(),
+                "@iobroker/testing changed its exit marker — the ways need a new form",
+              );
+            }
+            const since = Date.now();
+            await resetInstanceNative(harness, { ...(await fixtureNative(way)), ...way });
+            const restarts = playControllerRestarts(harness, null, NETWORK_HOOK);
+            await withinDeadline(
+              harness.startAdapterAndWait(false, adapterEnv(NETWORK_HOOK)),
+              START_DEADLINE_MS,
+              `the adapter did not start with ${wayWords(way)}`,
+            );
+            await feedFixtures(harness);
+            await restarts.done;
+            await waitForAdapterWork(harness);
+            const calls = limitCalls(RESOURCE_DIR, readCalls(since), false, since);
+            const alone = reachedNoCounterpart(calls, declared);
+            runs.push({
+              way,
+              objects: await dumpObjects(harness),
+              // R204-73: the end of a run that ends itself (`common.mode` `schedule`, `once`) is no break
+              stopped: harness.didAdapterStop() && !endedItsRun(harness, ADAPTER_DIR),
+              alone,
+            });
+            if (!harness.didAdapterStop()) {
+              await withinDeadline(
+                harness.stopAdapter(),
+                STOP_DEADLINE_MS,
+                `the adapter did not stop with ${wayWords(way)}`,
+              );
+            }
+          }
+        });
+
+        it("runs in every other value of its settings", function () {
+          const ended = runs.filter(r => r.stopped).map(r => wayWords(r.way));
+          assert.deepStrictEqual(
+            ended,
+            [],
+            `ended in these settings — fixtureNative(extra) gives each the fixture it needs:\n${ended.join("\n")}`,
+          );
+        });
+
+        it("reaches a counterpart in every other value of its settings", function () {
+          const alone = runs.filter(r => r.alone).map(r => wayWords(r.way));
+          assert.deepStrictEqual(
+            alone,
+            [],
+            `reached no counterpart src/lib/api-limits.json declares in these settings, so the run shows nothing of them — fixtureNative(extra) gives each the fixture it needs (a login, a device):\n${alone.join("\n")}`,
+          );
+        });
+
+        it("writes test/objects.inventory.ways.json", function () {
+          const inventory = JSON.parse(fs.readFileSync(INVENTORY, "utf8"));
+          const found = otherSettingsObjects(inventory, runs);
+          fs.writeFileSync(OBJECTS_OTHER_SETTINGS, `${JSON.stringify(found, null, 2)}\n`);
+        });
+      });
 
       // R204-70: a command reaches no counterpart where src/lib/api-limits.json declares none (`audit_api_limits`)
       if (fs.existsSync(API_LIMITS)) {

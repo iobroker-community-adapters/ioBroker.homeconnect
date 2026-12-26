@@ -14,11 +14,11 @@ const DIR = path.join(__dirname, "fixtures", "inventory");
 // Round 123 (INVENTORY_COUNTED, set by adapterEnv in test/inventory.js): an installation the limit tests judge gets a
 // smaller account — at Home Connect's own 50 per minute the full one needs over a thousand requests, more than a day allows.
 const LIMIT_ACCOUNT = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "limit-account.json"), "utf8"));
-const TYPES = fs
+const NAMES = fs
   .readdirSync(DIR)
   .filter(f => f.endsWith(".json"))
   .map(f => f.replace(".json", ""))
-  .filter(type => process.env.INVENTORY_COUNTED !== "1" || LIMIT_ACCOUNT.includes(type))
+  .filter(name => process.env.INVENTORY_COUNTED !== "1" || LIMIT_ACCOUNT.includes(name))
   .sort();
 
 // The switches of the fleet suites (test/fleet-suites.js, fleet.json `suites`): the account renames its appliances
@@ -30,21 +30,24 @@ const REJECTED = process.env.INVENTORY_REJECT_LOGIN === "1";
 
 const OPERATION_STATE = "BSH.Common.Status.OperationState";
 
-/** type → fixture, and the appliance record the account lists for it. */
+/**
+ * haId → fixture, and the appliance record the account lists for it. The file name makes the identity, the fixture's
+ * `type` the appliance type: a type may have a second appliance under another file name.
+ */
 const FIXTURES = new Map();
 const APPLIANCES = [];
-for (const type of TYPES) {
-  const fixture = JSON.parse(fs.readFileSync(path.join(DIR, `${type}.json`), "utf8"));
+for (const name of NAMES) {
+  const fixture = JSON.parse(fs.readFileSync(path.join(DIR, `${name}.json`), "utf8"));
   // Deterministic identity: the folder id is the model code (vib) plus the haId's last four characters.
-  const haId = `SIEMENS-HCFIX${type.toUpperCase()}-0001`;
+  const haId = `SIEMENS-HCFIX${name.toUpperCase()}-0001`;
   FIXTURES.set(haId, fixture);
   APPLIANCES.push({
     haId,
-    name: RENAMED ? `Renamed ${type}` : `Fixture ${type}`,
-    type,
+    name: RENAMED ? `Renamed ${name}` : `Fixture ${name}`,
+    type: fixture.type,
     brand: "Siemens",
-    vib: `HCFIX${type}`,
-    enumber: `HCFIX${type}/01`,
+    vib: `HCFIX${name}`,
+    enumber: `HCFIX${name}/01`,
     connected: !(DROPPED && APPLIANCES.length === 0),
   });
 }

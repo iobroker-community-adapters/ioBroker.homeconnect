@@ -204,9 +204,7 @@ describe("resolveWrite", () => {
 describe("resolveWrite remaining paths", () => {
   const base = { haId: "HA-1", value: 1 as ioBroker.StateValue };
 
-  it("sends an option to the SELECTED program, not the active one", () => {
-    // Writing to the active program 409s in most appliance states — one
-    // predictable target beats a write that works only while idle.
+  it("sends an option to the SELECTED program unless the caller names the active one", () => {
     expect(
       resolveWrite({ ...base, channel: "options", id: "spinSpeed", bshKey: "LaundryCare.Washer.Option.SpinSpeed" }),
     ).toEqual({

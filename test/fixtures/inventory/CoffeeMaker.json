@@ -683,8 +683,7 @@
     },
     {
       "key": "BSH.Common.Option.CurrentStepRemainingTime",
-      "value": 0,
-      "unit": "seconds"
+      "value": 0
     },
     {
       "key": "BSH.Common.Option.ElapsedProgramTime",
@@ -758,8 +757,7 @@
     },
     {
       "key": "ConsumerProducts.CoffeeMaker.Option.FillQuantity.Recommendation",
-      "value": 0,
-      "unit": "ml"
+      "value": 0
     },
     {
       "key": "ConsumerProducts.CoffeeMaker.Option.FlowRate.Recommendation",
@@ -785,5 +783,9 @@
       "value": 120,
       "unit": "ml"
     }
-  ]
+  ],
+  "sources": {
+    "BSH.Common.Option.CurrentStepRemainingTime": "not recorded: the type is that of an appliance's own description (openHAB binding homeconnectdirect, test data BOSCH-MCC9555DWC), the value its empty one",
+    "ConsumerProducts.CoffeeMaker.Option.FillQuantity.Recommendation": "not recorded: the type is that of https://github.com/thoukydides/homebridge-homeconnect/issues/325 (a number), the value its empty one"
+  }
 }

@@ -352,7 +352,7 @@ function internalOf(adapter: ioBroker.Adapter): {
   onUnload(cb: () => void): void;
   onStateChange(id: string, state: unknown): void;
   apiGet(path: string): Promise<unknown>;
-  apiWrite(req: WriteRequest): Promise<JsonResult | undefined>;
+  apiWrite(req: WriteRequest, goesOnFrom?: string): Promise<JsonResult | undefined>;
   acceptLanguage(): string | undefined;
   notifyUser(msg: string): void;
   onMessage(obj: unknown): Promise<void>;
@@ -2554,6 +2554,74 @@ describe("Homeconnect REST writes", () => {
       ok: false,
     });
   });
+
+  it("does not warn when none runs any more and the option goes to the selected program", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    ctx.i.log.warn.mockClear();
+    httpMock.putJson.mockResolvedValue({ ...failResult(409), error: "SDK.Error.NoProgramActive" });
+    const path = "/api/homeappliances/HA/programs/active/options/X";
+    const req: WriteRequest = { method: "PUT", path, body: { key: "X", value: 1 } };
+    await expect(ctx.i.apiWrite(req, "SDK.Error.NoProgramActive")).resolves.toMatchObject({
+      ok: false,
+      error: "SDK.Error.NoProgramActive",
+    });
+    expect(ctx.i.log.warn).not.toHaveBeenCalled();
+    expect(ctx.i.log.debug).toHaveBeenCalledWith(
+      `PUT ${path} succeeded: SDK.Error.NoProgramActive (a normal appliance answer).`,
+    );
+  });
+
+  it("takes the refusal the sync goes on from through its port", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    ctx.i.log.warn.mockClear();
+    httpMock.putJson.mockResolvedValue({ ...failResult(409), error: "SDK.Error.NoProgramActive" });
+    const port = ctx.syncs[0].port as unknown as AdapterPort;
+    const req: WriteRequest = { method: "PUT", path: "/api/p", body: { key: "X", value: 1 } };
+    await port.apiWrite(req, "SDK.Error.NoProgramActive");
+    expect(ctx.i.log.warn).not.toHaveBeenCalled();
+    await port.apiWrite(req);
+    expect(ctx.i.log.warn).toHaveBeenCalledTimes(1);
+  });
+
+  // A refused command is lost: the user's value jumps back, and only the log can say why.
+  const LOST: Array<[string, WriteRequest, string, string?]> = [
+    [
+      "an option of the running program that nothing takes instead",
+      { method: "PUT", path: "/api/homeappliances/HA/programs/active/options/X", body: { key: "X", value: 1 } },
+      "SDK.Error.NoProgramActive",
+    ],
+    [
+      "an option refused for another reason than the one the caller goes on from",
+      { method: "PUT", path: "/api/homeappliances/HA/programs/active/options/X", body: { key: "X", value: 1 } },
+      "SDK.Error.InvalidOptionState",
+      "SDK.Error.NoProgramActive",
+    ],
+    [
+      "an option while no program is selected",
+      { method: "PUT", path: "/api/homeappliances/HA/programs/selected/options/X", body: { key: "X", value: 1 } },
+      "SDK.Error.NoProgramSelected",
+    ],
+    [
+      "a stop while no program runs",
+      { method: "DELETE", path: "/api/homeappliances/HA/programs/active" },
+      "SDK.Error.NoProgramActive",
+    ],
+  ];
+  for (const [what, req, error, goesOnFrom] of LOST) {
+    it(`warns about ${what}`, async () => {
+      const ctx = setup();
+      await ctx.i.onReady();
+      ctx.i.log.warn.mockClear();
+      const refused = { ...failResult(409), error };
+      httpMock.putJson.mockResolvedValue(refused);
+      httpMock.deleteJson.mockResolvedValue(refused);
+      await ctx.i.apiWrite(req, goesOnFrom);
+      expect(ctx.i.log.warn).toHaveBeenCalledTimes(1);
+      expect(ctx.i.log.warn).toHaveBeenCalledWith(expect.stringContaining(`${req.method} ${req.path} failed`));
+    });
+  }
 
   it("says when a write works again after a failing spell", async () => {
     const ctx = setup();

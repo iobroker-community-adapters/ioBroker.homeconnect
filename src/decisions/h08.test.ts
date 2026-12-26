@@ -3,8 +3,10 @@
 // krobi 2026-09-30 23:47: "I want to know beforehand which events there could be, maybe I want to trigger on empty
 // salt but now have to wait months until it happens". Each event is a plain boolean datapoint events.<event> in the
 // channel events (krobi 2026-10-16 13:26 "x events channels instead of simply true/false datapoints", 13:36 "go").
+// Where they come from (krobi 2026-12-17 12:58 "H-08 new fits"): in the app access from the appliance's own description,
+// in the developer access from the catalog of its type.
 import { describe, expect, it, vi } from "vitest";
-import { ApplianceSync, type AdapterPort } from "../lib/appliance-sync";
+import { ApplianceSync, type AccountServiceCalls, type AdapterPort } from "../lib/appliance-sync";
 import type { WriteRequest } from "../lib/command-dispatch";
 import type { JsonResult } from "../lib/http";
 
@@ -181,6 +183,26 @@ class MemoryPort implements AdapterPort {
   }
 }
 
+/** The same in the app access: the account hands out the appliance's own description, and nothing else. */
+class AppPort extends MemoryPort {
+  /** @param described the event keys the description lists */
+  constructor(private readonly described: string[]) {
+    super();
+  }
+  services(): AccountServiceCalls {
+    const nothing = (): Promise<undefined> => Promise.resolve(undefined);
+    return {
+      description: () => Promise.resolve({ events: this.described, keys: new Set(this.described) }),
+      favorites: nothing,
+      notifications: nothing,
+      recommendedStart: nothing,
+      dryRecommendation: nothing,
+      pictures: nothing,
+      picture: nothing,
+    };
+  }
+}
+
 /** Let the fire-and-forget chains of the sync land. */
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
@@ -202,5 +224,24 @@ describe("H-08 the events of an appliance type exist from the first start", () =
     expect(port.states.get("spueler-1.events.saltNearlyEmpty")?.val).toBe(false);
     expect(port.objects.get("spueler-1.events.rinseAidNearlyEmpty")?.type).toBe("state");
     expect(port.objects.get("spueler-1.events.programFinished")?.type).toBe("state");
+  });
+
+  it("creates in the app access the events of the appliance's own description, not those of the catalog", async () => {
+    // The first event stands in no catalog, the second in both; the catalog's salt warning is not in the description.
+    const port = new AppPort([
+      "Dishcare.Dishwasher.Event.OnlyInTheDescription",
+      "Dishcare.Dishwasher.Event.RinseAidNearlyEmpty",
+    ]);
+    const sync = new ApplianceSync(port);
+    port.sync = sync;
+    port.appliance("HA-1", "Spueler", "Dishwasher", false);
+    await sync.syncAppliances();
+    await settle();
+    for (const id of ["onlyInTheDescription", "rinseAidNearlyEmpty"]) {
+      expect(port.objects.get(`spueler-1.events.${id}`)?.type).toBe("state");
+      expect(port.objects.get(`spueler-1.events.${id}`)?.common).toMatchObject({ type: "boolean", write: false });
+      expect(port.states.get(`spueler-1.events.${id}`)?.val).toBe(false);
+    }
+    expect(port.objects.has("spueler-1.events.saltNearlyEmpty")).toBe(false);
   });
 });

@@ -197,6 +197,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: with the app access, an event that ended while the adapter was not connected no longer stands forever
 - (krobipd) New: the stopwatch of a hob gets readable names, explanations and buttons — not yet tested with such an appliance
 - (krobipd) Fixed: progress and remaining time no longer stay empty during a run whose start Home Connect did not report — the adapter reads the operation state once when a program runs without it
+- (krobipd) Fixed: an option changed while a program runs goes to the running program — the fan level of a running hood could not be changed; not yet tested with such an appliance
 - (krobipd) If you record with the sql adapter, restart it once after the update.
 
 <!--

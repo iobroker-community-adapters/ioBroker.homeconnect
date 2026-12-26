@@ -117,8 +117,9 @@ async function signInThroughTheApp(harness) {
  * @param {import("@iobroker/testing").IntegrationTestHarness} harness
  */
 async function fetchEveryPicture(harness) {
-  const { cameras } = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "app-services.json"), "utf8"));
-  const wanted = Object.keys(cameras).filter(type => !inventory.counting || LIMIT_ACCOUNT_TYPES.includes(type)).length;
+  const wanted = Object.keys(APP_SERVICES.cameras).filter(
+    type => !inventory.counting || LIMIT_ACCOUNT_TYPES.includes(type),
+  ).length;
   const idsOf = async pattern => Object.keys(await dumpObjects(harness)).filter(id => pattern.test(id));
   let buttons = [];
   const offered = async () => {
@@ -142,6 +143,9 @@ async function fetchEveryPicture(harness) {
 
 const FIXTURE_DIR = path.join(__dirname, "fixtures", "inventory");
 
+// What the account services answer in the app access — the same file the fixture hook reads.
+const APP_SERVICES = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "app-services.json"), "utf8"));
+
 const APPLIANCE_COUNT = fs.readdirSync(FIXTURE_DIR).filter(f => f.endsWith(".json")).length;
 
 // Round 123: the smaller account the fixture hook lists in an installation the limit tests judge (INVENTORY_COUNTED) —
@@ -150,7 +154,7 @@ const LIMIT_ACCOUNT_TYPES = JSON.parse(fs.readFileSync(path.join(__dirname, "fix
 
 /**
  * The appliances this installation's account lists: the smaller account while the limit tests count it, every fixture
- * type otherwise.
+ * otherwise.
  */
 function accountSize() {
   return inventory.counting ? LIMIT_ACCOUNT_TYPES.length : APPLIANCE_COUNT;
@@ -201,6 +205,80 @@ async function waitForEveryAppliance(harness) {
   await waitWindow("the appliance trees settle", Infinity, settled, 1000);
 }
 
+// The options that let an appliance's start be moved (START_DELAY_KEYS in src/lib/appliance-sync.ts).
+const START_DELAY_KEYS = ["BSH.Common.Option.StartInRelative", "BSH.Common.Option.FinishInRelative"];
+
+// The values that tell how long the selected program takes (noteForAccountServices there).
+const DURATION_KEYS = ["BSH.Common.Option.RemainingProgramTime", "BSH.Common.Option.EstimatedTotalProgramTime"];
+
+/**
+ * What the app access still has to write. The appliance pass does not wait for the services of the account, so their
+ * datapoints may come after `info.devicesOnline`: the events and the camera button of each appliance's own description,
+ * the dryer's recommendation, the favourites saved in the app, and the recommended start (its timer runs out 2 s after
+ * the last value that decides it). Each is named by what the adapter writes last there. Which ones come is read from the
+ * fixtures and from what the appliance shows, never from a list of ids. Of the other calls the pass does not wait for,
+ * the message center writes nothing: the fixture's is empty.
+ *
+ * A start on a tree of an earlier one finds them there and ends at once, rightly: the fixtures answer the same every
+ * time, and the adapter writes only what changes.
+ *
+ * @param {import("@iobroker/testing").IntegrationTestHarness} harness
+ * @returns {Promise<string[]>} the datapoints still missing, empty once the work is done
+ */
+async function missingAccountWork(harness) {
+  const { announcedEventKeys } = /** @type {typeof import("../src/lib/device-description.js")} */ (
+    require("../build/lib/device-description.js")
+  );
+  const { OWN_SMART_START_KEY, favoriteSegment } = /** @type {typeof import("../src/lib/account-services.js")} */ (
+    require("../build/lib/account-services.js")
+  );
+  const objects = await dumpObjects(harness);
+  const states = new Set(await harness.states.getKeys(`${NS}*`));
+  const missing = [];
+  for (const [device, { type, native }] of Object.entries(objects)) {
+    if (type !== "device") {
+      continue;
+    }
+    const below = Object.entries(objects).filter(([id]) => id.startsWith(`${device}.`));
+    const withKey = key => below.filter(([, o]) => o.native?.bshKey === key);
+    for (const key of announcedEventKeys(APP_SERVICES.events[native.type] ?? [])) {
+      if (!withKey(key).some(([id]) => states.has(id))) {
+        missing.push(`${device}.events (${key})`);
+      }
+    }
+    // A button carries no value, so the object has to do. It proves this start wrote it: an account with a camera is
+    // started in the app access once, on an empty installation (the suite "every other value of its settings"); the
+    // press suite starts it again on its own tree, with the smaller account, which has no camera (limit-account.json).
+    if (APP_SERVICES.cameras[native.type] && !objects[`${device}.camera.fetchPicture`]) {
+      missing.push(`${device}.camera.fetchPicture`);
+    }
+    for (const favorite of APP_SERVICES.favorites.filter(f => !f.haFavorite && f.type === native.type)) {
+      // the name's value proves this start wrote it, the button comes after it
+      const saved = `${device}.appFavorites.${favoriteSegment(favorite.favoriteId)}`;
+      if (!states.has(`${saved}.name`) || !objects[`${saved}.start`]) {
+        missing.push(saved);
+      }
+    }
+    // the two recommendations are asked only for an appliance this start reached
+    const reachable = await harness.states.getStateAsync(`${device}.info.reachable`);
+    if (reachable?.val !== true) {
+      continue;
+    }
+    const movable = START_DELAY_KEYS.some(key =>
+      withKey(key).some(([id, o]) => id.startsWith(`${device}.options.`) && o.common.write === true),
+    );
+    // the adapter creates the recommended start only once the selected program names its duration (shown empty while no
+    // program is under way, so the state counts, not its value)
+    const timed = DURATION_KEYS.some(key => withKey(key).some(([id]) => states.has(id)));
+    const wanted = [
+      ...(native.type === "Dryer" ? ["dryRecommendation"] : []),
+      ...(movable && timed && withKey(OWN_SMART_START_KEY).length === 0 ? ["recommendedStart"] : []),
+    ];
+    missing.push(...wanted.map(id => `${device}.programs.${id}`).filter(id => !states.has(id)));
+  }
+  return missing;
+}
+
 /**
  * Adapter-specific: wait until the adapter has really DONE its work on top of the SEEDED tree.
  * Suite 2 only — suite 1 needs nothing beyond feedFixtures. Name it after the adapter's own cycle
@@ -239,10 +317,11 @@ async function waitForEveryAppliance(harness) {
  */
 const waitForAdapterWork = workWaitOf(async function (harness) {
   // homeconnect: `info.devicesOnline` is flushed once at the end of the whole appliance pass (the start stamps every
-  // appliance offline first) — the last value the start chain writes; only the state subscription follows, which writes
-  // nothing. `info.connection` turns true once signed in and the event stream is up, which opens right after the
-  // appliance list, before the appliances are read (decision 32, krobi 2026-11-05 18:50 „Strom zuerst“), so it is no end
-  // marker on its own. The fixture stream sends one keep-alive and nothing else, so nothing is written after the pass.
+  // appliance offline first) — the last value the pass writes, and in the developer access the last of the start: only
+  // the state subscription follows, which writes nothing. In the app access the services of the account still write after
+  // it (missingAccountWork). `info.connection` turns true once signed in and the event stream is up, which opens right
+  // after the appliance list, before the appliances are read (decision 32, krobi 2026-11-05 18:50 „Strom zuerst“), so it
+  // is no end marker on its own. The fixture stream sends one keep-alive and nothing else, so no event writes later.
   // the last values read, for the failure message
   let shownOnline = 0;
   let shownConnection = "unset";
@@ -258,6 +337,19 @@ const waitForAdapterWork = workWaitOf(async function (harness) {
       `no completed start chain — ${shownOnline} of ${onlineTarget()} appliances online, ` +
         `connection ${shownConnection}`,
     );
+  }
+  const instance = await harness.objects.getObjectAsync(`system.adapter.${ADAPTER}.0`);
+  if (instance?.native?.accessMode !== "app") {
+    return;
+  }
+  // the last look, for the failure message
+  let missing = [];
+  const accountDone = async () => {
+    missing = await missingAccountWork(harness);
+    return missing.length === 0;
+  };
+  if (!(await waitWindow("the services of the account answered", 300000, accountDone, 250))) {
+    throw new Error(`the services of the account left ${missing.length} datapoint(s) out: ${missing.join(", ")}`);
   }
 });
 
