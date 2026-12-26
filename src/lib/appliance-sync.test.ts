@@ -10118,15 +10118,18 @@ describe("decoded program records (decision 40)", () => {
         { key: "LaundryCare.Common.Status.Program.Details.Program03", value: "AEQAGABFAAA" },
         { key: "LaundryCare.Common.Status.Program.Details.Program04", value: "AEQAGABFAAA" },
       ],
+      settings: [{ key: "BSH.Common.Setting.Favorite.001.Program", value: '[{"slot":1}]' }],
     });
     const sync = new ApplianceSync(port);
     await sync.syncAppliances();
     await sync.syncAppliances();
     expect(
-      [...port.objects.keys()].filter(id => /history|lastRun|statistics|programDetails|SessionSummary/.test(id)),
+      [...port.objects.keys()].filter(id =>
+        /history|lastRun|statistics|programDetails|SessionSummary|favorites\.001\.program/.test(id),
+      ),
     ).toEqual([]);
     const lines = port.logs.filter(l => l.startsWith("info: ") && l.includes("cannot read yet"));
-    expect(lines).toHaveLength(2);
+    expect(lines).toHaveLength(3);
   });
 });
 
@@ -12515,7 +12518,7 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       await flush();
     };
 
-    it("creates an oven's cavity events under the names of its description, each cavity its own", async () => {
+    it("creates an oven's first cavity events without its number, a second cavity's with it", async () => {
       const port = new AppPort();
       appliance(port, "HA-O", "Ofen", { type: "Oven", connected: false });
       port.fake.described = [
@@ -12528,36 +12531,37 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       await flush();
       const all = [
         "ofen-o.events.cavity001CloseDoor",
-        "ofen-o.events.cavity001ProgramFinished",
         "ofen-o.events.cavity002ProgramFinished",
+        "ofen-o.events.programFinished",
       ];
       expect(eventIds(port)).toEqual(all);
       const names = all.map(id => (port.objects.get(id)?.common?.name as { de: string }).de);
-      expect(names).toEqual(["Garraum 1: Tür schließen", "Garraum 1: Programm beendet", "Garraum 2: Programm beendet"]);
+      expect(names).toEqual(["Garraum 1: Tür schließen", "Garraum 2: Programm beendet", "Programm beendet"]);
       // The name without a cavity is the first cavity's.
       await send(sync, "HA-O", "Present", "BSH.Common.Event.ProgramFinished");
-      expect(all.map(id => port.states.get(id))).toEqual([false, true, false]);
+      expect(all.map(id => port.states.get(id))).toEqual([false, false, true]);
       await send(sync, "HA-O", "Off", `${CAVITY}.001.ProgramFinished`);
       await send(sync, "HA-O", "Present", `${CAVITY}.002.ProgramFinished`);
-      expect(all.map(id => port.states.get(id))).toEqual([false, false, true]);
+      expect(all.map(id => port.states.get(id))).toEqual([false, true, false]);
       expect(eventIds(port)).toEqual(all);
     });
 
-    it("keeps the datapoint the event already has under its second name, and creates no other", async () => {
+    it("has the event's one datapoint also when a message names the cavity before the description came", async () => {
       const port = new AppPort();
       appliance(port, "HA-O", "Ofen", { type: "Oven", connected: false });
       const sync = new ApplianceSync(port);
       await sync.syncAppliances();
       await flush();
-      await send(sync, "HA-O", "Present", "BSH.Common.Event.ProgramFinished");
+      await send(sync, "HA-O", "Present", `${CAVITY}.001.ProgramFinished`);
       expect(eventIds(port)).toEqual(["ofen-o.events.programFinished"]);
+      expect(port.states.get("ofen-o.events.programFinished")).toBe(true);
       // The description comes only now.
       port.fake.described = [`${CAVITY}.001.ProgramFinished`];
       await sync.syncAppliances();
       await flush();
       expect(eventIds(port)).toEqual(["ofen-o.events.programFinished"]);
       expect(port.states.get("ofen-o.events.programFinished")).toBe(true);
-      await send(sync, "HA-O", "Off", `${CAVITY}.001.ProgramFinished`);
+      await send(sync, "HA-O", "Off", "BSH.Common.Event.ProgramFinished");
       expect(port.states.get("ofen-o.events.programFinished")).toBe(false);
     });
 
@@ -12568,24 +12572,8 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       await sync.syncAppliances();
       await flush();
       await send(sync, "HA-O", "Present", `${CAVITY}.001.ForceFlushing`, "Cooking.Oven.Event.ForceFlushing");
-      expect(eventIds(port)).toEqual(["ofen-o.events.cavity001ForceFlushing"]);
-    });
-
-    it("forgets with a removed appliance which name an event had its datapoint under", async () => {
-      const port = new AppPort();
-      appliance(port, "HA-O", "Ofen", { type: "Oven", connected: false });
-      const sync = new ApplianceSync(port);
-      await sync.syncAppliances();
-      await flush();
-      await send(sync, "HA-O", "Present", "Cooking.Oven.Event.ForceFlushing");
       expect(eventIds(port)).toEqual(["ofen-o.events.forceFlushing"]);
-      sync.handleStreamEvent({ event: "DEPAIRED", id: "HA-O", data: "{}" });
-      await flush();
-      expect(eventIds(port)).toEqual([]);
-      port.fake.described = [`${CAVITY}.001.ForceFlushing`];
-      await sync.syncAppliances();
-      await flush();
-      expect(eventIds(port)).toEqual(["ofen-o.events.cavity001ForceFlushing"]);
+      expect(port.states.get("ofen-o.events.forceFlushing")).toBe(true);
     });
 
     it("puts the hood's name of the carbon filter on the hob's datapoint, and leaves the hood its own", async () => {
@@ -12611,60 +12599,174 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       expect(hood.states.get("haube-h.events.hoodCarbonFilterMaxSaturationReached")).toBe(true);
     });
 
+    it("puts the preheat message of a hob on its one datapoint, under either name (H-08)", async () => {
+      const port = new FakePort();
+      appliance(port, "HA-F", "Feld", { type: "Hob", connected: false });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      const preheat = (): string[] => [...port.objects.keys()].filter(id => /preheat/i.test(id));
+      expect(preheat()).toEqual(["feld-f.events.preheatFinished"]);
+      for (const key of ["Cooking.Common.Event.PreheatFinished", "Cooking.Oven.Event.PreheatFinished"]) {
+        await send(sync, "HA-F", "Present", key);
+        expect(port.states.get("feld-f.events.preheatFinished"), key).toBe(true);
+        await send(sync, "HA-F", "Off", key);
+        expect(port.states.get("feld-f.events.preheatFinished"), key).toBe(false);
+      }
+      expect(preheat()).toEqual(["feld-f.events.preheatFinished"]);
+    });
+
+    it("puts a message that names the first cavity on the catalogue's event without it (H-08)", async () => {
+      const port = new FakePort();
+      appliance(port, "HA-O", "Ofen", { type: "Oven", connected: false });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      const before = [...port.objects.keys()].sort();
+      expect(before).toContain("ofen-o.events.forceFlushing");
+      await send(sync, "HA-O", "Present", `${CAVITY}.001.ForceFlushing`);
+      expect(port.states.get("ofen-o.events.forceFlushing")).toBe(true);
+      expect([...port.objects.keys()].sort()).toEqual(before);
+    });
+
+    /**
+     * An appliance as an older version left it.
+     *
+     * @param type the appliance type
+     * @param events datapoint id → its key, value and the moment it was written
+     * @returns the port, and a room and an alias on the first of the events
+     */
+    const olderTree = (type: string, events: Record<string, { key: string; val: boolean; ts: number }>): AppPort => {
+      const port = new AppPort();
+      port.primeDevices = {
+        [`${NS}.ofen-o`]: {
+          _id: "",
+          type: "device",
+          common: { name: "Ofen" },
+          native: { haId: "HA-O", type, idScheme: 2 },
+        } as unknown as ioBroker.Object,
+      };
+      port.primeStates = {};
+      for (const [id, { key, val, ts }] of Object.entries(events)) {
+        port.primeStates[`${NS}.ofen-o.events.${id}`] = {
+          type: "state",
+          common: {
+            name: "Old",
+            type: "boolean",
+            role: "indicator",
+            read: true,
+            write: false,
+            custom: { "influxdb.0": { enabled: true, aliasId: id } },
+          },
+          native: { bshKey: key },
+        } as unknown as ioBroker.Object;
+        port.states.set(`ofen-o.events.${id}`, val);
+        port.stateMeta.set(`ofen-o.events.${id}`, { ts, lc: ts });
+      }
+      for (const [fullId, obj] of Object.entries({ ...port.primeDevices, ...port.primeStates })) {
+        port.objects.set(fullId.slice(`${NS}.`.length), obj);
+      }
+      const first = Object.keys(port.primeStates)[0];
+      port.foreign.set("enum.rooms.kitchen", {
+        type: "enum",
+        common: { name: "Kitchen", members: [first] },
+        native: {},
+      } as unknown as ioBroker.Object);
+      port.foreign.set("alias.0.done", {
+        type: "state",
+        common: { name: "Done", alias: { id: first } },
+        native: {},
+      } as unknown as ioBroker.Object);
+      return port;
+    };
+    const hangsOn = (port: AppPort): unknown[] => [
+      (port.foreign.get("enum.rooms.kitchen")?.common as { members: string[] }).members,
+      (port.foreign.get("alias.0.done")?.common as { alias: unknown }).alias,
+    ];
+
+    it("moves a first cavity's event an older version made to the name without the cavity, with all that hangs on it", async () => {
+      const port = olderTree("Oven", {
+        cavity001ProgramFinished: { key: `${CAVITY}.001.ProgramFinished`, val: true, ts: 2000 },
+        cavity001CloseDoor: { key: `${CAVITY}.001.CloseDoor`, val: true, ts: 2000 },
+        cavity002ProgramFinished: { key: `${CAVITY}.002.ProgramFinished`, val: true, ts: 2000 },
+      });
+
+      await new ApplianceSync(port).migrateRenamedStates();
+
+      expect(eventIds(port)).toEqual([
+        "ofen-o.events.cavity001CloseDoor",
+        "ofen-o.events.cavity002ProgramFinished",
+        "ofen-o.events.programFinished",
+      ]);
+      const moved = port.objects.get("ofen-o.events.programFinished");
+      expect((moved?.common?.name as { de: string }).de).toBe("Programm beendet");
+      expect((moved?.native as { bshKey?: unknown }).bshKey).toBe("BSH.Common.Event.ProgramFinished");
+      expect(moved?.common?.custom?.["influxdb.0"]).toMatchObject({ enabled: true });
+      expect(port.states.get("ofen-o.events.programFinished")).toBe(true);
+      expect(port.stateMeta.get("ofen-o.events.programFinished")).toMatchObject({ ts: 2000 });
+      const stays = `${NS}.ofen-o.events.programFinished`;
+      expect(hangsOn(port)).toEqual([[stays], { id: stays }]);
+    });
+
     it.each([
       ["the newer value of the one that goes", 2000, true],
       ["its own newer value", 500, false],
     ])(
       "joins two datapoints an older version made for one event, with room, alias and %s",
       async (_what, ts, value) => {
-        const port = new AppPort();
-        const event = (name: string, bshKey: string): ioBroker.Object =>
-          ({
-            type: "state",
-            common: { name, type: "boolean", role: "indicator", read: true, write: false },
-            native: { bshKey },
-          }) as unknown as ioBroker.Object;
-        port.primeDevices = {
-          [`${NS}.ofen-o`]: {
-            _id: "",
-            type: "device",
-            common: { name: "Ofen" },
-            native: { haId: "HA-O", type: "Oven", idScheme: 2 },
-          } as unknown as ioBroker.Object,
-        };
-        port.primeStates = {
-          [`${NS}.ofen-o.events.cavity001ProgramFinished`]: event("Old", `${CAVITY}.001.ProgramFinished`),
-          [`${NS}.ofen-o.events.cavity002ProgramFinished`]: event("Second", `${CAVITY}.002.ProgramFinished`),
-          [`${NS}.ofen-o.events.programFinished`]: event("Stays", "BSH.Common.Event.ProgramFinished"),
-        };
-        for (const [fullId, obj] of Object.entries({ ...port.primeDevices, ...port.primeStates })) {
-          port.objects.set(fullId.slice(`${NS}.`.length), obj);
-        }
-        const old = `${NS}.ofen-o.events.cavity001ProgramFinished`;
-        port.foreign.set("enum.rooms.kitchen", {
-          type: "enum",
-          common: { name: "Kitchen", members: [old] },
-          native: {},
-        } as unknown as ioBroker.Object);
-        port.foreign.set("alias.0.done", {
-          type: "state",
-          common: { name: "Done", alias: { id: old } },
-          native: {},
-        } as unknown as ioBroker.Object);
-        port.states.set("ofen-o.events.cavity001ProgramFinished", true);
-        port.stateMeta.set("ofen-o.events.cavity001ProgramFinished", { ts, lc: ts });
-        port.states.set("ofen-o.events.programFinished", false);
-        port.stateMeta.set("ofen-o.events.programFinished", { ts: 1000, lc: 1000 });
+        const port = olderTree("Oven", {
+          cavity001ProgramFinished: { key: `${CAVITY}.001.ProgramFinished`, val: true, ts },
+          cavity002ProgramFinished: { key: `${CAVITY}.002.ProgramFinished`, val: false, ts },
+          programFinished: { key: "BSH.Common.Event.ProgramFinished", val: false, ts: 1000 },
+        });
 
         await new ApplianceSync(port).migrateRenamedStates();
 
         expect(eventIds(port)).toEqual(["ofen-o.events.cavity002ProgramFinished", "ofen-o.events.programFinished"]);
         expect(port.states.get("ofen-o.events.programFinished")).toBe(value);
         const stays = `${NS}.ofen-o.events.programFinished`;
-        expect((port.foreign.get("enum.rooms.kitchen")?.common as { members: string[] }).members).toEqual([stays]);
-        expect((port.foreign.get("alias.0.done")?.common as { alias: unknown }).alias).toEqual({ id: stays });
+        expect(hangsOn(port)).toEqual([[stays], { id: stays }]);
       },
     );
+
+    it("leaves the value of a datapoint alone whose old copy only stood in another place", async () => {
+      const port = olderTree("Oven", {});
+      const at = (id: string, val: boolean, ts: number): void => {
+        const obj = {
+          type: "state",
+          common: { name: "Old", type: "boolean", role: "indicator", read: true, write: false },
+          native: { bshKey: "BSH.Common.Status.LocalControlActive" },
+        } as unknown as ioBroker.Object;
+        port.primeStates[`${NS}.${id}`] = obj;
+        port.objects.set(id, obj);
+        port.states.set(id, val);
+        port.stateMeta.set(id, { ts, lc: ts });
+      };
+      at("ofen-o.misc.localControlActive", true, 2000);
+      at("ofen-o.status.localControlActive", false, 1000);
+
+      await new ApplianceSync(port).migrateRenamedStates();
+
+      expect(port.objects.has("ofen-o.misc.localControlActive")).toBe(false);
+      expect(port.states.get("ofen-o.status.localControlActive")).toBe(false);
+    });
+
+    it("moves the carbon filter a hob had under the hood's name to the hob's, and leaves a hood its own", async () => {
+      const events = {
+        hoodCarbonFilterMaxSaturationReached: {
+          key: "Cooking.Common.Event.Hood.CarbonFilterMaxSaturationReached",
+          val: true,
+          ts: 2000,
+        },
+      };
+      const hob = olderTree("Hob", events);
+      await new ApplianceSync(hob).migrateRenamedStates();
+      expect(eventIds(hob)).toEqual(["ofen-o.events.carbonFilterMaxSaturationReached"]);
+      expect(hob.states.get("ofen-o.events.carbonFilterMaxSaturationReached")).toBe(true);
+      const hood = olderTree("Hood", events);
+      await new ApplianceSync(hood).migrateRenamedStates();
+      expect(eventIds(hood)).toEqual(["ofen-o.events.hoodCarbonFilterMaxSaturationReached"]);
+    });
 
     it("settles a missed end of an event under its second name on the one datapoint", async () => {
       const port = new AppPort();
@@ -12674,14 +12776,14 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       await sync.syncAppliances();
       await flush();
       await send(sync, "HA-O", "Present", `${CAVITY}.001.ProgramFinished`);
-      expect(port.states.get("ofen-o.events.cavity001ProgramFinished")).toBe(true);
+      expect(port.states.get("ofen-o.events.programFinished")).toBe(true);
       port.fake.messages = [
-        { haId: "HA-O", key: "BSH.Common.Event.ProgramFinished", at: Date.now() + 60_000, standing: false },
+        { haId: "HA-O", key: `${CAVITY}.001.ProgramFinished`, at: Date.now() + 60_000, standing: false },
       ] as ServiceNotification[];
       await sync.syncAppliances();
       await flush();
       await flush();
-      expect(port.states.get("ofen-o.events.cavity001ProgramFinished")).toBe(false);
+      expect(port.states.get("ofen-o.events.programFinished")).toBe(false);
     });
   });
 
@@ -13215,7 +13317,7 @@ describe("ApplianceSync: numbered parts have a folder of their own (H-15)", () =
     await sync.syncAppliances();
     await sync.syncAppliances();
     const list = (): unknown =>
-      (port.objects.get("spueler-1.favorites.001.program")?.common as ioBroker.StateCommon).states;
+      (port.objects.get("spueler-1.favorites.001.program")?.common as ioBroker.StateCommon | undefined)?.states;
     expect(list()).toEqual({ prerinse: "Vorspülen" });
     const before = structuredClone([...port.objects].filter(([id]) => id.includes("favorites")));
     restart(port);
@@ -13839,6 +13941,60 @@ describe("the shape of single datapoints around the core decisions", () => {
     expect(port.states.get("app-1.status.errorCodes")).toBe("E18, F21");
     expect(port.states.get("app-1.favorites.001.program")).toBe("spin");
     expect(port.states.get("app-1.favorites.002.program")).toBe("cotton");
+  });
+
+  describe("an encoded list under a key the adapter does not know (H-01)", () => {
+    const LISTS: Array<[string, unknown, string]> = [
+      ["plain texts", ["E18", "F21"], "E18, F21"],
+      ["plain texts, as the appliance keeps them", { length: 2, list: ["E18", "F21"] }, "E18, F21"],
+      ["program keys", ["LaundryCare.Washer.Program.Cotton"], "Cotton"],
+      [
+        "programs by their number",
+        { length: 2, list: [{ program: 31670 }, { program: 4242 }] },
+        "Spin, Program 4242 (not identified yet)",
+      ],
+      ["programs by their key", [{ key: "LaundryCare.Washer.Program.Cotton", options: [] }], "Cotton"],
+    ];
+
+    it.each(
+      LISTS.flatMap(([what, list, text]) => [
+        [what, "status", JSON.stringify(list), text] as const,
+        [what, "status", list, text] as const,
+        [what, "settings", JSON.stringify(list), text] as const,
+        [what, "settings", list, text] as const,
+      ]),
+    )("shows %s of the %s as one text: %j", async (_what, part, value, text) => {
+      const port = new FakePort();
+      const item = { key: `BSH.Common.${part === "status" ? "Status" : "Setting"}.BrandNewList`, value };
+      appliance(port, "HA-1", "App", { type: "WasherDryer", status: [], settings: [], [part]: [item] });
+      await new ApplianceSync(port).syncAppliances();
+      expect(port.states.get(`app-1.${part}.brandNewList`)).toBe(text);
+      // Nothing can be chosen in it.
+      expect(port.objects.get(`app-1.${part}.brandNewList`)?.common).toMatchObject({ type: "string", write: false });
+    });
+
+    it("shows one the stream sends, too", async () => {
+      const port = new FakePort();
+      appliance(port, "HA-1", "App", { type: "WasherDryer", status: [] });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await notify(sync, [{ key: "BSH.Common.Status.BrandNewList", value: [{ program: 31670 }] }]);
+      expect(port.states.get("app-1.status.brandNewList")).toBe("Spin");
+    });
+
+    it.each([
+      '[{"code":1}]',
+      '[{"next":"LaundryCare.Washer.Program.Cotton"}]',
+      '{"day":"BSH.Common.EnumType.WeekDay.Monday"}',
+    ])("keeps a form nobody knows as its text: %s", async value => {
+      const port = new FakePort();
+      appliance(port, "HA-1", "App", {
+        type: "WasherDryer",
+        status: [{ key: "BSH.Common.Status.BrandNewList", value }],
+      });
+      await new ApplianceSync(port).syncAppliances();
+      expect(port.states.get("app-1.status.brandNewList")).toBe(value);
+    });
   });
 
   it("shows the weekdays of a cleaning robot's scheduled task as one text (beside H-01)", async () => {

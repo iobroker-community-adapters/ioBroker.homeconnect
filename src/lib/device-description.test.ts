@@ -4,12 +4,12 @@ import {
   announcedEventKeys,
   cloudEventKey,
   describedEvents,
-  eventNames,
   eventKeysOf,
   featureKeysOf,
   readDescription,
   unzip,
 } from "./device-description";
+import { EVENT_WITHOUT_CAVITY } from "./numbered-parts";
 
 /**
  * A ZIP archive as a description comes, its members deflated or stored.
@@ -122,6 +122,38 @@ describe("cloudEventKey", () => {
     expect(cloudEventKey("BSH.Common.Event.ProgramFinished")).toBe("BSH.Common.Event.ProgramFinished");
     expect(cloudEventKey("Refrigeration.Common.Status.Door.Freezer")).toBe("Refrigeration.Common.Status.Door.Freezer");
   });
+
+  it("gives all 18 events of an oven's first cavity the app also names without one that name", () => {
+    const pairs = Object.entries(EVENT_WITHOUT_CAVITY);
+    expect(pairs).toHaveLength(18);
+    for (const [event, plain] of pairs) {
+      expect(cloudEventKey(`Cooking.Oven.Event.Cavity.001.${event}`, "Oven")).toBe(plain);
+      expect(cloudEventKey(plain, "Oven")).toBe(plain);
+    }
+    expect(cloudEventKey("Cooking.Oven.Event.Cavity.001.ProgramFinished")).toBe("BSH.Common.Event.ProgramFinished");
+  });
+
+  it("keeps the cavity in the name of another cavity's event, and of an event the app names only with one", () => {
+    for (const key of [
+      "Cooking.Oven.Event.Cavity.002.ProgramFinished",
+      "Cooking.Oven.Event.Cavity.230.ProgramFinished",
+      "Cooking.Oven.Event.Cavity.001.CloseDoor",
+    ]) {
+      expect(cloudEventKey(key, "Oven")).toBe(key);
+    }
+  });
+
+  it("gives a hob's carbon filter the hob's name, and leaves a hood its own", () => {
+    for (const event of ["CarbonFilterMaxSaturationNearlyReached", "CarbonFilterMaxSaturationReached"]) {
+      const hood = `Cooking.Common.Event.Hood.${event}`;
+      for (const type of ["Hob", "Cooktop"]) {
+        expect(cloudEventKey(hood, type)).toBe(`Cooking.Hob.Event.${event}`);
+        expect(cloudEventKey(`Cooking.Hob.Event.${event}`, type)).toBe(`Cooking.Hob.Event.${event}`);
+      }
+      expect(cloudEventKey(hood, "Hood")).toBe(hood);
+      expect(cloudEventKey(hood)).toBe(hood);
+    }
+  });
 });
 
 describe("announcedEventKeys", () => {
@@ -135,19 +167,27 @@ describe("announcedEventKeys", () => {
     ).toEqual(["Refrigeration.FridgeFreezer.Event.DoorAlarmFreezer", "Dishcare.Dishwasher.Event.SaltNearlyEmpty"]);
   });
 
-  it("creates every described event under the name the description gives it, a second cavity's its own", () => {
-    const described = [
-      "Cooking.Oven.Event.Cavity.001.ProgramFinished",
+  it("creates every described event, the first cavity's without its number, a second cavity's with it", () => {
+    expect(
+      announcedEventKeys([
+        "Cooking.Oven.Event.Cavity.001.ProgramFinished",
+        "Cooking.Oven.Event.Cavity.001.CloseDoor",
+        "Cooking.Oven.Event.Cavity.230.ProgramFinished",
+        "Cooking.Hob.Event.CarbonFilterMaxSaturationReached",
+        "Cooking.Common.Event.Hood.GreaseFilterMaxSaturationReached",
+        "Cooking.Oven.Event.PreheatFinished",
+      ]),
+    ).toEqual([
+      "BSH.Common.Event.ProgramFinished",
       "Cooking.Oven.Event.Cavity.001.CloseDoor",
       "Cooking.Oven.Event.Cavity.230.ProgramFinished",
       "Cooking.Hob.Event.CarbonFilterMaxSaturationReached",
       "Cooking.Common.Event.Hood.GreaseFilterMaxSaturationReached",
       "Cooking.Oven.Event.PreheatFinished",
-    ];
-    expect(announcedEventKeys(described)).toEqual(described);
+    ]);
   });
 
-  it("creates an event a description lists under both of its names once, under the first", () => {
+  it("creates an event a description lists under both of its names once", () => {
     expect(
       announcedEventKeys([
         "Cooking.Oven.Event.EmptyWaterContainer",
@@ -159,38 +199,14 @@ describe("announcedEventKeys", () => {
     ).toEqual([
       "Cooking.Oven.Event.EmptyWaterContainer",
       "Cooking.Oven.Event.Cavity.002.EmptyWaterContainer",
-      "Cooking.Oven.Event.Cavity.001.ProgramAborted",
-    ]);
-  });
-});
-
-describe("eventNames", () => {
-  it("gives the two names of an event of the first cavity, whichever is asked", () => {
-    const names = ["Cooking.Oven.Event.Cavity.001.ProgramFinished", "BSH.Common.Event.ProgramFinished"];
-    expect(eventNames(names[0], "Oven")).toEqual(names);
-    expect(eventNames(names[1], "Oven")).toEqual(names);
-    expect(eventNames("Cooking.Oven.Event.ForceFlushing", "Oven")).toEqual([
-      "Cooking.Oven.Event.Cavity.001.ForceFlushing",
-      "Cooking.Oven.Event.ForceFlushing",
+      "BSH.Common.Event.ProgramAborted",
     ]);
   });
 
-  it("knows no second name for another cavity, nor for an event the app names once", () => {
-    expect(eventNames("Cooking.Oven.Event.Cavity.230.ProgramFinished", "Oven")).toBeUndefined();
-    expect(eventNames("Cooking.Oven.Event.Cavity.001.CloseDoor", "Oven")).toBeUndefined();
-    expect(eventNames("Cooking.Oven.Event.PreheatFinished", "Oven")).toBeUndefined();
-  });
-
-  it("knows the second name of the carbon filter on a hob only — a hood's own event is no hob's", () => {
-    const names = [
-      "Cooking.Hob.Event.CarbonFilterMaxSaturationReached",
-      "Cooking.Common.Event.Hood.CarbonFilterMaxSaturationReached",
-    ];
-    for (const type of ["Hob", "Cooktop"]) {
-      expect(eventNames(names[0], type)).toEqual(names);
-      expect(eventNames(names[1], type)).toEqual(names);
-    }
-    expect(eventNames(names[1], "Hood")).toBeUndefined();
+  it("creates a hob's carbon filter under the hob's name", () => {
+    const hood = "Cooking.Common.Event.Hood.CarbonFilterMaxSaturationReached";
+    expect(announcedEventKeys([hood], "Hob")).toEqual(["Cooking.Hob.Event.CarbonFilterMaxSaturationReached"]);
+    expect(announcedEventKeys([hood], "Hood")).toEqual([hood]);
   });
 });
 

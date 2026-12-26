@@ -26,6 +26,9 @@
 //   cloud also a list of program records `[{"key":"Dishcare.Dishwasher.Program.PreRinse","options":[…],
 //   "name":"…"}]` (a dishwasher, 2026-12-15). The program of a scheduled task (`…ScheduledTask.NNN.Program`) and a hob's
 //   own suggestions for a favourite (`…Favorite.Suggestion.Program.PanBoost`) are the same kind of value.
+//
+// The lists (texts, enum values, programs) are read by their form, under every key — also one the adapter does
+// not know yet (H-01).
 
 import { isRecord } from "./pure-helpers";
 
@@ -204,70 +207,79 @@ export function decodeSessionSummary(value: unknown): SessionSummary | undefined
 }
 
 /**
- * The appliance's current fault codes as one readable text — "" when there is no fault.
+ * The entries of a list the appliance keeps as one value: the list itself, its JSON text, or `{"length":1,"list":[…]}`.
  *
- * @param value the `ErrorCodesList` value (JSON text, or the stream's parsed object)
- * @returns the codes joined by ", ", or undefined for another shape
+ * @param value the value off the wire
+ * @returns the entries, or undefined when it is no list
  */
-export function decodeErrorCodes(value: unknown): string | undefined {
-  const raw = parseJson(value);
-  const parsed = isRecord(raw) && Array.isArray(raw.list) ? raw.list : raw;
-  if (!Array.isArray(parsed)) {
-    return undefined;
-  }
-  const codes = parsed.map(c => (typeof c === "string" || typeof c === "number" ? String(c).trim() : undefined));
-  if (codes.some(c => c === undefined)) {
-    return undefined;
-  }
-  return codes.filter(c => c !== undefined && c.length > 0).join(", ");
+function listEntries(value: unknown): unknown[] | undefined {
+  const parsed = parseJson(value);
+  const list = isRecord(parsed) ? parsed.list : parsed;
+  return Array.isArray(list) ? list : undefined;
 }
 
 /**
- * The values of a list the appliance keeps as one value (the weekdays of a scheduled task): the list itself, its JSON
- * text, or `{"length":1,"list":[…]}`.
+ * A list of plain texts (the appliance's current fault codes) as one readable text — "" for an empty list.
  *
  * @param value the value off the wire
- * @returns the full enum values, or undefined when it is no list of them
+ * @returns the texts joined by ", ", or undefined for another shape
  */
-export function decodeEnumList(value: unknown): string[] | undefined {
-  if (typeof value === "string" && !/^\s*[[{]/.test(value)) {
+export function decodeTextList(value: unknown): string | undefined {
+  const list = listEntries(value);
+  if (!list?.every(v => typeof v === "string" || typeof v === "number")) {
     return undefined;
   }
-  const parsed = parseJson(value);
-  const list = isRecord(parsed) ? parsed.list : parsed;
-  return Array.isArray(list) && list.every(v => typeof v === "string" && v.includes(".EnumType."))
+  return list
+    .map(v => String(v).trim())
+    .filter(v => v.length > 0)
+    .join(", ");
+}
+
+/**
+ * The values of a list of enum values or program keys (the weekdays of a scheduled task).
+ *
+ * @param value the value off the wire
+ * @returns the full values, or undefined when it is no list of them
+ */
+export function decodeEnumList(value: unknown): string[] | undefined {
+  const list = listEntries(value);
+  return list?.every(v => typeof v === "string" && (v.includes(".EnumType.") || v.includes(".Program.")))
     ? (list as string[])
     : undefined;
 }
 
 /**
- * The program number a favourite slot or a scheduled task holds.
+ * The programs of a list of program records (a favourite slot, a scheduled task): the appliance's own form names a
+ * program by its number, the cloud's by its key.
  *
- * @param value the `Favorite.NNN.Program` value (JSON text, or the stream's parsed object)
- * @returns the program number, or undefined for another shape
+ * @param value the value off the wire
+ * @returns the program numbers or full program keys, or undefined when any entry is no program
  */
-export function decodeStoredProgram(value: unknown): number | undefined {
-  const parsed = parseJson(value);
-  const first = isRecord(parsed) && Array.isArray(parsed.list) ? parsed.list[0] : undefined;
-  const program = isRecord(first) ? first.program : undefined;
-  return typeof program === "number" && Number.isInteger(program) ? program : undefined;
+export function decodeProgramList(value: unknown): Array<number | string> | undefined {
+  const programs = listEntries(value)?.map(entry => {
+    const record = isRecord(entry) ? entry : undefined;
+    const program = record?.program;
+    if (typeof program === "number" && Number.isInteger(program)) {
+      return program;
+    }
+    const key = record?.key;
+    return typeof key === "string" && key.includes(".Program.") ? key : undefined;
+  });
+  return programs && programs.length > 0 && programs.every(p => p !== undefined) ? programs : undefined;
 }
 
 /**
- * The program key a favourite slot or a scheduled task holds in the cloud's program-record form.
+ * Whether a text begins like the JSON of a list or an object.
  *
- * @param value the `Favorite.NNN.Program` value (JSON text, or the stream's parsed list)
- * @returns the full program key, or undefined for another shape
+ * @param value the text off the wire
+ * @returns whether it is such a text and no single value
  */
-export function decodeStoredProgramKey(value: unknown): string | undefined {
-  const parsed = parseJson(value);
-  const first = Array.isArray(parsed) ? parsed[0] : undefined;
-  const key = isRecord(first) ? first.key : undefined;
-  return typeof key === "string" && key.includes(".Program.") ? key : undefined;
+export function isJsonText(value: string): boolean {
+  return /^\s*[[{]/.test(value);
 }
 
 /**
- * JSON text → value, or undefined when it is not JSON. The event stream hands
+ * JSON text of a list or an object → value, or undefined for any other text. The event stream hands
  * the same record over already parsed (a washer-dryer's run summary, 2026-10-10)
  * — an object or a list is that value itself.
  *
@@ -278,7 +290,7 @@ function parseJson(value: unknown): unknown {
   if (isRecord(value) || Array.isArray(value)) {
     return value;
   }
-  if (typeof value !== "string") {
+  if (typeof value !== "string" || !isJsonText(value)) {
     return undefined;
   }
   try {

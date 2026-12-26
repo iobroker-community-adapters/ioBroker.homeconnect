@@ -148,6 +148,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: a setting is writable only once Home Connect has described it as writable; until then it is read-only — also for settings an earlier version created as writable, and a write to such a setting is not sent
 - (krobipd) Fixed: an option is writable as soon as any program lets it be set; a program that only reports the option neither sends it nor takes the control away
 - (krobipd) Fixed: a favourite program Home Connect sends as a program record is shown by its name
+- (krobipd) Improved: a list of texts, values or programs an appliance sends under a name the adapter does not know yet is shown in readable words instead of its raw text
 - (krobipd) Fixed: the washer-dryer's program counters of the program Mix stand under `statistics.mix` from the start; counters an earlier version kept under `statistics.hhmix` move there with everything attached
 - (krobipd) Changed: progress and remaining time explain that they stay empty while the appliance reports none
 - (krobipd) Fixed: a delayed start (start in / finished in) is sent with the program start
@@ -185,11 +186,11 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) New: with the app access (beta), programs.recommendedStart shows the start time the account recommends for the selected program — not yet tested with a recommendation
 - (krobipd) New: with the app access (beta), the favourites saved in the Home Connect app appear under appFavorites with their name and a start button — not yet tested
 - (krobipd) New: with the app access (beta), a dryer shows the program the account recommends after the last wash — not yet tested with a recommendation
-- (krobipd) New: with the app access, the events are created from the appliance's own description instead of the catalogue of its type; an event Home Connect knows under two names (refrigerator, first cavity of an oven, carbon filter of a hob) has one data point for both
+- (krobipd) New: with the app access, the events are created from the appliance's own description instead of the catalogue of its type; an event Home Connect knows under two names (refrigerator, first cavity of an oven, carbon filter of a hob) has one data point for both, with the same name in both accesses
 - (krobipd) New: with the app access, an oven or cooling appliance with a camera gets a button that loads the newest picture of each camera into the files of the instance, with the time it was taken; the picture is also fetched after a snapshot
 - (krobipd) Improved: with the app access, the diagnostics report also names the events of the appliance's own description, the app features the account is unlocked for and the camera's picture list — never a picture
 - (krobipd) New: a steamer, a range cooker, a handstick vacuum cleaner and a water station show a pictogram of their type in the object tree
-- (krobipd) Fixed: 183 known events of washers, dryers, washer-dryers, dishwashers, ovens, hobs, coffee makers, cook processors and fridge-freezers (spin aborted, Aqua-Stop, lint filter full, core temperature reached, drain pump blocked, water tank nearly empty, software update offered …) were created only when they first happened, now they exist from the first start, each with its own name and explanation in all languages
+- (krobipd) Fixed: 271 known events of washers, dryers, washer-dryers, dishwashers, ovens, warming drawers, hobs, hoods, coffee makers, cook processors, fridges, freezers and fridge-freezers (spin aborted, Aqua-Stop, lint filter full, core temperature reached, drain pump blocked, water tank nearly empty, software update offered …) were created only when they first happened, now they exist from the first start, each with its own name and explanation in all languages
 - (krobipd) Fixed: a run in progress no longer shows in the program history — history.latest kept the program of the running run beside the start, end and consumption of the run before it
 - (krobipd) Fixed: an event stays on when its message was confirmed at the appliance, until the appliance ends it
 - (krobipd) Fixed: a program start the appliance refuses for one option goes out again without only that option, and the log names it — before, all chosen options were dropped

@@ -68,13 +68,12 @@ import {
 } from "./value-labels";
 import { PendingWork } from "./pending-work";
 import {
-  decodeErrorCodes,
   decodeHistoryMinutes,
   decodeHistoryUids,
   decodeProgramDetails,
-  decodeStoredProgram,
-  decodeStoredProgramKey,
+  decodeProgramList,
   decodeSessionSummary,
+  decodeTextList,
   ERROR_CODES_KEY,
   STORED_PROGRAM_RE,
   HISTORY_TIME_KEY,
@@ -106,7 +105,7 @@ import {
   SNAPSHOT_COMMAND,
   SNAPSHOT_READS_MS,
 } from "./camera";
-import { announcedEventKeys, type ApplianceDescription, cloudEventKey, eventNames } from "./device-description";
+import { announcedEventKeys, type ApplianceDescription, cloudEventKey } from "./device-description";
 import { runNumber, runSegment } from "./run-ordinal";
 import type { SseEvent } from "./sse-parser";
 import type { JsonResult } from "./http";
@@ -870,8 +869,6 @@ export class ApplianceSync {
    * issued before the stream's newer value must not overwrite it.
    */
   private readonly lastStreamAt = new Map<string, number>();
-  /** `deviceId|first name` → the name an event of two names has its datapoint under ({@link eventKeyFor}). */
-  private readonly eventPlaces = new Map<string, string>();
   /** State id → the last writes of a reported number that are still on their way ({@link oneAfterAnother}). */
   private readonly valueTurns = new Map<string, Promise<unknown>>();
   /** Counts the run times on that an appliance leaves to the receiver (oven, hob, hood). */
@@ -2611,7 +2608,8 @@ export class ApplianceSync {
    * Covered: every state whose stored BSH key now routes to a different
    * channel/id (the old "misc" mis-channeling, nested keys), the door text
    * states that became booleans, and the whole `programs` channel of appliance
-   * types that have no programs. A 1:1 rename moves with value and recording;
+   * types that have no programs. An event under a name that is not its one name any more
+   * ({@link cloudEventKey}) moves to that one. A 1:1 rename moves with value and recording;
    * a reshaped state (text → boolean pair) starts fresh and gets its live value
    * from the next sync. Rooms, functions and aliases follow to the new place either way.
    * The datapoints of keys that no longer become one (encoded program records,
@@ -2629,7 +2627,6 @@ export class ApplianceSync {
         }
       }
       const states = await this.port.getForeignObjects(`${this.port.namespace}.*`, "state");
-      await this.joinDoubleEvents(states, typeByDevice);
       // Per device.channel: how many states remain — drained old channels lose their channel object.
       const remaining = new Map<string, number>();
       for (const fullId of Object.keys(states)) {
@@ -2663,12 +2660,11 @@ export class ApplianceSync {
         const stored = (obj.native as { bshKey?: unknown } | undefined)?.bshKey;
         // The decoded program of a favourite carried no key while it stood under the settings.
         const slot = OLD_FAVORITE_PROGRAM.exec(parts.slice(1).join("."))?.[1];
-        const native = {
-          bshKey: stored ?? (slot === undefined ? undefined : `BSH.Common.Setting.Favorite.${slot}.Program`),
-        };
-        if (typeof native.bshKey !== "string") {
+        const key = stored ?? (slot === undefined ? undefined : `BSH.Common.Setting.Favorite.${slot}.Program`);
+        if (typeof key !== "string") {
           continue;
         }
+        const native = { bshKey: cloudEventKey(key, type) };
         const lockable = LOCKABLE_DOOR_TYPES.has(type ?? "");
         // The target ids do not depend on the value — so the "already in place"
         // check runs on a value-less expansion, and the value is read only for
@@ -2724,6 +2720,9 @@ export class ApplianceSync {
           !(stored !== undefined && isProgramRecordKey(native.bshKey));
         if (same) {
           movedTo.add(targets[0]);
+          if (native.bshKey !== key && states[`${this.port.namespace}.${targets[0]}`] !== undefined) {
+            await this.takeNewerEvent(rel, targets[0]);
+          }
         }
         for (const t of expanded) {
           const newRel = `${deviceId}.${t.channel}.${t.id}`;
@@ -2806,40 +2805,16 @@ export class ApplianceSync {
   }
 
   /**
-   * An event the app knows under two names has one datapoint (H-08). An earlier version could make one under each: the
-   * catalogue's ahead, the other when the event came under it. The one made ahead stays, what hangs on the other moves
-   * to it, and the newer of the two values stands.
+   * An event of two names can have a datapoint under each in the tree of an older version. The one under its one name
+   * stays (H-08), and the newer of the two values stands there.
    *
-   * @param states the states of this instance by full id — a joined one is taken out
-   * @param typeByDevice the appliance type by device id
+   * @param from the namespace-relative id of the one that goes
+   * @param stays the namespace-relative id of the one that stays
    */
-  private async joinDoubleEvents(
-    states: Record<string, ioBroker.Object>,
-    typeByDevice: ReadonlyMap<string, string>,
-  ): Promise<void> {
-    for (const [fullId, obj] of Object.entries(states)) {
-      const rel = this.relId(fullId);
-      const deviceId = rel.split(".")[0];
-      const key = (obj.native as { bshKey?: unknown } | undefined)?.bshKey;
-      const names = typeof key === "string" ? eventNames(key, typeByDevice.get(deviceId)) : undefined;
-      if (!names || key !== names[0]) {
-        continue;
-      }
-      const stays = `${deviceId}.events.${statePathForKey(names[1]).id}`;
-      if (
-        states[`${this.port.namespace}.${stays}`] === undefined ||
-        this.port.openMove(rel) !== undefined ||
-        this.port.openMove(stays) !== undefined
-      ) {
-        continue;
-      }
-      const [value, there] = [await this.port.getState(rel), await this.port.getState(stays)];
-      if (typeof value?.val === "boolean" && !value.q && value.ts > (there?.ts ?? 0)) {
-        await this.port.setState(stays, { val: value.val, ack: true, ts: value.ts, lc: value.lc });
-      }
-      if (await this.moveTree(rel, stays, true)) {
-        delete states[fullId];
-      }
+  private async takeNewerEvent(from: string, stays: string): Promise<void> {
+    const [value, there] = [await this.port.getState(from), await this.port.getState(stays)];
+    if (typeof value?.val === "boolean" && !value.q && value.ts > (there?.ts ?? 0)) {
+      await this.port.setState(stays, { val: value.val, ack: true, ts: value.ts, lc: value.lc });
     }
   }
 
@@ -3316,28 +3291,15 @@ export class ApplianceSync {
   }
 
   /**
-   * The key an event has its datapoint under: the name the cloud documents. An event the app knows under two names has
-   * one datapoint, which takes a message under either (H-08) — the one that is there, else the one made for the name
-   * that came first.
+   * The key an event has its datapoint under ({@link cloudEventKey}): whichever of its names a message carries, it
+   * lands there (H-08).
    *
    * @param deviceId the id-safe device path segment
-   * @param key the event key as the appliance, the cloud or the catalogue names it
+   * @param key the event key as the appliance or the cloud names it
    * @returns the key of the datapoint
    */
   private eventKeyFor(deviceId: string, key: string): string {
-    const own = cloudEventKey(key);
-    const names = eventNames(own, this.typeByDeviceId.get(deviceId));
-    if (!names) {
-      return own;
-    }
-    const [described, other] = names;
-    const place = `${deviceId}|${described}`;
-    const held = [other, described].find(name =>
-      this.knownStates.has(`${deviceId}.events.${statePathForKey(name).id}`),
-    );
-    const chosen = held ?? this.eventPlaces.get(place) ?? own;
-    this.eventPlaces.set(place, chosen);
-    return chosen;
+    return cloudEventKey(key, this.typeByDeviceId.get(deviceId));
   }
 
   /**
@@ -3347,11 +3309,10 @@ export class ApplianceSync {
    * @param keys the event keys
    */
   private async createEventStates(deviceId: string, keys: readonly string[]): Promise<void> {
-    for (const announced of keys) {
+    for (const key of keys) {
       if (this.stopped) {
         return;
       }
-      const key = this.eventKeyFor(deviceId, announced);
       const t = transformItem({ key, value: undefined });
       const fullId = `${deviceId}.${t.channel}.${t.id}`;
       const known = this.knownStates.get(fullId);
@@ -3649,11 +3610,9 @@ export class ApplianceSync {
     // object was never written again: channels and states under a missing parent,
     // no online marker link — until the next adapter start.
     this.deviceObjSig.delete(deviceId);
-    for (const byKey of [this.lastStreamAt, this.eventPlaces]) {
-      for (const key of [...byKey.keys()]) {
-        if (key.startsWith(`${deviceId}|`)) {
-          byKey.delete(key);
-        }
+    for (const key of [...this.lastStreamAt.keys()]) {
+      if (key.startsWith(`${deviceId}|`)) {
+        this.lastStreamAt.delete(key);
       }
     }
     this.settingDefs.delete(deviceId);
@@ -4018,6 +3977,13 @@ export class ApplianceSync {
       await this.applyProgramRecord(deviceId, raw.key, value);
       return;
     }
+    const programs = decodeProgramList(value);
+    if (programs) {
+      // A list of programs under any other key reads as their names (H-01); only here the appliance's numbers are known.
+      const names = programs.map(program => this.programLabel(deviceId, program));
+      await this.applyBshItem(deviceId, { ...raw, value: names }, source);
+      return;
+    }
     // The operation state decides at once whether a program is under way — before any await, so a run value
     // the stream sends right after it is judged by the new state (decision 48).
     const couldNotReread = !this.offDefRereadable(deviceId);
@@ -4344,18 +4310,15 @@ export class ApplianceSync {
         await this.drawHistorySoon(deviceId);
       }
     } else if (STORED_PROGRAM_RE.test(key)) {
-      // The appliance's own form names the program by its number, the cloud's by its key.
-      const uid = decodeStoredProgram(value);
-      const programKey = uid === undefined ? decodeStoredProgramKey(value) : undefined;
-      if (uid === undefined && programKey === undefined) {
+      const program = decodeProgramList(value)?.[0];
+      if (program === undefined) {
         return this.reportUnreadable(deviceId, key, value);
       }
       const [own] = expandBshItem({ key, value: undefined }, false);
       const { channel, id } = own;
       // Nobody chooses here: the list names the stored program, not every program of the appliance.
       const shown =
-        uid === undefined ? this.programKeyValue(deviceId, programKey ?? "") : this.programValue(deviceId, uid);
-      const known = this.programStates(deviceId, uid === undefined ? [] : [uid], programKey);
+        typeof program === "number" ? this.programValue(deviceId, program) : this.programKeyValue(deviceId, program);
       await this.applyRecordState(
         deviceId,
         channel,
@@ -4365,14 +4328,14 @@ export class ApplianceSync {
           desc: own.common.desc,
           type: "string",
           role: "text",
-          states: { [shown]: known[shown] },
+          states: { [shown]: this.programLabel(deviceId, program) },
         },
         shown,
         undefined,
         key,
       );
     } else if (key === ERROR_CODES_KEY) {
-      const codes = decodeErrorCodes(value);
+      const codes = decodeTextList(value);
       if (codes === undefined) {
         return this.reportUnreadable(deviceId, key, value);
       }
@@ -4480,6 +4443,19 @@ export class ApplianceSync {
   }
 
   /**
+   * How a program an appliance names by its number or its full key reads in the system language.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param program the appliance's program number, or the full program key
+   * @returns the program's name, "Program <number>" while the number is unknown
+   */
+  private programLabel(deviceId: string, program: number | string): string {
+    const lang = this.port.language ?? DEFAULT_LABEL_LANGUAGE;
+    const key = typeof program === "number" ? this.programKeyFor(deviceId, program) : program;
+    return key === undefined ? unknownProgramLabel(Number(program), lang) : valueLabel(key, lang);
+  }
+
+  /**
    * The value a full program key stands for in a datapoint: its short value within everything this appliance can be
    * named with.
    *
@@ -4522,10 +4498,9 @@ export class ApplianceSync {
    *
    * @param deviceId the id-safe device path segment
    * @param uids the numbers the datapoints show right now
-   * @param shownKey a full program key the datapoint shows right now, when it names the program by its key
    * @returns short value → label, in the system language
    */
-  private programStates(deviceId: string, uids: readonly number[], shownKey?: string): Record<string, string> {
+  private programStates(deviceId: string, uids: readonly number[]): Record<string, string> {
     const lang = this.port.language ?? DEFAULT_LABEL_LANGUAGE;
     const all = this.knownPrograms(deviceId);
     const states: Record<string, string> = {};
@@ -4533,15 +4508,7 @@ export class ApplianceSync {
       states[shortEnumIn(key, all)] = valueLabel(key, lang);
     }
     for (const uid of uids) {
-      const key = this.programKeyFor(deviceId, uid);
-      const value = this.programValue(deviceId, uid);
-      if (states[value] === undefined) {
-        states[value] = key ? valueLabel(key, lang) : unknownProgramLabel(uid, lang);
-      }
-    }
-    if (shownKey !== undefined) {
-      const value = this.programKeyValue(deviceId, shownKey);
-      states[value] ??= valueLabel(shownKey, lang);
+      states[this.programValue(deviceId, uid)] ??= this.programLabel(deviceId, uid);
     }
     return states;
   }

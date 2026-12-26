@@ -9,11 +9,11 @@ vi.mock("@iobroker/adapter-core", () => ({
 }));
 
 import { EVENT_CATALOG, eventKeysForType, LOCKABLE_DOOR_TYPES, PROGRAMLESS_TYPES } from "./device-catalog";
-import { eventNames } from "./device-description";
+import { announcedEventKeys } from "./device-description";
 import { ICON_BY_TYPE } from "./device-icons";
 import { isDeviceInternalKey } from "./device-internal";
 import deviceTypes from "./device-types.json";
-import { lookupKeys } from "./numbered-parts";
+import { EVENT_WITHOUT_CAVITY, lookupKeys } from "./numbered-parts";
 import { STATE_TEXTS, stateText } from "./state-texts";
 import { stateIdForKey } from "./value-transformer";
 
@@ -67,20 +67,23 @@ describe("device catalog integrity", () => {
   it("holds the full per-type counts of the source catalog", () => {
     // Cross-checked against thoukydides' class registrations AND the 49 keys of
     // api-value-types.ts — a silently shrunken catalog would fail here.
-    // The 49 keys of the type source plus the 183 the appliances' own descriptions and a live washer-dryer name.
-    expect(eventKeysForType("CoffeeMaker")).toHaveLength(69);
+    // The 49 keys of the type source plus the 271 the appliances' own descriptions and a live washer-dryer name.
+    expect(eventKeysForType("CoffeeMaker")).toHaveLength(131);
     expect(eventKeysForType("Dishwasher")).toHaveLength(36);
     expect(eventKeysForType("Washer")).toHaveLength(34);
     expect(eventKeysForType("Dryer")).toHaveLength(39);
     expect(eventKeysForType("WasherDryer")).toHaveLength(38);
-    expect(eventKeysForType("Oven")).toHaveLength(66);
-    expect(eventKeysForType("Hob")).toHaveLength(15);
+    expect(eventKeysForType("Oven")).toHaveLength(78);
+    expect(eventKeysForType("Hob")).toHaveLength(24);
     expect(eventKeysForType("CookProcessor")).toHaveLength(8);
     expect(eventKeysForType("CleaningRobot")).toHaveLength(7);
     expect(eventKeysForType("FridgeFreezer")).toHaveLength(7);
-    expect(eventKeysForType("Hood")).toHaveLength(5);
+    expect(eventKeysForType("Hood")).toHaveLength(12);
+    expect(eventKeysForType("Freezer")).toHaveLength(7);
+    expect(eventKeysForType("Refrigerator")).toHaveLength(6);
+    expect(eventKeysForType("WarmingDrawer")).toHaveLength(10);
     const union = new Set(Object.values(EVENT_CATALOG).flat());
-    expect(union.size).toBe(232);
+    expect(union.size).toBe(320);
   });
 
   it("creates the laundry events a live washer-dryer sends, beyond the type source (H-08)", () => {
@@ -115,6 +118,10 @@ describe("device catalog integrity", () => {
       Hob: "Cooking.Common.Event.ApplianceOverheated",
       CookProcessor: "ConsumerProducts.CookProcessor.Event.StepFinished",
       FridgeFreezer: "Refrigeration.FridgeFreezer.Event.ApplianceError",
+      Hood: "Cooking.Common.Event.Hood.RegenerativeCarbonFilterMaxSaturationReached",
+      Freezer: "Refrigeration.FridgeFreezer.Event.LowVoltageHint",
+      Refrigerator: "Refrigeration.FridgeFreezer.Event.LowVoltageHint",
+      WarmingDrawer: "Cooking.Oven.Event.CavityHeatup",
     };
     for (const [type, key] of Object.entries(named)) {
       expect(eventKeysForType(type), type).toContain(key);
@@ -125,8 +132,8 @@ describe("device catalog integrity", () => {
     expect(eventKeysForType("Dryer")).not.toContain("LaundryCare.Washer.Event.Soak.PauseEntered");
     expect(eventKeysForType("WasherDryer")).not.toContain("LaundryCare.Dryer.Event.Maintenance.Remind");
     expect(eventKeysForType("WasherDryer")).not.toContain("LaundryCare.Dryer.Event.ProgramFeedback.IronDry.Request");
-    // No description of a fridge or a freezer alone, of a hood or a robot names the update offer.
-    for (const type of ["Freezer", "Refrigerator", "Hood", "CleaningRobot", "Microwave"]) {
+    // No description of a robot, a microwave, a wine cooler or an air conditioner was read: nothing names the update offer.
+    for (const type of ["CleaningRobot", "Microwave", "WineCooler", "AirConditioner"]) {
       expect(eventKeysForType(type), type).not.toContain("BSH.Common.Event.SoftwareUpdateAvailable");
     }
   });
@@ -165,23 +172,36 @@ describe("device catalog integrity", () => {
     }
   });
 
-  it("names no event of a type under both of its names (H-08: one datapoint per event)", () => {
+  it("names every event of a type by its one name (H-08: one datapoint per event, the same in both accesses)", () => {
     for (const [type, keys] of Object.entries(EVENT_CATALOG)) {
-      const twice = keys.filter(key => eventNames(key, type)?.every(name => keys.includes(name)));
-      expect(twice, type).toEqual([]);
+      expect(announcedEventKeys(keys, type), type).toEqual(keys);
+    }
+  });
+
+  it("holds all 18 events of the first cavity under the name without one", () => {
+    const oven = eventKeysForType("Oven");
+    const plain = Object.values(EVENT_WITHOUT_CAVITY);
+    expect(plain.filter(key => !oven.includes(key))).toEqual([]);
+    expect(oven.filter(key => key.includes(".Cavity.002."))).toEqual([]);
+    expect(oven.filter(key => key.includes(".Cavity.001."))).toHaveLength(50);
+  });
+
+  it("keeps the carbon filter of a hood under the hood's name and of a hob under the hob's (H-08)", () => {
+    for (const event of ["CarbonFilterMaxSaturationNearlyReached", "CarbonFilterMaxSaturationReached"]) {
+      expect(eventKeysForType("Hood")).toContain(`Cooking.Common.Event.Hood.${event}`);
+      expect(eventKeysForType("Hob")).not.toContain(`Cooking.Common.Event.Hood.${event}`);
+      expect(eventKeysForType("Hob")).toContain(`Cooking.Hob.Event.${event}`);
     }
   });
 
   it("holds every event the description of an oven and of a hob names (Kessel oven-tls, hob-aes)", () => {
-    const named = (type: string, key: string): boolean =>
-      [key, ...(eventNames(key, type) ?? [])].some(name => eventKeysForType(type).includes(name));
     const { events } = JSON.parse(
       readFileSync(join(__dirname, "..", "..", "test", "fixtures", "app-services.json"), "utf8"),
     ) as { events: Record<string, string[]> };
     expect(events.Oven).toHaveLength(63);
     for (const type of ["Oven", "Hob"]) {
       expect(
-        events[type].filter(key => !named(type, key)),
+        announcedEventKeys(events[type], type).filter(key => !eventKeysForType(type).includes(key)),
         type,
       ).toEqual([]);
     }
@@ -195,7 +215,7 @@ describe("device catalog integrity", () => {
   it("knows the door and program forms per type", () => {
     expect([...LOCKABLE_DOOR_TYPES].sort()).toEqual(["Dryer", "Microwave", "Oven", "Washer", "WasherDryer"]);
     expect(PROGRAMLESS_TYPES.has("FridgeFreezer")).toBe(true);
-    expect(PROGRAMLESS_TYPES.has("WarmingDrawer")).toBe(false); // has programs despite zero events
+    expect(PROGRAMLESS_TYPES.has("WarmingDrawer")).toBe(false);
     expect(PROGRAMLESS_TYPES.has("Dishwasher")).toBe(false);
     // The official API lists six air-conditioner programs (key research 2026-09-30).
     expect(PROGRAMLESS_TYPES.has("AirConditioner")).toBe(false);

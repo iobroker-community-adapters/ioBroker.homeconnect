@@ -124,73 +124,45 @@ const CLOUD_EVENT_NAMES: ReadonlyMap<string, string> = new Map([
   ],
 ]);
 
-/** Both names of an event, the one an appliance's own description gives it first. */
-export type EventNames = readonly [described: string, other: string];
-
 /**
- * Each pair under either of its names.
- *
- * @param pairs the pairs
- * @returns the pair by name
+ * The events of an oven's first cavity the app also names without a cavity. Which of the two Home Connect sends is not
+ * measured, so either lands on one datapoint, in both accesses under the name without one: every other appliance has it,
+ * and it is where the update from 1.6.x leads. Another cavity keeps its number.
  */
-function byName(pairs: readonly EventNames[]): ReadonlyMap<string, EventNames> {
-  return new Map(pairs.flatMap(pair => pair.map(name => [name, pair] as const)));
-}
-
-/**
- * The events of an oven's first cavity the app also names without a cavity: the name without one is the first cavity's,
- * another cavity keeps its own. Which of the two Home Connect sends is not measured, so either lands on one datapoint.
- */
-const CAVITY_EVENTS = byName(
-  Object.entries(EVENT_WITHOUT_CAVITY).map(([event, other]) => [`Cooking.Oven.Event.Cavity.001.${event}`, other]),
+const FIRST_CAVITY_EVENTS: ReadonlyMap<string, string> = new Map(
+  Object.entries(EVENT_WITHOUT_CAVITY).map(([event, plain]) => [`Cooking.Oven.Event.Cavity.001.${event}`, plain]),
 );
 
 /** The carbon filter of a hob with an extractor, which the app also names like a hood's. A hood has only that name. */
-const HOB_EVENTS = byName(
+const HOB_EVENTS: ReadonlyMap<string, string> = new Map(
   ["CarbonFilterMaxSaturationNearlyReached", "CarbonFilterMaxSaturationReached"].map(event => [
-    `Cooking.Hob.Event.${event}`,
     `Cooking.Common.Event.Hood.${event}`,
+    `Cooking.Hob.Event.${event}`,
   ]),
 );
 
 /**
- * Both names of an event the app knows under two.
+ * The one name of an event that has several: the one the cloud documents, an oven's first cavity without its number, a
+ * hob's carbon filter as the hob's.
  *
- * @param key the event key
+ * @param key an event key as the appliance, the cloud or an older version of the adapter names it
  * @param type the appliance type
- * @returns the names, or undefined when the event has only this one
+ * @returns the name its datapoint has, or the key itself
  */
-export function eventNames(key: string, type?: string): EventNames | undefined {
-  return CAVITY_EVENTS.get(key) ?? (type === "Hob" || type === "Cooktop" ? HOB_EVENTS.get(key) : undefined);
+export function cloudEventKey(key: string, type?: string): string {
+  const hob = type === "Hob" || type === "Cooktop" ? HOB_EVENTS.get(key) : undefined;
+  return CLOUD_EVENT_NAMES.get(key) ?? FIRST_CAVITY_EVENTS.get(key) ?? hob ?? key;
 }
 
 /**
- * The name the cloud documents for an event key.
- *
- * @param key an event key as the appliance or the cloud names it
- * @returns the documented name, or the key itself
- */
-export function cloudEventKey(key: string): string {
-  return CLOUD_EVENT_NAMES.get(key) ?? key;
-}
-
-/**
- * The events to create ahead from a description: every one it names, each once — under the name the cloud documents, and
- * of two names for one event the first.
+ * The events to create ahead from a description: every one it names, each once, under its one name.
  *
  * @param described the event keys of the description
  * @param type the appliance type
  * @returns the keys to create
  */
 export function announcedEventKeys(described: readonly string[], type?: string): string[] {
-  const out: string[] = [];
-  for (const key of described) {
-    const cloud = cloudEventKey(key);
-    if (!(eventNames(cloud, type) ?? [cloud]).some(name => out.includes(name))) {
-      out.push(cloud);
-    }
-  }
-  return out;
+  return [...new Set(described.map(key => cloudEventKey(key, type)))];
 }
 
 /**

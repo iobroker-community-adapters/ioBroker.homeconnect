@@ -10,7 +10,7 @@ import { cleanLabel, humanizeId, isRecord, numberOrUndef, stringArrayOrUndef } f
 import { namedInPart, tName, type I18nKey } from "./i18n";
 import { stateText, DOOR_COMPARTMENT_NAMES } from "./state-texts";
 import { catalogValues, DEFAULT_LABEL_LANGUAGE, noProgramLabel, valueLabel } from "./value-labels";
-import { STORED_PROGRAM_RE, decodeEnumList, isProgramRecordKey } from "./program-records";
+import { STORED_PROGRAM_RE, decodeEnumList, decodeTextList, isJsonText, isProgramRecordKey } from "./program-records";
 import { FIRMWARE_KEY, isDeviceInternalKey } from "./device-internal";
 import { boundShown, presentationFor, shownUnit, toShown } from "./value-units";
 import { isSwitchKey, switchRole, switchState } from "./switch-values";
@@ -811,15 +811,17 @@ function transformValue(item: BshItem): {
     };
   }
 
-  // A list the appliance keeps as one value (the weekdays of a scheduled task) reads as its labels. It is no selection
-  // of one value, so nothing can be chosen here.
-  const list = decodeEnumList(value);
-  if (list) {
-    const lang = item.lang ?? DEFAULT_LABEL_LANGUAGE;
+  // A list the appliance keeps as one value (the weekdays of a scheduled task) reads as its labels, a list of texts as
+  // its texts, under every key (H-01). It is no selection of one value, so nothing can be chosen here.
+  const text =
+    decodeEnumList(value)
+      ?.map(v => valueLabel(v, item.lang ?? DEFAULT_LABEL_LANGUAGE, undefined, key))
+      .join(", ") ?? decodeTextList(value);
+  if (text !== undefined) {
     return {
       common: { name, desc, type: "string", role: "text", read: true, write: false },
       nameSource,
-      value: list.map(v => valueLabel(v, lang, undefined, key)).join(", "),
+      value: text,
     };
   }
 
@@ -829,7 +831,8 @@ function transformValue(item: BshItem): {
   // the catalogue's), plus every value this datapoint carried that neither names
   // (`seen`), plus the value itself — a value outside its own list is a value the
   // user cannot read (objectsschema: "Only these values are allowed").
-  const isEnumString = typeof value === "string" && (value.includes(".EnumType.") || value.includes(".Program."));
+  const isEnumString =
+    typeof value === "string" && !isJsonText(value) && (value.includes(".EnumType.") || value.includes(".Program."));
   const catalogue = allowed && allowed.length > 0 ? undefined : catalogValues(key, value);
   if (isEnumString || (allowed && allowed.length > 0) || catalogue !== undefined) {
     const base = allowed && allowed.length > 0 ? allowed : [...(catalogue ?? [])];

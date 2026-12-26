@@ -422,6 +422,277 @@ export const STATE_TEXTS: Readonly<Record<string, StateText>> = {
     name: "evWaterTankNotInserted",
     desc: "evWaterTankNotInsertedDesc",
   },
+  "ConsumerProducts.CoffeeMaker.Event.BeanContainerNearlyEmpty": {
+    name: "evBeansNearlyEmpty",
+    desc: "evBeansNearlyEmptyDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.BeanContainerIsNotPresent": {
+    name: "evBeanContainerMissing",
+    desc: "evBeanContainerMissingDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.MilkTankIsNotPresent": {
+    name: "evMilkContainerMissing",
+    desc: "evMilkContainerMissingDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.PowderDrawerIsOpen": {
+    name: "evPowderDrawerOpen",
+    desc: "evPowderDrawerOpenDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.PowderDrawerHasBeenClosed": {
+    name: "evInsertGroundsContainer",
+    desc: "evInsertGroundsContainerDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.HeaterError": { name: "evHeaterError", desc: "evHeaterErrorDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.TemperatureError": { name: "evTemperatureError", desc: "evTemperatureErrorDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.WaterDistribError": {
+    name: "evWaterSystemError",
+    desc: "evWaterSystemErrorDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.WaterCriticallyEmpty": {
+    name: "evWaterCriticallyEmpty",
+    desc: "evWaterCriticallyEmptyDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.PomaceCaveFull": {
+    name: "evGroundsContainerFull",
+    desc: "evGroundsContainerFullDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.PreparationResume": {
+    name: "evPreparationInterrupted",
+    desc: "evPreparationInterruptedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.MaintenanceContinue": {
+    name: "evMaintenanceContinues",
+    desc: "evMaintenanceContinuesDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.InsertMilkTank": {
+    name: "evInsertMilkContainer",
+    desc: "evInsertMilkContainerDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.RemoveMilkTank": {
+    name: "evRemoveMilkForHotWater",
+    desc: "evRemoveMilkForHotWaterDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.RemoveMilkTube": {
+    name: "evRemoveMilkTubeForHotWater",
+    desc: "evRemoveMilkTubeForHotWaterDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.DripTrayTooFullForThisKindOfBeverage": {
+    name: "evDripTraysTooFull",
+    desc: "evDripTraysTooFullDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.GrinderError": { name: "evGrinderError", desc: "evGrinderErrorDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.ObserveLocalAdvice": {
+    name: "evObserveLocalAdvice",
+    desc: "evObserveLocalAdviceDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.BUCoverIsMissing": {
+    name: "evBrewingCoverMissing",
+    desc: "evBrewingCoverMissingDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitManually": {
+    name: "evCleanBrewingUnitByHand",
+    desc: "evCleanBrewingUnitByHandDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.PlaceMilkHoseInDripPan": {
+    name: "evMilkTubeToRinsePosition",
+    desc: "evMilkTubeToRinsePositionDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.DescalingSuccessfully": {
+    name: "evCoffeeDescalingFinished",
+    desc: "evCoffeeDescalingFinishedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.FillWatertank": { name: "evTopUpWaterTank", desc: "evTopUpWaterTankDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.Place05lContainerUnderOutlet": {
+    name: "evPlaceHalfLitreVessel",
+    desc: "evPlaceHalfLitreVesselDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleaningSuccessfully": {
+    name: "evCoffeeCleaningFinished",
+    desc: "evCoffeeCleaningFinishedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.Remove05lContainerUnderOutlet": {
+    name: "evRemoveHalfLitreContainer",
+    desc: "evRemoveHalfLitreContainerDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CalcNCleanSuccessfully": {
+    name: "evCalcNCleanFinished",
+    desc: "evCalcNCleanFinishedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.MilkSystemCleaningSuccessfully": {
+    name: "evMilkSystemCleaningFinished",
+    desc: "evMilkSystemCleaningFinishedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.ApplianceSwitchesOff": {
+    name: "evApplianceSwitchesOff",
+    desc: "evApplianceSwitchesOffDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.InsertMilkContainerDuringMaintenance": {
+    name: "evInsertMilkContainerService",
+    desc: "evInsertMilkContainerServiceDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.RemoveContainerEmptyDripTray": {
+    name: "evRemoveHalfLitreEmptyTrays",
+    desc: "evRemoveHalfLitreEmptyTraysDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.SpecialRinsingSuccessfully": {
+    name: "evSpecialRinsingFinished",
+    desc: "evSpecialRinsingFinishedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.TurnAromaRingToA": { name: "evAromaRingA", desc: "evAromaRingADesc" },
+  "ConsumerProducts.CoffeeMaker.Event.TurnAromaRingToB": { name: "evAromaRingB", desc: "evAromaRingBDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.TurnAromaRingToC": { name: "evAromaRingC", desc: "evAromaRingCDesc" },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep1": {
+    name: "evCleanBrewingUnitStep1",
+    desc: "evCleanBrewingUnitStep1Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep2": {
+    name: "evCleanBrewingUnitStep2",
+    desc: "evCleanBrewingUnitStep2Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep3": {
+    name: "evCleanBrewingUnitStep3",
+    desc: "evCleanBrewingUnitStep3Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep4": {
+    name: "evCleanBrewingUnitStep4",
+    desc: "evCleanBrewingUnitStep4Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep5": {
+    name: "evCleanBrewingUnitStep5",
+    desc: "evCleanBrewingUnitStep5Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep6": {
+    name: "evCleanBrewingUnitStep6",
+    desc: "evCleanBrewingUnitStep6Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep7": {
+    name: "evCleanBrewingUnitStep7",
+    desc: "evCleanBrewingUnitStep7Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep8": {
+    name: "evCleanBrewingUnitStep8",
+    desc: "evCleanBrewingUnitStep8Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep9": {
+    name: "evCleanBrewingUnitStep9",
+    desc: "evCleanBrewingUnitStep9Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep10": {
+    name: "evCleanBrewingUnitStep10",
+    desc: "evCleanBrewingUnitStep10Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep11": {
+    name: "evCleanBrewingUnitStep11",
+    desc: "evCleanBrewingUnitStep11Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep12": {
+    name: "evCleanBrewingUnitStep12",
+    desc: "evCleanBrewingUnitStep12Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanBrewingUnitStep13": {
+    name: "evCleanBrewingUnitStep13",
+    desc: "evCleanBrewingUnitStep13Desc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.BrewingUnitCleaningSuccessfully": {
+    name: "evBrewingUnitCleaned",
+    desc: "evBrewingUnitCleanedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.CleanOutletStep1": { name: "evCleanOutletStep1", desc: "evCleanOutletStep1Desc" },
+  "ConsumerProducts.CoffeeMaker.Event.CleanOutletStep2": { name: "evCleanOutletStep2", desc: "evCleanOutletStep2Desc" },
+  "ConsumerProducts.CoffeeMaker.Event.CleanOutletStep3": { name: "evCleanOutletStep3", desc: "evCleanOutletStep3Desc" },
+  "ConsumerProducts.CoffeeMaker.Event.CleanOutletStep4": { name: "evCleanOutletStep4", desc: "evCleanOutletStep4Desc" },
+  "ConsumerProducts.CoffeeMaker.Event.CleanOutletStep5": { name: "evCleanOutletStep5", desc: "evCleanOutletStep5Desc" },
+  "ConsumerProducts.CoffeeMaker.Event.CleanOutletStep6": { name: "evCleanOutletStep6", desc: "evCleanOutletStep6Desc" },
+  "ConsumerProducts.CoffeeMaker.Event.CleanOutletStep7": { name: "evCleanOutletStep7", desc: "evCleanOutletStep7Desc" },
+  "ConsumerProducts.CoffeeMaker.Event.CleanOutletSuccessfully": {
+    name: "evOutletCleaned",
+    desc: "evOutletCleanedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.PrepareWaterFilterChange": {
+    name: "evPrepareWaterFilter",
+    desc: "evPrepareWaterFilterDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.InsertWaterFilterSuccessfully": {
+    name: "evWaterFilterInserted",
+    desc: "evWaterFilterInsertedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.RemoveWaterFilterSuccessfully": {
+    name: "evWaterFilterRemoved",
+    desc: "evWaterFilterRemovedDesc",
+  },
+  "ConsumerProducts.CoffeeMaker.Event.ReplaceWaterFilterSuccessfully": {
+    name: "evWaterFilterReplaced",
+    desc: "evWaterFilterReplacedDesc",
+  },
+  "Cooking.Oven.Event.WaterContainerNearlyEmpty": {
+    name: "evWaterTankNearlyEmpty",
+    desc: "evWaterTankNearlyEmptyDesc",
+  },
+  "Cooking.Oven.Event.WaterContainerEmpty": { name: "evWaterTankEmpty", desc: "evWaterTankEmptyDesc" },
+  "Cooking.Oven.Event.ForceDraining": { name: "evOvenForceDraining", desc: "evOvenForceDrainingDesc" },
+  "Cooking.Hob.Event.Error.IABOTemperatureTooHigh": { name: "evHobElectronicsHot", desc: "evHobElectronicsHotDesc" },
+  "Cooking.Hob.Event.Error.OperatingTimeLimitReached": { name: "evHobAutoSwitchOff", desc: "evHobAutoSwitchOffDesc" },
+  "Cooking.Hob.Event.Error.OperatingVoltageError": { name: "evHobVoltageError", desc: "evHobVoltageErrorDesc" },
+  "Cooking.Hob.Event.Error.MaxNumberBLEGadgets": { name: "evHobBluetoothFull", desc: "evHobBluetoothFullDesc" },
+  "Cooking.Hob.Event.Error.BLEGadgetNeedsPairing": { name: "evHobBluetoothPairing", desc: "evHobBluetoothPairingDesc" },
+  "Cooking.Hob.Event.CookingSensorDetected": { name: "evCookingSensorDetected", desc: "evCookingSensorDetectedDesc" },
+  "Cooking.Hob.Event.CookingSensorRequired": { name: "evCookingSensorRequired", desc: "evCookingSensorRequiredDesc" },
+  "Cooking.Hob.Event.CookingSensorBatteryEmpty": {
+    name: "evCookingSensorBatteryEmpty",
+    desc: "evCookingSensorBatteryEmptyDesc",
+  },
+  "Cooking.Hob.Event.CookingSensorPairingSuccessful": {
+    name: "evCookingSensorPaired",
+    desc: "evCookingSensorPairedDesc",
+  },
+  "Cooking.Common.Event.Hood.CarbonFilterMaxSaturationNearlyReached": {
+    name: "evCarbonFilterNearlySaturated",
+    desc: "evCarbonFilterNearlySaturatedDesc",
+  },
+  "Cooking.Common.Event.Hood.CarbonFilterMaxSaturationReached": {
+    name: "evCarbonFilterSaturated",
+    desc: "evCarbonFilterSaturatedDesc",
+  },
+  "Cooking.Common.Event.Hood.RegenerativeCarbonFilterMaxSaturationNearlyReached": {
+    name: "evRegenerativeFilterNearlySaturated",
+    desc: "evRegenerativeFilterNearlySaturatedDesc",
+  },
+  "Cooking.Common.Event.Hood.RegenerativeCarbonFilterMaxSaturationReached": {
+    name: "evRegenerativeFilterSaturated",
+    desc: "evRegenerativeFilterSaturatedDesc",
+  },
+  "Refrigeration.FridgeFreezer.Event.LowVoltageHint": { name: "evFridgeLowVoltage", desc: "evFridgeLowVoltageDesc" },
+  "Cooking.Common.Event.PreheatFinished": { name: "evPreheatFinished", desc: "evPreheatFinishedDesc" },
+  "Cooking.Oven.Event.Cavity.<n>.BakingTrayHintDeactivated": {
+    name: "evBakingTrayHintOff",
+    desc: "evBakingTrayHintOffDesc",
+  },
+  "Cooking.Oven.Event.Cavity.<n>.StirLater": { name: "evStirFoodLater", desc: "evStirFoodLaterDesc" },
+  "Cooking.Oven.Event.Cavity.<n>.StirNow": { name: "evStirFoodNow", desc: "evStirFoodNowDesc" },
+  "Cooking.Oven.Event.Cavity.<n>.TurnNowRemoveDefrostedParts": {
+    name: "evTurnRemoveDefrosted",
+    desc: "evTurnRemoveDefrostedDesc",
+  },
+  "Cooking.Oven.Event.Cavity.<n>.MicrowaveBakingTrayHint": {
+    name: "evMicrowaveBakingTray",
+    desc: "evMicrowaveBakingTrayDesc",
+  },
+  "Cooking.Oven.Event.Cavity.<n>.ErrorMicrowaveSystem": {
+    name: "evErrorMicrowaveSystem",
+    desc: "evErrorMicrowaveSystemDesc",
+  },
+  "Cooking.Oven.Event.Cavity.<n>.WipeOutCavity": {
+    name: "evWipeOutCavityFillTank",
+    desc: "evWipeOutCavityFillTankDesc",
+  },
+  "Cooking.Oven.Event.Cavity.<n>.PrepareDescalingPureSteam": {
+    name: "evPrepareDescalingPureSteam",
+    desc: "evPrepareDescalingPureSteamDesc",
+  },
+  "Cooking.Oven.Event.Cavity.<n>.ForceFlushingPureSteam": {
+    name: "evForceFlushingPureSteam",
+    desc: "evForceFlushingPureSteamDesc",
+  },
   "Dishcare.Dishwasher.Event.CheckFilterSystem": { name: "evCheckFilterSystem", desc: "evCheckFilterSystemDesc" },
   "Dishcare.Dishwasher.Event.DrainPumpBlocked": { name: "evDrainPumpBlocked", desc: "evDrainPumpBlockedDesc" },
   "Dishcare.Dishwasher.Event.DrainingNotPossible": { name: "evDrainingNotPossible", desc: "evDrainingNotPossibleDesc" },
