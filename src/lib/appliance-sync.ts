@@ -52,7 +52,9 @@ import {
   fromShown,
   presentationFor,
   RUN_ENERGY,
+  RUN_WATER,
   shownPresentation,
+  shownUnit,
   toShown,
   type Presentation,
 } from "./value-units";
@@ -248,6 +250,8 @@ interface KnownState {
   type?: ioBroker.CommonType;
   /** Whether the object says the datapoint may be written (`common.write`) — a setting's write gate reads it. */
   write?: boolean;
+  /** The unit as it stands in the DB — a reported number's follows the answers ({@link ApplianceSync.followUnit}). */
+  unit?: string;
   /** The display name as it stands in the DB — the adapter's, always (it owns its datapoints). */
   name?: ioBroker.StringOrTranslated;
   /** Where the current name came from — an "api" name is never downgraded to a "derived" one. */
@@ -863,6 +867,8 @@ export class ApplianceSync {
    * issued before the stream's newer value must not overwrite it.
    */
   private readonly lastStreamAt = new Map<string, number>();
+  /** State id → the last writes of a reported number that are still on their way ({@link oneAfterAnother}). */
+  private readonly valueTurns = new Map<string, Promise<unknown>>();
   /** Counts the run times on that an appliance leaves to the receiver (oven, hob, hood). */
   private readonly runClock = new RunClock({
     now: () => Date.now(),
@@ -1399,6 +1405,7 @@ export class ApplianceSync {
           metaSig: metaSignature(common, { bshKey, bshValues }),
           type: common.type,
           write: common.write === true,
+          unit: common.unit,
           name: common.name,
           desc: common.desc,
           hasStates: common.states !== undefined,
@@ -1587,7 +1594,7 @@ export class ApplianceSync {
     for (const id of RUN_VALUE_KEYS.values()) {
       const rel = `${deviceId}.${id}`;
       if (this.knownStates.has(rel)) {
-        await this.port.setStateChanged(rel, { val: null, ack: true });
+        await this.oneAfterAnother(rel, () => this.port.setStateChanged(rel, { val: null, ack: true }));
       }
     }
   }
@@ -1627,7 +1634,7 @@ export class ApplianceSync {
     for (const field of PART_RUN_FIELDS) {
       const rel = `${deviceId}.${channel}.${field.charAt(0).toLowerCase()}${field.slice(1)}`;
       if (this.knownStates.has(rel)) {
-        await this.port.setStateChanged(rel, { val: null, ack: true });
+        await this.oneAfterAnother(rel, () => this.port.setStateChanged(rel, { val: null, ack: true }));
       }
     }
   }
@@ -1753,6 +1760,7 @@ export class ApplianceSync {
           known.hasStates = false;
         }
         known.type = now.type;
+        known.unit = now.unit;
         known.metaSig = metaSignature(now, { bshKey: known.bshKey, bshValues: known.bshValues });
       } catch (e) {
         this.port.log.debug(`bringing ${rel} to its current form failed: ${errText(e)}`);
@@ -1769,19 +1777,20 @@ export class ApplianceSync {
    * @param rel the namespace-relative state id
    * @param drop the `common` fields to take away
    * @param patch `common` fields to set in the same write
+   * @returns the object's `common` as it stands now, undefined when there is no object
    */
   private async replaceWithout(
     rel: string,
-    drop: readonly ("states" | (typeof RANGE_KEYS)[number])[],
+    drop: readonly ("states" | "unit" | (typeof RANGE_KEYS)[number])[],
     patch: Partial<ioBroker.StateCommon> = {},
-  ): Promise<void> {
+  ): Promise<Partial<ioBroker.StateCommon> | undefined> {
     const obj = await this.port.getObject(rel);
     if (!obj) {
-      return;
+      return undefined;
     }
     const common: Partial<ioBroker.StateCommon> = { ...(obj.common as Partial<ioBroker.StateCommon>), ...patch };
     if (Object.keys(patch).length === 0 && drop.every(field => common[field] === undefined)) {
-      return;
+      return common;
     }
     for (const field of drop) {
       delete common[field];
@@ -1790,6 +1799,7 @@ export class ApplianceSync {
       ...obj,
       common,
     } as unknown as ioBroker.SettableObject);
+    return common;
   }
 
   /**
@@ -3252,6 +3262,7 @@ export class ApplianceSync {
       metaSig: metaSignature(common, native),
       type: common.type,
       write: common.write === true,
+      unit: common.unit,
       name: common.name,
       nameSource,
       desc: common.desc,
@@ -4065,8 +4076,13 @@ export class ApplianceSync {
     if (this.stopped || !this.knownStates.has(rel)) {
       return;
     }
-    const p = presentationFor(key, "seconds");
-    await this.port.setStateChanged(rel, { val: p ? toShown(seconds, p) : seconds, ack: true });
+    await this.oneAfterAnother(rel, async () => {
+      if (this.knownStates.get(rel)?.unit !== shownUnit(key, "seconds")) {
+        return; // the last answer named another unit: the counted time does not stand in it
+      }
+      const p = presentationFor(key, "seconds");
+      await this.port.setStateChanged(rel, { val: p ? toShown(seconds, p) : seconds, ack: true });
+    });
   }
 
   /**
@@ -4693,7 +4709,7 @@ export class ApplianceSync {
     );
     // The run's own figures, where the appliance reports them (laundry appliances).
     const figures: Array<[string, number, I18nKey, I18nKey, string, string, (v: number) => number]> = [
-      ["water", RUN_DETAIL.waterMl, "lrWater", "lrWaterDesc", "l", "value", v => v / 1000],
+      ["water", RUN_DETAIL.waterMl, "lrWater", "lrWaterDesc", "l", "value", v => toShown(v, RUN_WATER)],
       [
         "energy",
         RUN_DETAIL.energyWh,
@@ -4895,6 +4911,70 @@ export class ApplianceSync {
   }
 
   /**
+   * Whether a datapoint is a number the appliance reports and nothing describes but its answers — a run value or a
+   * status. A setting and an option have a definition, which says their unit.
+   *
+   * @param bshKey the source BSH key
+   * @param t the transformed state
+   * @returns whether its unit is known from the answers alone
+   */
+  private unitFromAnswers(bshKey: string | undefined, t: TransformedState): boolean {
+    return bshKey !== undefined && t.common.type === "number" && t.channel !== "options" && !isSettingKey(bshKey);
+  }
+
+  /**
+   * Bring the unit of a reported number to what the answer names, with the role and the bounds that go with it: the
+   * number that comes next stands in that unit. Otherwise it would stand under a unit it is not in — seconds under
+   * "min" — or, converted, without any. Written whole, because a merge cannot take a unit away.
+   *
+   * @param fullId the namespace-relative state id
+   * @param known its in-memory record (updated once the object carries the unit)
+   * @param common the freshly transformed `common`
+   * @returns whether the object carries the unit now
+   */
+  private async followUnit(fullId: string, known: KnownState, common: ioBroker.StateCommon): Promise<boolean> {
+    const shape: Partial<ioBroker.StateCommon> = { role: common.role };
+    const gone: ("unit" | (typeof RANGE_KEYS)[number])[] = [];
+    for (const field of ["unit", ...RANGE_KEYS] as const) {
+      if (common[field] === undefined) {
+        gone.push(field);
+      } else {
+        Object.assign(shape, { [field]: common[field] });
+      }
+    }
+    try {
+      const now = await this.replaceWithout(fullId, gone, shape);
+      known.unit = common.unit;
+      if (now) {
+        known.metaSig = metaSignature(now, { bshKey: known.bshKey, bshValues: known.bshValues });
+      }
+      return true;
+    } catch (e) {
+      this.port.log.debug(`giving ${fullId} the unit of its value failed: ${errText(e)}`);
+      return false;
+    }
+  }
+
+  /**
+   * Run the writes of one datapoint one after the other: its object and its value change together, and no other way
+   * (the clock, the end of a run, a second answer) writes in between.
+   *
+   * @param fullId the namespace-relative state id
+   * @param write the writes
+   */
+  private oneAfterAnother(fullId: string, write: () => Promise<unknown>): Promise<unknown> {
+    const turn = (this.valueTurns.get(fullId) ?? Promise.resolve()).then(write, write);
+    this.valueTurns.set(fullId, turn);
+    const done = (): void => {
+      if (this.valueTurns.get(fullId) === turn) {
+        this.valueTurns.delete(fullId);
+      }
+    };
+    turn.then(done, done);
+    return turn;
+  }
+
+  /**
    * Create/refresh one transformed state and set its value (the per-state half
    * of {@link applyBshItem}).
    *
@@ -4905,6 +4985,26 @@ export class ApplianceSync {
    * @param channelLabel the channel's name when it is none of the fixed channels (a program's statistics)
    */
   private async applyTransformedState(
+    deviceId: string,
+    bshKey: string | undefined,
+    t: TransformedState,
+    source: "sync" | "values",
+    channelLabel?: ioBroker.StringOrTranslated,
+  ): Promise<void> {
+    const write = (): Promise<void> => this.writeTransformedState(deviceId, bshKey, t, source, channelLabel);
+    await (this.unitFromAnswers(bshKey, t) ? this.oneAfterAnother(`${deviceId}.${t.channel}.${t.id}`, write) : write());
+  }
+
+  /**
+   * The writes of {@link applyTransformedState}.
+   *
+   * @param deviceId the id-safe device path segment
+   * @param bshKey the source BSH key
+   * @param t the transformed state
+   * @param source "sync" (owns metadata) or "values" (value-only)
+   * @param channelLabel the channel's name when it is none of the fixed channels
+   */
+  private async writeTransformedState(
     deviceId: string,
     bshKey: string | undefined,
     t: TransformedState,
@@ -4927,7 +5027,12 @@ export class ApplianceSync {
       if (source === "values") {
         await this.addSeenValue(fullId, known, t);
       }
-      if (source === "sync") {
+      const otherUnit = known.type === "number" && known.unit !== t.common.unit && this.unitFromAnswers(bshKey, t);
+      if (otherUnit && t.value !== undefined && !(await this.followUnit(fullId, known, t.common))) {
+        return; // the number waits for its unit: the next answer brings both
+      }
+      // An answer whose number does not count (a newer one came meanwhile) changes no unit either.
+      if (source === "sync" && !(otherUnit && t.value === undefined)) {
         const sig = metaSignature(t.common, { bshKey, bshValues: t.bshValues });
         // Only a SUCCESSFUL refresh may stamp the signature. The refresh clears
         // `common.states` / `native.bshValues` first (a merge cannot remove) and
@@ -4951,6 +5056,7 @@ export class ApplianceSync {
           known.bshValues = t.bshValues;
           known.metaSig = sig;
           known.type = t.common.type;
+          known.unit = t.common.unit ?? known.unit;
           known.write = t.common.write === true;
         }
       }
@@ -5535,6 +5641,7 @@ export class ApplianceSync {
       known.bshValues = merged.bshValues;
       known.metaSig = sig;
       known.type = merged.common.type;
+      known.unit = merged.common.unit ?? known.unit;
       known.write = merged.common.write === true;
       known.defGeneration = PROGRAM_DEF_GENERATION;
     }

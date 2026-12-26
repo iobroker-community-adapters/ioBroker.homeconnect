@@ -16,6 +16,7 @@ import {
   postForm,
   putJson,
   deleteJson,
+  rateLimitName,
   rateLimitText,
   spokenDuration,
   type JsonResult,
@@ -157,6 +158,16 @@ function slotRank(kind: SlotKind): number {
   return kind === "read" ? 2 : kind === "stream" ? 1 : 0;
 }
 /**
+ * What a request does while Home Connect blocks after a 429: the sign-in and the event stream wait — nothing works
+ * without them —, a command would act at a moment nobody chose, and a read is skipped.
+ *
+ * @param kind the request's kind
+ * @returns whether it waits for its place until the block is over
+ */
+function waitsOutBlock(kind: SlotKind): boolean {
+  return kind === "token" || kind === "stream";
+}
+/**
  * Home Connect blocks for ten minutes after ten successive requests that end in an error (declared in
  * src/lib/api-limits.json, held by the request budget). Definition reads are optional (a selected program fetches its
  * own later), so they stop this many short of the limit.
@@ -272,8 +283,10 @@ class Homeconnect extends utils.Adapter {
    * in the app access, whose token they accept.
    */
   private accountServices: AccountServices | undefined;
-  /** Epoch-ms until which REST calls are paused after a 429 (honours Retry-After). */
-  private restBlockedUntil = 0;
+  /** Host → epoch-ms until which no request goes to it after a 429 (honours Retry-After). */
+  private readonly blockedUntil = new Map<string, number>();
+  /** The limits of the block Home Connect holds now, each said in a line of its own ({@link noteBlock}). */
+  private readonly saidLimits = new Set<string>();
   /**
    * The ioBroker system language (`system.config.language`), read once in onReady.
    * `this.language` stays empty for an adapter that does not declare
@@ -332,8 +345,6 @@ class Homeconnect extends utils.Adapter {
   private wakePump: (() => void) | undefined;
   /** When the queue's current wait ends (epoch ms). */
   private pumpWakeAt = 0;
-  /** Sign-in requests waiting out a pause of Home Connect; the stop ends their wait. */
-  private readonly pauseWaits = new Set<() => void>();
   /** Whether this run already said that the request budget spreads the reads out. */
   private budgetNoted = false;
   /**
@@ -676,14 +687,8 @@ class Homeconnect extends utils.Adapter {
    * @returns the answer, or a transport failure when the adapter shut down while it waited
    */
   private async sendForm(path: string, form: Record<string, string>): Promise<FormPostResult> {
-    // A rate pause of Home Connect holds the whole host — a token renewal waits for it like any request (fleet suite
-    // D21: after a 429 with retry-after 60, no call before the minute is up). The stop ends the wait.
-    const paused = this.restBlockedUntil - Date.now();
-    if (paused > 0 && !this.terminating) {
-      await this.waitOutPause(paused);
-    }
     const call: LimitedCall = { host: API_HOST, method: "POST", path, body: new URLSearchParams(form).toString() };
-    const place = this.terminating ? undefined : await this.spaceRequests("token", call);
+    const place = await this.spaceRequests("token", call);
     if (!place) {
       return {
         status: 0,
@@ -695,9 +700,6 @@ class Homeconnect extends utils.Adapter {
     // the body carries the tokens — the report gets the status and the OAuth code only
     const code = isRecord(res.body) && typeof res.body.error === "string" ? res.body.error : undefined;
     this.recorder.token(path, res.status, code);
-    if (res.status === 429) {
-      this.armRatePause(res.retryAfterMs ?? RATE_PAUSE_FALLBACK_MS);
-    }
     return res;
   }
 
@@ -1326,7 +1328,7 @@ class Homeconnect extends utils.Adapter {
       },
       onUnauthorized: () => this.authCtl?.refreshNow() ?? Promise.resolve(false),
       // One daily quota for the stream and REST: a 429 on the stream pauses REST too.
-      onRateLimited: ms => this.armRatePause(ms),
+      onRateLimited: (ms, description) => this.noteBlock(API_HOST, ms, description),
       takeSlot: () =>
         this.spaceRequests("stream", restRead(EVENTS_PATH)).then(place =>
           place ? this.streamPlace(place) : undefined,
@@ -1563,30 +1565,18 @@ class Homeconnect extends utils.Adapter {
       }
       return { error: linkOpen ? tText("ctNotSignedInLink") : tText("ctNotSignedIn") };
     }
-    if (Date.now() < this.restBlockedUntil) {
-      const seconds = Math.ceil((this.restBlockedUntil - Date.now()) / 1000);
-      return { error: tText("ctRatePaused", seconds) };
-    }
-    const sent = this.authCtl.accessToken;
-    // The test request takes a slot like every other request and a 429 pauses REST like on every other path.
-    const place = await this.spaceRequests("write", restRead());
-    if (!place) {
-      // refused while a spent limit holds (pumpSlots) — the wait until its next place frees
+    const res = await this.ask("write", restRead(), this.authCtl.accessToken, token =>
+      getJson(DEFAULT_BASE_URL, "/api/homeappliances", token, this.acceptLanguage()),
+    );
+    if (!res) {
+      // refused while Home Connect blocks or a spent limit holds (pumpSlots) — the wait until that is over
+      const left = Math.max(this.blockedFor(API_HOST), this.longHoldUntil - Date.now());
       return this.terminating
         ? { error: tText("ctShuttingDown") }
-        : { error: tText("ctRatePaused", Math.max(1, Math.ceil((this.longHoldUntil - Date.now()) / 1000))) };
-    }
-    let res = await this.sent(place, getJson(DEFAULT_BASE_URL, "/api/homeappliances", sent, this.acceptLanguage()));
-    if (res.status === 401) {
-      const fresh = await this.tokenAfter401(sent);
-      const again = fresh ? await this.spaceRequests("write", restRead()) : undefined;
-      if (fresh && again) {
-        res = await this.sent(again, getJson(DEFAULT_BASE_URL, "/api/homeappliances", fresh, this.acceptLanguage()));
-      }
+        : { error: tText("ctRatePaused", Math.max(1, Math.ceil(left / 1000))) };
     }
     this.record("GET", "/api/homeappliances", res);
     if (res.status === 429) {
-      this.armRatePause(res.retryAfterMs ?? RATE_PAUSE_FALLBACK_MS);
       return { error: tText("ctRateLimited", rateLimitText(res.description, res.retryAfterMs)) };
     }
     if (res.status === 401 || res.status === 403) {
@@ -1638,7 +1628,8 @@ class Homeconnect extends utils.Adapter {
   /**
    * GET one resource for the diagnostics report's live read: through the request budget, the 401 refresh and the 429
    * pause like every request, but without a word to the sync (no "not ready" re-read, no refused-definition booking)
-   * and without a log line of the REST dedup — a report changes nothing in the adapter (DB-02).
+   * and without a log line of the REST dedup — a report changes nothing in the adapter (DB-02); a block it meets holds
+   * every request and is said like any other ({@link noteBlock}).
    *
    * @param path the request path
    * @returns the answer; status 0 when none came or no request could go out
@@ -1646,23 +1637,12 @@ class Homeconnect extends utils.Adapter {
   private async readRaw(path: string): Promise<LiveAnswer> {
     const token = this.authCtl?.accessToken;
     // Never queued behind a spent limit: a read would wait minutes or hours for its place, the report must not (decision 50).
-    const place =
-      this.terminating || !token || Date.now() < this.restBlockedUntil || this.limitSpent(Date.now())
+    const res =
+      this.terminating || !token || this.limitSpent(Date.now())
         ? undefined
-        : await this.spaceRequests("read", restRead(path));
-    if (!token || !place) {
+        : await this.ask("read", restRead(path), token, t => getJson(DEFAULT_BASE_URL, path, t, this.acceptLanguage()));
+    if (!res) {
       return { path, status: 0, error: "no request went out" };
-    }
-    let res = await this.sent(place, getJson(DEFAULT_BASE_URL, path, token, this.acceptLanguage()));
-    if (res.status === 401) {
-      const fresh = await this.tokenAfter401(token);
-      const again = fresh ? await this.spaceRequests("read", restRead(path)) : undefined;
-      if (fresh && again) {
-        res = await this.sent(again, getJson(DEFAULT_BASE_URL, path, fresh, this.acceptLanguage()));
-      }
-    }
-    if (res.status === 429) {
-      this.armRatePause(res.retryAfterMs ?? RATE_PAUSE_FALLBACK_MS);
     }
     return {
       path,
@@ -1722,7 +1702,7 @@ class Homeconnect extends utils.Adapter {
           streamDownSince:
             this.streamDownSince !== undefined ? new Date(this.streamDownSince).toISOString() : undefined,
           streamLastError: this.eventStream?.lastError,
-          restPausedForS: this.restBlockedUntil > now ? Math.ceil((this.restBlockedUntil - now) / 1000) : 0,
+          restPausedForS: Math.ceil(this.blockedFor(API_HOST) / 1000),
           requestsLastMinute: this.heldIn(now, MINUTE_SECONDS),
           requestsLastDay: this.heldIn(now, DAY_SECONDS),
           limitSpent: this.limitSpent(now),
@@ -1756,8 +1736,9 @@ class Homeconnect extends utils.Adapter {
         if (!this.authCtl?.accessToken) {
           return "not signed in to Home Connect";
         }
-        if (this.restBlockedUntil > now) {
-          return `Home Connect blocks requests for another ${Math.ceil((this.restBlockedUntil - now) / 1000)} s`;
+        const blocked = this.blockedFor(API_HOST);
+        if (blocked > 0) {
+          return `Home Connect blocks requests for another ${Math.ceil(blocked / 1000)} s`;
         }
         if (this.limitSpent(now)) {
           return `a request limit is spent (${this.spentLimitWords()}) — reads wait for their place`;
@@ -1793,25 +1774,18 @@ class Homeconnect extends utils.Adapter {
    */
   private async apiGet(path: string): Promise<unknown> {
     const token = this.authCtl?.accessToken;
-    if (this.terminating || !token || this.restPaused(path)) {
+    if (this.terminating || !token) {
       return undefined;
     }
     const source = `GET ${path}`;
-    // Re-checked after the wait: a 429 that arrived while this request queued
-    // for its slot pauses it too.
-    const place = await this.spaceRequests("read", restRead(path));
-    if (!place || this.restPaused(path)) {
-      this.giveBack(place);
-      return undefined;
-    }
-    let res = await this.sent(place, getJson(DEFAULT_BASE_URL, path, token, this.acceptLanguage()));
-    if (res.status === 401) {
-      // The retry is a request of its own: it takes a place like every other one.
-      const fresh = await this.tokenAfter401(token);
-      const again = fresh ? await this.spaceRequests("read", restRead(path)) : undefined;
-      if (fresh && again) {
-        res = await this.sent(again, getJson(DEFAULT_BASE_URL, path, fresh, this.acceptLanguage()));
+    const res = await this.ask("read", restRead(path), token, t =>
+      getJson(DEFAULT_BASE_URL, path, t, this.acceptLanguage()),
+    );
+    if (!res) {
+      if (!this.terminating) {
+        this.log.debug(`REST paused (rate-limited) — skipping ${path}`);
       }
+      return undefined;
     }
     this.record("GET", path, res);
     if (!res.ok) {
@@ -1860,8 +1834,8 @@ class Homeconnect extends utils.Adapter {
   /**
    * Send a resolved write to the Home Connect API (PUT/DELETE), with the same
    * 401-refresh + 429-pause + dedup handling as {@link apiGet}. Unlike the
-   * routine sync reads, a write dropped during a rate-limit pause is a lost
-   * user action — it gets a visible (deduped) log line.
+   * routine sync reads, a write that is dropped is a lost user action — the one
+   * line of the block that drops it says so ({@link noteBlock}, H-14).
    *
    * @param req the resolved request
    * @param goesOnFrom the one error key the caller goes on from with another request: no command is lost, no warning
@@ -1883,32 +1857,19 @@ class Homeconnect extends utils.Adapter {
       );
       return undefined;
     }
-    if (this.dropWhilePaused(source)) {
-      return undefined;
-    }
-    const call = this.writeCall(req);
-    const place = await this.spaceRequests("write", call);
-    if (!place) {
-      // Refused while a spent limit holds it (pumpSlots): its one warn line covers every command it drops (H-14).
+    const res = await this.ask("write", this.writeCall(req), token, t => this.sendWrite(req, t));
+    if (!res) {
+      // Refused while Home Connect blocks or a spent limit holds it (pumpSlots): the one warn line of either covers
+      // every command it drops (H-14).
       if (!this.terminating) {
-        this.log.debug(`${source} dropped — the request quota is spent (${this.spentLimitWords()}).`);
+        const left = this.blockedFor(API_HOST);
+        const why =
+          left > 0
+            ? `Home Connect REST is paused (rate limit) for another ${Math.ceil(left / 1000)} s`
+            : `the request quota is spent (${this.spentLimitWords()})`;
+        this.log.debug(`${source} dropped — ${why}.`);
       }
       return undefined;
-    }
-    // Re-checked after the wait: a 429 that arrived while this write queued for
-    // its slot pauses it too.
-    if (this.dropWhilePaused(source)) {
-      this.giveBack(place);
-      return undefined;
-    }
-    let res = await this.sent(place, this.sendWrite(req, token));
-    if (res.status === 401) {
-      // The retry is a request of its own: it takes a place like every other one.
-      const fresh = await this.tokenAfter401(token);
-      const again = fresh ? await this.spaceRequests("write", call) : undefined;
-      if (fresh && again) {
-        res = await this.sent(again, this.sendWrite(req, fresh));
-      }
     }
     this.record(req.method, req.path, res, req.body);
     if (res.ok) {
@@ -1922,34 +1883,96 @@ class Homeconnect extends utils.Adapter {
   }
 
   /**
-   * Drop a user write while REST is paused after a 429 — visibly (deduped): a
-   * dropped write is a lost user action.
+   * One request to the REST API: it waits for its place, and after a 401 it goes out once more with a fresh token — a
+   * request of its own, which takes a place like every other one.
    *
-   * @param source the call source ("PUT /…")
-   * @returns whether the write was dropped
+   * @param kind what the request is (see {@link SlotKind})
+   * @param call the request as the limits see it
+   * @param token the access token to send first
+   * @param send the transport call with a token
+   * @returns the answer, or undefined when the request — or its retry — may not go out: the adapter is shutting down,
+   *   Home Connect blocks, or a spent limit drops a command
    */
-  private dropWhilePaused(source: string): boolean {
-    if (Date.now() >= this.restBlockedUntil) {
-      return false;
+  private async ask(
+    kind: SlotKind,
+    call: LimitedCall,
+    token: string,
+    send: (token: string) => Promise<JsonResult>,
+  ): Promise<JsonResult | undefined> {
+    const place = await this.spaceRequests(kind, call);
+    if (!place) {
+      return undefined;
     }
-    const seconds = Math.ceil((this.restBlockedUntil - Date.now()) / 1000);
-    this.restLog.report(
-      restLogKey(source),
-      `${source} dropped — Home Connect REST is paused (rate limit) for another ${seconds} s.`,
-      { kind: "rate" },
-    );
-    return true;
+    const res = await this.sent(place, send(token));
+    const fresh = res.status === 401 ? await this.tokenAfter401(token) : undefined;
+    if (!fresh) {
+      return res;
+    }
+    const again = await this.spaceRequests(kind, call);
+    return again ? this.sent(again, send(fresh)) : undefined;
   }
 
   /**
-   * Pause REST for at least `ms` from now. Never shortens a pause already
-   * running: a later 429 without Retry-After (60 s) used to cut a long
-   * daily-quota pause down to a minute.
+   * How long Home Connect still blocks a host after a 429 — it answers for the whole host, and the services of its app
+   * have hosts of their own.
    *
-   * @param ms the pause in ms
+   * @param host the host a request goes to
+   * @returns the time left in ms, 0 when nothing blocks it
    */
-  private armRatePause(ms: number): void {
-    this.restBlockedUntil = Math.max(this.restBlockedUntil, Date.now() + ms);
+  private blockedFor(host: string): number {
+    return Math.max(0, (this.blockedUntil.get(host) ?? 0) - Date.now());
+  }
+
+  /**
+   * A host answered 429: from here on no request to it gets a place ({@link pumpSlots}) for at least the time it asked
+   * for. Never shortens a block already running: a later 429 without Retry-After (60 s) used to cut a long daily-quota
+   * pause down to a minute.
+   *
+   * @param host the host that answered
+   * @param retryAfterMs how long Home Connect asked to wait; without it a fixed pause, so a 429 always pauses
+   * @returns the pause this answer asks for, in ms
+   */
+  private armRatePause(host: string, retryAfterMs: number | undefined): number {
+    const ms = retryAfterMs ?? RATE_PAUSE_FALLBACK_MS;
+    this.blockedUntil.set(host, Math.max(this.blockedUntil.get(host) ?? 0, Date.now() + ms));
+    this.wakePump?.();
+    return ms;
+  }
+
+  /**
+   * A 429, whichever request met it: the block begins, and its one line names the limit, the time and what happens to
+   * commands meanwhile (H-14). A block lasts until Home Connect answers anything else after the pause
+   * ({@link noteAnswer}); only a limit it has not named yet gets another line, all the rest of it stays on debug. A
+   * block of the app's services stays there too: no command goes to them, and what they show stays as it is.
+   *
+   * @param host the host that answered
+   * @param retryAfterMs how long Home Connect asked to wait, if it said so
+   * @param description Home Connect's words, which name the limit
+   */
+  private noteBlock(host: string, retryAfterMs: number | undefined, description?: string): void {
+    const ms = this.armRatePause(host, retryAfterMs);
+    if (host !== API_HOST) {
+      this.log.debug(`${host}: ${rateLimitText(description, ms)}`);
+      return;
+    }
+    const limit = rateLimitName(description);
+    const said = limit === undefined ? this.saidLimits.size > 0 : this.saidLimits.has(limit);
+    this.saidLimits.add(limit ?? "");
+    this.log[said ? "debug" : "warn"](
+      `${rateLimitText(description, ms)} — the adapter waits and continues by itself; commands in that time are dropped.`,
+    );
+  }
+
+  /**
+   * An answer of the API host other than a 429: once the pause is over it ends the block, and the next one is news. One
+   * that was still on its way when the block began ends nothing.
+   *
+   * @param status the answer's HTTP status (0 = none)
+   */
+  private noteAnswer(status: number): void {
+    if (status > 0 && status !== 429 && this.blockedFor(API_HOST) === 0) {
+      this.saidLimits.clear();
+    }
   }
 
   /**
@@ -1989,6 +2012,7 @@ class Homeconnect extends utils.Adapter {
       return this.sent<{ status: number; data?: unknown; answeredAt?: number; answeredStatus?: number }>(
         place,
         binary ? getAccountBytes(url, token) : getAccountJson(url, token, this.acceptLanguage()),
+        host,
       );
     };
     let res = await once();
@@ -2038,11 +2062,11 @@ class Homeconnect extends utils.Adapter {
    *
    * @param kind what the request is (see {@link SlotKind})
    * @param call the request as the limits see it
-   * @returns the request's place, or undefined when the adapter started shutting down or — for a command — a window of
-   *   a day holds it: the request must not go out then
+   * @returns the request's place, or undefined when the adapter started shutting down, Home Connect blocks a command or
+   *   a read, or — for a command — a window of a day holds it: the request must not go out then
    */
   private spaceRequests(kind: SlotKind, call: LimitedCall): Promise<RequestPlace | undefined> {
-    if (this.terminating) {
+    if (this.terminating || (!waitsOutBlock(kind) && this.blockedFor(call.host) > 0)) {
       return Promise.resolve(undefined);
     }
     return new Promise<RequestPlace | undefined>(resolve => {
@@ -2070,18 +2094,35 @@ class Homeconnect extends utils.Adapter {
    * window's length after this stamp (tooling round 170). Every stamp then lies at or after the network's own, and
    * every declared window holds without a reserve.
    *
+   * Every answer passes here, so here a 429 begins the block of its host — before the place is settled, which lets
+   * the queue hand out the next one.
+   *
    * @param place the request's place
    * @param call the transport call that was just started
+   * @param host the host it goes to
    * @returns the same call
    */
-  private sent<T extends { answeredAt?: number; answeredStatus?: number; status: number }>(
-    place: RequestPlace,
-    call: Promise<T>,
-  ): Promise<T> {
+  private sent<
+    T extends {
+      answeredAt?: number;
+      answeredStatus?: number;
+      status: number;
+      retryAfterMs?: number;
+      description?: string;
+    },
+  >(place: RequestPlace, call: Promise<T>, host = API_HOST): Promise<T> {
     this.budget.sent(place, Date.now());
     void call.then(
-      // the status the headers carried: a body that broke off after them still was Home Connect's answer
-      res => this.settlePlace(place, res.answeredAt, res.answeredStatus ?? res.status),
+      res => {
+        // the status the headers carried: a body that broke off after them still was Home Connect's answer
+        const status = res.answeredStatus ?? res.status;
+        if (status === 429) {
+          this.noteBlock(host, res.retryAfterMs, res.description);
+        } else if (host === API_HOST) {
+          this.noteAnswer(status);
+        }
+        this.settlePlace(place, res.answeredAt, status);
+      },
       () => this.settlePlace(place, undefined, 0),
     );
     return call;
@@ -2150,7 +2191,12 @@ class Homeconnect extends utils.Adapter {
         went = true;
         this.budget.sent(place, Date.now());
       },
-      answered: status => {
+      answered: (status, retryAfterMs) => {
+        if (status === 429) {
+          // at the headers: the line follows once the body has named the limit (`onRateLimited`)
+          this.armRatePause(API_HOST, retryAfterMs);
+        }
+        this.noteAnswer(status);
         this.placeChanged(this.budget.answer(place, Date.now(), status));
       },
       ended: () => {
@@ -2183,6 +2229,9 @@ class Homeconnect extends utils.Adapter {
    * one held in a window of its own (five program starts a minute) holds back no request of another counterpart. A
    * request held longer than {@link LONG_HOLD_AFTER_MS} — only a window of a day or of a series of errors does that — is
    * a spent window: a command is dropped, a read and a sign-in request wait ({@link noteLongHold}).
+   *
+   * While Home Connect blocks after a 429 no request to its host gets a place, whatever way it came: the sign-in and the
+   * event stream wait the block out, a command and a read are refused ({@link waitsOutBlock}).
    */
   private async pumpSlots(): Promise<void> {
     if (this.pumping) {
@@ -2199,6 +2248,16 @@ class Homeconnect extends utils.Adapter {
         let next = -1;
         for (let k = 0; k < this.slotQueue.length; k++) {
           const entry = this.slotQueue[k];
+          const blocked = this.blockedFor(entry.call.host);
+          if (blocked > 0) {
+            if (waitsOutBlock(entry.kind)) {
+              soonest = Math.min(soonest ?? blocked, blocked);
+            } else {
+              this.slotQueue.splice(k, 1)[0].resolve(undefined);
+              k--;
+            }
+            continue;
+          }
           const sort = this.budget.sortOf(entry.call);
           const wait = judged.get(sort) ?? this.budget.waitMs(now, entry.call);
           judged.set(sort, wait);
@@ -2382,37 +2441,6 @@ class Homeconnect extends utils.Adapter {
   }
 
   /**
-   * Wait out a pause of Home Connect; the stop ends the wait ({@link releasePauseWaits}) — js-controller resolves no
-   * `delay` during a stop, and a token request still waiting would hold `authCtl.settle()` and with it the callback.
-   *
-   * @param ms the pause left
-   * @returns a promise that settles when the pause is over or the adapter stops
-   */
-  private waitOutPause(ms: number): Promise<void> {
-    return new Promise<void>(resolve => {
-      const wait: { timer?: ioBroker.Timeout } = {};
-      const done = (): void => {
-        this.pauseWaits.delete(done);
-        this.clearTimeout(wait.timer);
-        resolve();
-      };
-      wait.timer = this.setTimeout(done, ms);
-      if (wait.timer === undefined) {
-        resolve();
-        return;
-      }
-      this.pauseWaits.add(done);
-    });
-  }
-
-  /** End every wait for a pause of Home Connect — the adapter is shutting down. */
-  private releasePauseWaits(): void {
-    for (const done of [...this.pauseWaits]) {
-      done();
-    }
-  }
-
-  /**
    * The series of error answers a REST request counts in now — in the window of errors src/lib/api-limits.json declares,
    * a request still on its way included (it may become one).
    *
@@ -2437,35 +2465,18 @@ class Homeconnect extends utils.Adapter {
   }
 
   /**
-   * Whether REST is currently paused after a 429 (with a one-line debug note).
-   *
-   * @param path the path being attempted (for the log)
-   * @returns whether the call should be skipped right now
-   */
-  private restPaused(path: string): boolean {
-    if (Date.now() < this.restBlockedUntil) {
-      this.log.debug(`REST paused (rate-limited) — skipping ${path}`);
-      return true;
-    }
-    return false;
-  }
-
-  /**
-   * Log a REST failure (deduped) and, on a 429, arm the Retry-After pause —
-   * falling back to a fixed pause when the header is missing, so a 429 always
-   * pauses.
+   * Log a REST failure (deduped). A 429 began a block, which has the one line
+   * of its own ({@link noteBlock}).
    *
    * @param source the call source key ("GET /status")
    * @param res the failed result
    */
   private handleRestFailure(source: string, res: JsonResult): void {
+    const why = `${res.error ?? "unknown"}${res.description ? ` (${res.description})` : ""}`;
     if (res.status === 429) {
-      this.armRatePause(res.retryAfterMs ?? RATE_PAUSE_FALLBACK_MS);
+      this.log.debug(`${source} failed: ${why}`);
+      return;
     }
-    const why =
-      res.status === 429
-        ? `${rateLimitText(res.description, res.retryAfterMs)} — the adapter waits and continues by itself`
-        : `${res.error ?? "unknown"}${res.description ? ` (${res.description})` : ""}`;
     this.restLog.report(restLogKey(source), `${source} failed: ${why}`, { kind: categorize(res.status) });
   }
 
@@ -2568,12 +2579,11 @@ class Homeconnect extends utils.Adapter {
       // Before the pause waits end below: an account-service request waiting for its gap sends nothing after it.
       this.accountServices?.stop();
       // No request goes out from here on. The adapter's wait never ends during a stop (js-controller resolves no
-      // `delay` then), so the requests waiting for a place hear "no" now and a token request waiting out a pause of
-      // Home Connect stops waiting — either would hold `authCtl.settle()` below, and with it the callback. The day
+      // `delay` then), so the requests waiting for a place hear "no" now — a token request that went on waiting would
+      // hold `authCtl.settle()` below, and with it the callback. The day
       // spent so far goes to the next process — now, in case the host ends this process before the callback; again for
       // every request that ends after this (`settlePlace`) and once more right before the callback.
       this.refuseWaiting();
-      this.releasePauseWaits();
       if (this.handOverTimer !== undefined) {
         this.clearTimeout(this.handOverTimer);
         this.handOverTimer = undefined;

@@ -90,6 +90,8 @@ export interface FormPostResult {
   body: unknown;
   /** On a 429, the `Retry-After` window in ms (from the header), else undefined. */
   retryAfterMs?: number;
+  /** On a 429, Home Connect's words, which name the limit. */
+  description?: string;
 }
 export type FormPoster = (path: string, form: Record<string, string>) => Promise<FormPostResult>;
 

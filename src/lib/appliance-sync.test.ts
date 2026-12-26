@@ -1952,6 +1952,16 @@ describe("ApplianceSync run times an appliance leaves to the receiver", () => {
     expect(port.states.get(`${run}.remainingProgramTime`)).toBeNull();
   });
 
+  it("shows no counted minutes once the appliance names a time without its unit", async () => {
+    const { port, sync, run } = await running("Oven");
+    await minute(sync);
+    expect(port.states.get(`${run}.remainingProgramTime`)).toBe(59);
+    await notify(sync, [{ key: REMAINING, value: 3500 }]);
+    await minute(sync);
+    expect(port.states.get(`${run}.remainingProgramTime`)).toBe(3500);
+    expect(port.objects.get(`${run}.remainingProgramTime`)?.common).not.toHaveProperty("unit");
+  });
+
   it("does not count for an appliance that sends its times itself", async () => {
     const { port, sync, run } = await running("Dishwasher");
     await minute(sync);
@@ -10055,6 +10065,22 @@ describe("decoded program records (decision 40)", () => {
     expect(port.logs.filter(l => l.includes("cannot read yet"))).toEqual([]);
   });
 
+  it("shows the last run's water in litres with one decimal, like the lifetime total", async () => {
+    const port = new FakePort();
+    const summary = JSON.parse(SUMMARY) as { sequence: Array<{ details: Array<{ uid: number; value: number }> }> };
+    const water = summary.sequence[0].details.find(d => d.uid === 623);
+    if (water === undefined) {
+      throw new Error("the summary carries no water");
+    }
+    water.value = 35_940;
+    appliance(port, "HA-1", "Wt", {
+      type: "WasherDryer",
+      status: [{ key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: JSON.stringify(summary) }],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(port.states.get("wt-1.history.latest.water")).toBe(35.9);
+  });
+
   it("shows nothing for a record of a shape it cannot read, and says so once", async () => {
     const port = new FakePort();
     appliance(port, "HA-1", "Wt", {
@@ -10740,6 +10766,194 @@ describe("run values the cloud delivers as options (decision 49)", () => {
     const stored = (port.objects.get(dev)?.native as { programOptions: Record<string, { ids: string[] }> })
       .programOptions;
     expect(stored[COTTON].ids).toEqual(["spinSpeed"]);
+  });
+
+  // Nothing but the answers says the unit of a number the appliance reports, and the number stands in the unit the
+  // datapoint names.
+  const STEP = "BSH.Common.Option.CurrentStepRemainingTime";
+  const FILL = "ConsumerProducts.CoffeeMaker.Option.FillQuantity.Recommendation";
+  const STOPWATCH = "BSH.Common.Status.StopWatchTime";
+
+  /**
+   * An installation with one appliance, read once.
+   *
+   * @param type the appliance's type
+   * @returns the fake port and the sync
+   */
+  const installed = async (type: string): Promise<{ port: FakePort; sync: ApplianceSync }> => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Geraet", { type, status: [] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    return { port, sync };
+  };
+
+  it.each([
+    ["a run value", STEP, "geraet-1.run.currentStepRemainingTime"],
+    ["a status", STOPWATCH, "geraet-1.status.stopWatchTime"],
+  ])("lets the unit of %s follow the appliance's answer, both ways", async (_what, key, id) => {
+    const { port, sync } = await installed("Hob");
+    await notify(sync, [{ key, value: 0 }]);
+    expect(port.objects.get(id)?.common).toMatchObject({ role: "value" });
+    expect(port.objects.get(id)?.common).not.toHaveProperty("unit");
+
+    await notify(sync, [{ key, value: 540, unit: "seconds" }]);
+    expect(port.states.get(id)).toBe(9);
+    expect(port.objects.get(id)?.common).toMatchObject({ role: "time.span", unit: "min" });
+
+    await notify(sync, [{ key, value: 540 }]);
+    expect(port.states.get(id)).toBe(540);
+    expect(port.objects.get(id)?.common).toMatchObject({ role: "value" });
+    expect(port.objects.get(id)?.common).not.toHaveProperty("unit");
+  });
+
+  it("takes a unit away that the status read no longer names", async () => {
+    const { port, sync } = await installed("Hob");
+    const id = "geraet-1.status.stopWatchTime";
+    await notify(sync, [{ key: STOPWATCH, value: 540, unit: "seconds" }]);
+    await new Promise(resolve => setTimeout(resolve, 2)); // a read asked in the same millisecond counts as older
+    port.getResponses.set("/api/homeappliances/HA-1/status", { status: [{ key: STOPWATCH, value: 540 }] });
+    await sync.syncAppliances();
+    expect(port.states.get(id)).toBe(540);
+    expect(port.objects.get(id)?.common).not.toHaveProperty("unit");
+  });
+
+  it("leaves the unit alone when a status read brings an older number than the stream", async () => {
+    const { port, sync } = await installed("Hob");
+    const id = "geraet-1.status.stopWatchTime";
+    const status = "/api/homeappliances/HA-1/status";
+    port.getResponses.set(status, { status: [{ key: STOPWATCH, value: 480 }] });
+    // The stream speaks while the read is on its way.
+    port.onGet = path => {
+      if (path === status) {
+        sync.handleStreamEvent({
+          event: "NOTIFY",
+          data: JSON.stringify({ haId: "HA-1", items: [{ key: STOPWATCH, value: 540, unit: "seconds" }] }),
+          id: undefined,
+        });
+      }
+    };
+    await sync.syncAppliances();
+    await flush();
+    expect(port.states.get(id)).toBe(9);
+    expect(port.objects.get(id)?.common).toMatchObject({ role: "time.span", unit: "min" });
+  });
+
+  it("empties a run value at the end of a run after a number that is still being written", async () => {
+    const port = new FakePort();
+    const state = (tail: string): { key: string; value: string } => ({
+      key: "BSH.Common.Status.OperationState",
+      value: `BSH.Common.EnumType.OperationState.${tail}`,
+    });
+    appliance(port, "HA-1", "Geraet", { type: "WasherDryer", status: [state("Run")] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    const REMAINING = "BSH.Common.Option.RemainingProgramTime";
+    const id = "geraet-1.run.remainingProgramTime";
+    await notify(sync, [{ key: REMAINING, value: 540, unit: "seconds" }]);
+    expect(port.states.get(id)).toBe(9);
+    const setObject = port.setForeignObject.bind(port);
+    port.setForeignObject = async (full, obj) => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      return setObject(full, obj);
+    };
+    const written: unknown[] = [];
+    const setValue = port.setStateChanged.bind(port);
+    port.setStateChanged = (rel, value) => {
+      if (rel === id) {
+        written.push((value as { val: unknown }).val);
+      }
+      return setValue(rel, value);
+    };
+    await notify(sync, [{ key: REMAINING, value: 480 }]);
+    await notify(sync, [state("Ready")]);
+    await vi.waitFor(() => expect(written).toHaveLength(2));
+    expect(written).toEqual([480, null]);
+  });
+
+  it("brings a stored run value to the unit of the first answer after an update, and writes it once", async () => {
+    const { port } = await installed("CoffeeMaker");
+    const id = "geraet-1.run.fillQuantityRecommendation";
+    const stored = {
+      type: "state",
+      common: {
+        name: "renamed by a user",
+        type: "number",
+        role: "value",
+        read: true,
+        write: false,
+        unit: "ml",
+        min: 0,
+        max: 400,
+        custom: { "influxdb.0": { enabled: true } },
+      },
+      native: { bshKey: FILL, nameSource: "i18n" },
+    } as unknown as ioBroker.Object;
+    port.objects.set(id, stored);
+    port.primeDevices = {
+      [`${NS}.geraet-1`]: { ...port.objects.get("geraet-1"), _id: `${NS}.geraet-1` } as ioBroker.Object,
+    };
+    port.primeStates = { [`${NS}.${id}`]: { ...structuredClone(stored), _id: `${NS}.${id}` } as ioBroker.Object };
+    const sync = new ApplianceSync(port);
+    await sync.primeFromObjects();
+    await sync.syncAppliances();
+    await notify(sync, [{ key: FILL, value: 0 }]);
+    const common = port.objects.get(id)?.common;
+    // Gone, not null — and the bounds of the old unit with it.
+    expect(["unit", "min", "max"].filter(field => field in (common ?? {}))).toEqual([]);
+    // What hangs on the datapoint is the user's — it stays with it.
+    expect(common).toMatchObject({ custom: { "influxdb.0": { enabled: true } } });
+
+    const written = port.extendCalls.length;
+    await notify(sync, [{ key: FILL, value: 0 }]);
+    await notify(sync, [{ key: FILL, value: 10 }]);
+    expect(port.states.get(id)).toBe(10);
+    expect(port.extendCalls).toHaveLength(written);
+  });
+
+  it("writes the object first, then the value, and no second answer in between", async () => {
+    const { port, sync } = await installed("Hob");
+    const id = "geraet-1.run.currentStepRemainingTime";
+    await notify(sync, [{ key: STEP, value: 540, unit: "seconds" }]);
+    const order: string[] = [];
+    // A slow database: every write lands later than the next answer comes.
+    const later = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 2));
+    const unitNow = (): unknown => (port.objects.get(id)?.common as ioBroker.StateCommon).unit;
+    const setObject = port.setForeignObject.bind(port);
+    port.setForeignObject = async (full, obj) => {
+      await later();
+      await setObject(full, obj);
+      order.push(`object ${unitNow() as string}`);
+    };
+    const setValue = port.setStateChanged.bind(port);
+    port.setStateChanged = async (rel, state) => {
+      await later();
+      if (rel === id) {
+        order.push(`value ${(state as { val: number }).val}`);
+      }
+      return setValue(rel, state);
+    };
+    const items = (value: number, unit?: string): string =>
+      JSON.stringify({ haId: "HA-1", items: [{ key: STEP, value, unit }] });
+    sync.handleStreamEvent({ event: "NOTIFY", data: items(480), id: undefined });
+    sync.handleStreamEvent({ event: "NOTIFY", data: items(420, "seconds"), id: undefined });
+    await vi.waitFor(() => expect(order).toHaveLength(4));
+    expect(order).toEqual(["object undefined", "value 480", "object min", "value 7"]);
+  });
+
+  it("writes no number whose unit could not be written, and tries both with the next answer", async () => {
+    const { port, sync } = await installed("Hob");
+    const id = "geraet-1.run.currentStepRemainingTime";
+    await notify(sync, [{ key: STEP, value: 0 }]);
+    const { extendObject, setForeignObject } = port;
+    port.extendObject = port.setForeignObject = () => Promise.reject(new Error("the database is gone"));
+    await notify(sync, [{ key: STEP, value: 540, unit: "seconds" }]);
+    expect(port.states.get(id)).toBe(0);
+    Object.assign(port, { extendObject, setForeignObject });
+    await notify(sync, [{ key: STEP, value: 480, unit: "seconds" }]);
+    expect(port.states.get(id)).toBe(8);
+    expect(port.objects.get(id)?.common).toMatchObject({ role: "time.span", unit: "min" });
+    expect(port.logs.filter(line => /^(warn|error)/.test(line))).toEqual([]);
   });
 
   it("moves an older option-shaped run value to status, read-only, with its value and recording", async () => {

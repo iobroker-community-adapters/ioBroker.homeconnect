@@ -46,6 +46,8 @@ const PRESENTATIONS: Record<string, Presentation> = {
   "BSH.Common.Status.StopWatchTime": MINUTES,
 };
 
+/** The water of one run from the run summary (ml on the wire): litres, like the lifetime total. */
+export const RUN_WATER: Presentation = LITRES_FROM_ML;
 /** The energy of one run from the run summary (Wh on the wire): kWh, like the lifetime total. */
 export const RUN_ENERGY: Presentation = { unit: "kWh", factor: 1000, decimals: 2, from: ["Wh"] };
 

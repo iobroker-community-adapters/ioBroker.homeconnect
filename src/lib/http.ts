@@ -8,7 +8,7 @@
 
 import type { FormPostResult } from "./oauth";
 import { errText } from "./err-text";
-import { cleanLabel } from "./pure-helpers";
+import { cleanLabel, isRecord } from "./pure-helpers";
 
 /** Default per-request timeout (Home Connect research pins request timeout at 20 s). */
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -70,13 +70,15 @@ export async function postForm(
   if (parsed.tooLarge) {
     return { status: 0, ok: false, body: { error: "response_too_large" }, answeredAt, answeredStatus: res.status };
   }
-  // A 429 says how long Home Connect blocks — the whole account, the token endpoint included.
+  // A 429 says how long Home Connect blocks — the whole account, the token endpoint included — and which limit was hit.
   const retryAfter = res.status === 429 ? retryAfterMs(res.headers.get("retry-after")) : undefined;
+  const description = res.status === 429 && isRecord(parsed.json) ? errorDescription(parsed.json) : undefined;
   return {
     status: res.status,
     ok: res.ok,
     body: parsed.json,
     ...(retryAfter === undefined ? {} : { retryAfterMs: retryAfter }),
+    ...(description === undefined ? {} : { description }),
     answeredAt,
     answeredStatus: res.status,
   };
@@ -187,6 +189,8 @@ export interface BytesResult {
   answeredAt?: number;
   /** The status the headers carried, with `answeredAt` — `status` is 0 when the body broke off after them. */
   answeredStatus?: number;
+  /** On a 429, the `Retry-After` window in ms (from the header), else undefined. */
+  retryAfterMs?: number;
   /** What went wrong, when it did. */
   error?: string;
 }
@@ -218,7 +222,13 @@ export async function getAccountBytes(
   const answered = { answeredAt: Date.now(), answeredStatus: res.status };
   if (!res.ok) {
     await res.body?.cancel().catch(() => undefined);
-    return { status: res.status, error: `status ${res.status}`, ...answered };
+    const pause = res.status === 429 ? retryAfterMs(res.headers.get("retry-after")) : undefined;
+    return {
+      status: res.status,
+      error: `status ${res.status}`,
+      ...(pause === undefined ? {} : { retryAfterMs: pause }),
+      ...answered,
+    };
   }
   try {
     const declared = Number(res.headers?.get?.("content-length") ?? "");
@@ -416,6 +426,16 @@ export function rateLimitText(description?: string, retryMs?: number): string {
   const seconds = match ? Number(match[2]) : retryMs === undefined ? undefined : Math.round(retryMs / 1000);
   const limit = match ? ` (limit: ${match[1]})` : description ? ` (${description})` : "";
   return `Home Connect blocks requests${seconds === undefined ? "" : ` for ${spokenDuration(seconds)}`}${limit}`;
+}
+
+/**
+ * The limit a 429 names, without the time it blocks — what tells one block from another.
+ *
+ * @param description Home Connect's `error.description`, if any
+ * @returns the limit in Home Connect's words, or undefined when the answer names none
+ */
+export function rateLimitName(description?: string): string | undefined {
+  return /rate limit "([^"]+)"/.exec(description ?? "")?.[1] ?? description;
 }
 
 /**

@@ -107,8 +107,11 @@ async function refusedKey(res: Response): Promise<{ key?: string; description?: 
 export interface StreamPlace {
   /** The connect just went out — called right after fetch was invoked, in the same synchronous step (tooling round 140). */
   sent(): void;
-  /** Home Connect answered the connect with `status` — the headers arrived (tooling round 170). */
-  answered(status: number): void;
+  /**
+   * Home Connect answered the connect with `status` — the headers arrived (tooling round 170); on a 429 with the pause
+   * they asked for in ms, if any.
+   */
+  answered(status: number, retryAfterMs?: number): void;
   /**
    * The attempt is over — the stream closed, or the connect failed: one of Home Connect's event monitoring channels is
    * free again; without an answer the place counts from its send; one that never went out is given back.
@@ -140,13 +143,13 @@ export interface EventStreamDeps {
    */
   onUnauthorized?: () => Promise<boolean>;
   /**
-   * Called when the stream endpoint answers 429, with the pause in ms. The daily
-   * quota is shared with REST, so the adapter pauses REST too.
+   * Called when the stream endpoint answers 429, with the pause in ms and Home Connect's words. The daily
+   * quota is shared with REST, so the adapter pauses REST too — and says the block in its one line (H-14).
    */
-  onRateLimited?: (ms: number) => void;
+  onRateLimited?: (ms: number, description?: string) => void;
   /**
-   * Wait for a place in the adapter's request budget (Home Connect counts opening the stream as a request);
-   * resolves undefined when the adapter is shutting down.
+   * Wait for a place in the adapter's request budget (Home Connect counts opening the stream as a request), which there
+   * is none of while Home Connect blocks; resolves undefined when the adapter is shutting down.
    */
   takeSlot?: () => Promise<StreamPlace | undefined>;
   /** Log sink. */
@@ -302,21 +305,22 @@ export class EventStream {
       place?.sent();
       const res = await opening;
       // The headers are here: Home Connect counted the connect, its place frees a window's length after now.
-      place?.answered(res.status);
+      const retryMs = res.status === 429 ? retryAfterMs(res.headers.get("retry-after")) : undefined;
+      place?.answered(res.status, retryMs);
       this.clearConnectTimer();
       if (!res.ok) {
         // Reading the (small, capped) body frees the connection too — undici
         // holds on to one whose body is neither read nor cancelled until the
         // garbage collector finds it, once per retry of a failing spell.
         const refusal = await this.readRefusedKey(res, abort);
-        const retryMs = res.status === 429 ? retryAfterMs(res.headers.get("retry-after")) : undefined;
-        // A problem on the Home Connect side (5xx, 404) is Home Connect being away; the other refusals are ones the
-        // user can act on (login, quota).
-        this.noteConnectFailure(refusedReason(res.status, refusal, retryMs), awayStatus(res.status));
+        // A problem on the Home Connect side (5xx, 404) is Home Connect being away, a 429 is said by the adapter, once
+        // for the stream and REST alike (H-14); the other refusals are ones the user can act on (login).
+        const quiet = awayStatus(res.status) || res.status === 429;
+        this.noteConnectFailure(refusedReason(res.status, refusal, retryMs), quiet);
         if (res.status === 429) {
           const pause = retryMs ?? RATE_LIMIT_FALLBACK_MS;
           this.rateLimitedUntil = this.now() + pause;
-          this.deps.onRateLimited?.(pause);
+          this.deps.onRateLimited?.(pause, refusal.description);
         }
         if (res.status === 401 && this.deps.onUnauthorized) {
           // A rejected token: refresh it now so the retry can succeed, instead of
@@ -373,17 +377,17 @@ export class EventStream {
   /**
    * Report a failed connect attempt. Home Connect being away (no answer, a transport error, a 5xx) is a state —
    * `info.connection` shows it — and stays on debug, its return too (the fleet rule "offline is a state, not a log
-   * line"). A refusal the user can act on (login, quota) warns once per spell, and the next successful connect
-   * announces the recovery.
+   * line"). So does a 429, whose one line the adapter writes ({@link EventStreamDeps.onRateLimited}). A refusal the user
+   * can act on (login) warns once per spell, and the next successful connect announces the recovery.
    *
    * @param reason what went wrong ({@link refusedReason}, a transport error)
-   * @param away whether Home Connect is just not there right now
+   * @param quiet whether it is no news for the user: Home Connect is just not there right now, or the adapter says it
    */
-  private noteConnectFailure(reason: string, away: boolean): void {
+  private noteConnectFailure(reason: string, quiet: boolean): void {
     this.lastFailure = reason;
-    const level = away || this.failureWarned ? "debug" : "warn";
+    const level = quiet || this.failureWarned ? "debug" : "warn";
     this.deps.log(level, `event stream connect failed: ${reason} — live updates are paused until it reconnects.`);
-    this.failureWarned ||= !away;
+    this.failureWarned ||= !quiet;
   }
 
   /**

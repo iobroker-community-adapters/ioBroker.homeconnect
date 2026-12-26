@@ -198,6 +198,9 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) New: the stopwatch of a hob gets readable names, explanations and buttons — not yet tested with such an appliance
 - (krobipd) Fixed: progress and remaining time no longer stay empty during a run whose start Home Connect did not report — the adapter reads the operation state once when a program runs without it
 - (krobipd) Fixed: an option changed while a program runs goes to the running program — the fan level of a running hood could not be changed; not yet tested with such an appliance
+- (krobipd) Fixed: a reported number and its unit always belong together — a unit Home Connect no longer names disappears from the datapoint, also after an update
+- (krobipd) Fixed: the water of the last run shows in litres with one decimal, like the water counters
+- (krobipd) Fixed: when Home Connect blocks requests, the log says it in one line per block — with the limit, for how long, and that commands are dropped in that time — and nothing is sent until the block is over
 - (krobipd) If you record with the sql adapter, restart it once after the update.
 
 <!--

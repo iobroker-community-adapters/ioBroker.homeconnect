@@ -250,10 +250,7 @@ const httpMock = vi.hoisted(() => ({
   postForm: vi.fn(),
 }));
 // The transport is faked; the wording of a 429 is the real one.
-vi.mock("./lib/http", async importOriginal => {
-  const actual = await importOriginal<{ rateLimitText: typeof rateLimitText; spokenDuration: typeof spokenDuration }>();
-  return { ...httpMock, rateLimitText: actual.rateLimitText, spokenDuration: actual.spokenDuration };
-});
+vi.mock("./lib/http", async importOriginal => ({ ...(await importOriginal<typeof Http>()), ...httpMock }));
 
 // The declared limits as the adapter loaded them; `widen` plays the inventory run's pacing hook, which multiplies every
 // `max` by 1000 while the adapter process loads src/lib/api-limits.json.
@@ -272,10 +269,13 @@ vi.mock("./lib/api-limits", async importOriginal => {
 import * as mainModule from "./main";
 import { APP_CLIENT_ID } from "./lib/app-client";
 import { AppSignInError } from "./lib/auth-controller";
-import type { JsonResult, rateLimitText, spokenDuration } from "./lib/http";
+import type * as Http from "./lib/http";
 import { ApplianceSync, type AdapterPort } from "./lib/appliance-sync";
 import type { WriteRequest } from "./lib/command-dispatch";
+import { EventStream } from "./lib/event-stream";
 import type * as ApiLimits from "./lib/api-limits";
+
+type JsonResult = Http.JsonResult;
 
 // main.ts exports nothing by name (compact mode needs a callable module.exports); the class rides on the factory.
 const { Homeconnect } = mainModule as unknown as { Homeconnect: new () => ioBroker.Adapter };
@@ -362,7 +362,7 @@ function internalOf(adapter: ioBroker.Adapter): {
   authCtl: FakeAuthCtl | undefined;
   eventStream: FakeStream | undefined;
   sync: FakeSync | undefined;
-  restBlockedUntil: number;
+  blockedUntil: Map<string, number>;
   objects: Map<string, Record<string, unknown>>;
   foreign: Map<string, Record<string, unknown>>;
   states: Map<string, { val: unknown; ack: boolean }>;
@@ -395,6 +395,9 @@ function internalOf(adapter: ioBroker.Adapter): {
 } {
   return adapter as never;
 }
+
+/** The host of the Home Connect API. */
+const API = "api.home-connect.com";
 
 interface Ctx {
   i: ReturnType<typeof internalOf>;
@@ -1402,23 +1405,336 @@ describe("Homeconnect rate limiting", () => {
     expect(httpMock.getJson).toHaveBeenCalledTimes(1);
   });
 
-  it("tells the user about a dropped write, but keeps a dropped read quiet", async () => {
+  // One block of Home Connect is one line (H-14): it names the limit and the time and covers what happens in it.
+  const LIMIT = (name: string, seconds: number): Partial<JsonResult> => ({
+    retryAfterMs: seconds * 1000,
+    error: "429",
+    description: `The rate limit "${name}" was reached. Requests are blocked during the remaining period of ${seconds} seconds.`,
+  });
+  const BLOCKED =
+    "Home Connect blocks requests for 54 s (limit: 50 calls in 1 minute) — the adapter waits and continues by itself; commands in that time are dropped.";
+  const warned = (ctx: Ctx): string[] => ctx.i.log.warn.mock.calls.map(c => String(c[0]));
+
+  it("says a block of Home Connect in one line that covers the commands dropped in it", async () => {
     const ctx = setup();
     await ctx.i.onReady();
-    httpMock.getJson.mockResolvedValue(failResult(429, { retryAfterMs: 30_000 }));
+    httpMock.getJson.mockResolvedValue(failResult(429, LIMIT("50 calls in 1 minute", 54)));
     await get(ctx, "/api/x");
-    ctx.i.log.warn.mockClear();
-    ctx.i.log.debug.mockClear();
+    expect(warned(ctx)).toEqual([BLOCKED]);
+    expect(ctx.i.log.debug).toHaveBeenCalledWith(expect.stringContaining("GET /api/x failed"));
 
     await get(ctx, "/api/y");
-    expect(ctx.i.log.warn).not.toHaveBeenCalled();
     expect(ctx.i.log.debug).toHaveBeenCalledWith(expect.stringContaining("REST paused"));
-
-    // A dropped write is a lost user action — silently swallowing it leaves the
-    // user staring at a button that did nothing.
     await expect(ctx.i.apiWrite({ method: "PUT", path: "/api/z", body: { key: "k" } })).resolves.toBeUndefined();
-    expect(ctx.i.log.warn).toHaveBeenCalledWith(expect.stringContaining("PUT /api/z dropped"));
     expect(httpMock.putJson).not.toHaveBeenCalled();
+    expect(warned(ctx)).toEqual([BLOCKED]);
+    expect(ctx.i.log.debug).toHaveBeenCalledWith(expect.stringContaining("PUT /api/z dropped"));
+  });
+
+  it("says a block once when it meets two requests that were on their way together", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    const answers: Array<(res: JsonResult) => void> = [];
+    httpMock.getJson.mockImplementation(() => new Promise<JsonResult>(resolve => answers.push(resolve)));
+    const both = [ctx.i.apiGet("/api/x"), ctx.i.apiGet("/api/homeappliances/HA/status")];
+    await vi.advanceTimersByTimeAsync(200);
+    expect(answers).toHaveLength(2);
+    answers[0](failResult(429, LIMIT("50 calls in 1 minute", 54)));
+    answers[1](failResult(429, LIMIT("50 calls in 1 minute", 53)));
+    await Promise.all(both);
+    expect(warned(ctx)).toEqual([BLOCKED]);
+  });
+
+  it("gives another limit a line of its own, and the same one only after Home Connect answered again", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    httpMock.getJson.mockResolvedValue(failResult(429, LIMIT("50 calls in 1 minute", 54)));
+    await get(ctx, "/api/x");
+    vi.setSystemTime(NOW + 60_000);
+    // Still the same block: Home Connect refused the first request after the pause as well.
+    await get(ctx, "/api/x");
+    expect(warned(ctx)).toEqual([BLOCKED]);
+    vi.setSystemTime(NOW + 120_000);
+    httpMock.getJson.mockResolvedValue(failResult(429, LIMIT("1000 calls in 1 day", 600)));
+    await get(ctx, "/api/x");
+    expect(warned(ctx)).toHaveLength(2);
+    expect(warned(ctx)[1]).toContain("for 10 min (limit: 1000 calls in 1 day)");
+    vi.setSystemTime(NOW + 800_000);
+    httpMock.getJson.mockResolvedValue(okResult());
+    await get(ctx, "/api/x");
+    httpMock.getJson.mockResolvedValue(failResult(429, LIMIT("50 calls in 1 minute", 54)));
+    await get(ctx, "/api/x");
+    expect(warned(ctx)).toHaveLength(3);
+    expect(warned(ctx)[2]).toBe(BLOCKED);
+  });
+
+  it("an answer that was on its way when the block began does not end it", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    const answers: Array<(res: JsonResult) => void> = [];
+    httpMock.getJson.mockImplementation(() => new Promise<JsonResult>(resolve => answers.push(resolve)));
+    const all = ["/api/a", "/api/b", "/api/c"].map(path => ctx.i.apiGet(path));
+    await vi.advanceTimersByTimeAsync(300);
+    answers[0](failResult(429, LIMIT("50 calls in 1 minute", 54)));
+    await vi.advanceTimersByTimeAsync(0);
+    answers[1](okResult());
+    await vi.advanceTimersByTimeAsync(0);
+    answers[2](failResult(429, LIMIT("50 calls in 1 minute", 54)));
+    await Promise.all(all);
+    expect(warned(ctx)).toEqual([BLOCKED]);
+  });
+
+  it("says how long it waits when the 429 names neither the limit nor the time", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    httpMock.getJson.mockResolvedValue(failResult(429));
+    await get(ctx, "/api/x");
+    expect(warned(ctx)).toEqual([
+      "Home Connect blocks requests for 60 s — the adapter waits and continues by itself; commands in that time are dropped.",
+    ]);
+  });
+
+  // The stream's connect is a request like any other: no call to Home Connect before the pause of a 429 is over.
+  const opened = (ctx: Ctx): { place: () => unknown; settled: Promise<void> } => {
+    let place: unknown = "waiting";
+    const settled = (ctx.streams[0].deps.takeSlot as () => Promise<unknown>)().then(got => {
+      place = got;
+    });
+    return { place: () => place, settled };
+  };
+
+  it("opens the event stream only after a pause of Home Connect", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    await ctx.auths[0].port.onSignedIn();
+    httpMock.getJson.mockResolvedValue(failResult(429, LIMIT("50 calls in 1 minute", 54)));
+    await get(ctx, "/api/x");
+    const slot = opened(ctx);
+    await vi.advanceTimersByTimeAsync(53_000);
+    expect(slot.place()).toBe("waiting");
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(slot.place()).toBeDefined();
+    expect(slot.place()).not.toBe("waiting");
+  });
+
+  it("holds the event stream too when the 429 comes while it stands in the queue", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    await ctx.auths[0].port.onSignedIn();
+    httpMock.getJson.mockImplementation(
+      () =>
+        new Promise<JsonResult>(resolve =>
+          setTimeout(() => resolve(failResult(429, LIMIT("50 calls in 1 minute", 54))), 50),
+        ),
+    );
+    const read = ctx.i.apiGet("/api/x");
+    const slot = opened(ctx);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await read;
+    expect(slot.place()).toBe("waiting");
+    // The place it had goes back: nothing went out with it.
+    const host = (ctx.i as unknown as { reportHost(): { adapterState(): Record<string, unknown> } }).reportHost();
+    expect(host.adapterState().requestsLastMinute).toBe(1);
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(slot.place()).not.toBe("waiting");
+  });
+
+  let connects = 0;
+  /** One request of each kind — the event stream's place is its connect. */
+  const REQUEST = {
+    "a sign-in request": (ctx: Ctx) =>
+      (ctx.auths[0].auth as unknown as { post(p: string, f: Record<string, string>): Promise<unknown> }).post(
+        "/security/oauth/token",
+        { grant_type: "refresh_token" },
+      ),
+    "the event stream": async (ctx: Ctx) => {
+      const place = (await (ctx.streams[0].deps.takeSlot as () => Promise<unknown>)()) as
+        { sent(): void; ended(): void } | undefined;
+      connects += place ? 1 : 0;
+      place?.sent();
+      place?.ended();
+      return place;
+    },
+    "a command": (ctx: Ctx) => ctx.i.apiWrite({ method: "PUT", path: "/api/p", body: { key: "k" } }),
+    "the connection test": (ctx: Ctx) => ctx.i.checkConnection(),
+    "a read": (ctx: Ctx) => ctx.i.apiGet("/api/r"),
+    "the report": (ctx: Ctx) =>
+      (ctx.i as unknown as { readRaw(path: string): Promise<unknown> }).readRaw("/api/homeappliances/HA/status"),
+  };
+  /** How many requests went to the transport, the connects of the event stream among them. */
+  const wentOut = (): number =>
+    [httpMock.getJson, httpMock.putJson, httpMock.deleteJson, httpMock.postForm].reduce(
+      (sum, call) => sum + call.mock.calls.length,
+      connects,
+    );
+
+  // The 429 comes while the request waits for its place: between it and the end of the block nothing goes out.
+  it.each([
+    ["a sign-in request", 1, { ok: true }],
+    ["the event stream", 1, {}],
+    ["a command", 0, undefined],
+    [
+      "the connection test",
+      0,
+      { error: "Home Connect requests are paused after a rate limit for another 54 s — try again later." },
+    ],
+    ["a read", 0, undefined],
+    ["the report", 0, { status: 0 }],
+  ] as const)("sends nothing in a block that begins while %s waits for its place", async (kind, after, result) => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    await ctx.auths[0].port.onSignedIn();
+    await vi.advanceTimersByTimeAsync(1_000);
+    httpMock.getJson.mockReset();
+    httpMock.getJson.mockImplementationOnce(
+      () =>
+        new Promise<JsonResult>(resolve =>
+          setTimeout(() => resolve(failResult(429, LIMIT("50 calls in 1 minute", 54))), 50),
+        ),
+    );
+    httpMock.getJson.mockResolvedValue(okResult());
+    httpMock.postForm.mockResolvedValue({ status: 200, ok: true, body: {} });
+    const before = wentOut();
+    const read = ctx.i.apiGet("/api/x");
+    let answer: unknown = "waiting";
+    const asked = REQUEST[kind](ctx).then(got => (answer = got));
+    await vi.advanceTimersByTimeAsync(53_900);
+    await read;
+    expect(wentOut()).toBe(before + 1);
+    expect(answer === "waiting").toBe(after === 1);
+    await vi.advanceTimersByTimeAsync(300);
+    await asked;
+    expect(wentOut()).toBe(before + 1 + after);
+    if (result === undefined) {
+      expect(answer).toBeUndefined();
+    } else {
+      expect(answer).toMatchObject(result);
+    }
+    expect(warned(ctx)).toEqual([BLOCKED]);
+  });
+
+  it("refuses a command at once in a block, though its own limit would hold it longer than the block", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    await ctx.auths[0].port.onSignedIn();
+    httpMock.deleteJson.mockResolvedValue(okResult());
+    const stop = (): Promise<unknown> =>
+      ctx.i.apiWrite({ method: "DELETE", path: "/api/homeappliances/HA/programs/active" });
+    const five = Promise.all([1, 2, 3, 4, 5].map(stop));
+    await vi.advanceTimersByTimeAsync(1_000);
+    await five;
+    httpMock.getJson.mockResolvedValue(failResult(429, LIMIT("50 calls in 1 minute", 54)));
+    await get(ctx, "/api/x");
+    // The stream waits the block out, and with it the queue sleeps until then: 54 s. The sixth stop would fit after 59 s.
+    const slot = opened(ctx);
+    await vi.advanceTimersByTimeAsync(200);
+    httpMock.deleteJson.mockClear();
+    let answer: unknown = "waiting";
+    void stop().then(got => (answer = got));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(answer).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(slot.place()).not.toBe("waiting");
+    expect(httpMock.deleteJson).not.toHaveBeenCalled();
+  });
+
+  it("blocks from the headers of a 429 of the event stream on, before its body is read", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    await ctx.auths[0].port.onSignedIn();
+    await vi.advanceTimersByTimeAsync(1_000);
+    const slot = opened(ctx);
+    await vi.advanceTimersByTimeAsync(1_000);
+    const place = slot.place() as { sent(): void; answered(status: number, retryAfterMs?: number): void };
+    place.sent();
+    place.answered(429, 54_000);
+    httpMock.getJson.mockClear();
+    const read = ctx.i.apiGet("/api/x");
+    await vi.advanceTimersByTimeAsync(53_000);
+    await read;
+    expect(httpMock.getJson).not.toHaveBeenCalled();
+    // The line follows with the body, which names the limit.
+    expect(warned(ctx)).toEqual([]);
+  });
+
+  it("opens the event stream once, and only after the block, when a new sign-in comes during it", async () => {
+    const ctx = setup();
+    ctx.i.makeEventStream = (deps: ConstructorParameters<typeof EventStream>[0]) => new EventStream(deps);
+    const connects: number[] = [];
+    vi.stubGlobal("fetch", () => {
+      connects.push(Date.now());
+      return Promise.resolve(
+        connects.length === 1
+          ? new Response(JSON.stringify({ error: { key: "429", ...LIMIT("50 calls in 1 minute", 54) } }), {
+              status: 429,
+              headers: { "retry-after": "54" },
+            })
+          : new Response(new ReadableStream()), // open, and silent
+      );
+    });
+    try {
+      await ctx.i.onReady();
+      await ctx.auths[0].port.onSignedIn();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(connects).toHaveLength(1);
+      await ctx.auths[0].port.onSignedIn();
+      await vi.advanceTimersByTimeAsync(20_000);
+      await ctx.auths[0].port.onSignedIn();
+      await vi.advanceTimersByTimeAsync(32_000);
+      expect(connects).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(connects).toHaveLength(2);
+      expect(connects[1] - connects[0]).toBeGreaterThanOrEqual(54_000);
+      expect(warned(ctx)).toEqual([BLOCKED]);
+    } finally {
+      await new Promise<void>(resolve => {
+        ctx.i.onUnload(resolve);
+        void vi.advanceTimersByTimeAsync(1_000);
+      });
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not repeat a request after a 401 in a block that began meanwhile", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    ctx.auths[0].refreshNow.mockImplementation(() => {
+      ctx.auths[0].accessToken = "FRESH";
+      return Promise.resolve(true);
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    httpMock.getJson.mockReset();
+    httpMock.putJson.mockReset();
+    httpMock.putJson.mockResolvedValueOnce(failResult(401)).mockResolvedValue(okResult());
+    // The read is still on its way when the command is answered 401, and meets the limit while its repetition waits.
+    httpMock.getJson.mockImplementation(
+      () =>
+        new Promise<JsonResult>(resolve =>
+          setTimeout(() => resolve(failResult(429, LIMIT("50 calls in 1 minute", 54))), 150),
+        ),
+    );
+    const read = ctx.i.apiGet("/api/x");
+    const write = ctx.i.apiWrite({ method: "PUT", path: "/api/p", body: { key: "k" } });
+    await vi.advanceTimersByTimeAsync(53_000);
+    await Promise.all([read, write]);
+    expect(httpMock.getJson).toHaveBeenCalledTimes(1);
+    expect(httpMock.putJson).toHaveBeenCalledTimes(1);
+    await expect(write).resolves.toBeUndefined();
+    expect(warned(ctx)).toEqual([BLOCKED]);
+  });
+
+  it("the stop ends the event stream's wait", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    await ctx.auths[0].port.onSignedIn();
+    httpMock.getJson.mockResolvedValue(failResult(429, LIMIT("1000 calls in 1 day", 18_000)));
+    await get(ctx, "/api/x");
+    const slot = opened(ctx);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(slot.place()).toBe("waiting");
+    ctx.i.onUnload(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(slot.place()).toBeUndefined();
   });
 
   it("warns once per failure category, then drops to debug, and says when it recovers", async () => {
@@ -2045,7 +2361,7 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
       const ctx = setup();
       await ctx.i.onReady();
       httpMock.postForm.mockClear();
-      ctx.i.restBlockedUntil = Date.now() + 5 * 3_600_000;
+      ctx.i.blockedUntil.set(API, Date.now() + 5 * 3_600_000);
       let answer: unknown = "pending";
       void refresh(ctx).then(res => (answer = res));
       await vi.advanceTimersByTimeAsync(1_000);
@@ -3172,7 +3488,7 @@ describe("Homeconnect port wiring", () => {
     });
     await ctx.i.apiGet("/api/x");
     expect(ctx.i.log.warn).toHaveBeenCalledWith(
-      "GET /api/x failed: Home Connect blocks requests for 9 min (limit: 10 successive error calls in 10 minutes) — the adapter waits and continues by itself",
+      "Home Connect blocks requests for 9 min (limit: 10 successive error calls in 10 minutes) — the adapter waits and continues by itself; commands in that time are dropped.",
     );
   });
 });
@@ -3462,7 +3778,7 @@ describe("Homeconnect connection test (settings panel button)", () => {
 
   it("does not spend a request during a rate-limit pause, and says so", async () => {
     const ctx = await signedIn();
-    ctx.i.restBlockedUntil = Date.now() + 30_000;
+    ctx.i.blockedUntil.set(API, Date.now() + 30_000);
     httpMock.getJson.mockClear();
     await expect(ctx.i.checkConnection()).resolves.toMatchObject({
       error: expect.stringContaining("paused after a rate limit"),
@@ -4273,15 +4589,18 @@ describe("Homeconnect findings of the 2026-09-24 audit (rate pause)", () => {
   it("C8: a short 429 never shortens a long pause already running", async () => {
     const ctx = setup();
     await ctx.i.onReady();
-    httpMock.getJson.mockResolvedValueOnce(failResult(429, { retryAfterMs: 3_600_000 }));
-    await ctx.i.apiGet("/api/homeappliances/A/status");
-    const long = ctx.i.restBlockedUntil;
-    // A request that was already in flight comes back with a header-less 429 (60 s).
-    (ctx.i as unknown as { handleRestFailure(s: string, r: JsonResult): void }).handleRestFailure(
-      "GET /api/homeappliances/B/status",
-      failResult(429),
-    );
-    expect(ctx.i.restBlockedUntil).toBe(long);
+    const answers: Array<(res: JsonResult) => void> = [];
+    httpMock.getJson.mockImplementation(() => new Promise<JsonResult>(resolve => answers.push(resolve)));
+    const both = [ctx.i.apiGet("/api/homeappliances/A/status"), ctx.i.apiGet("/api/homeappliances/B/status")];
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[0](failResult(429, { retryAfterMs: 3_600_000 }));
+    await both[0];
+    const long = ctx.i.blockedUntil.get(API);
+    expect(long).toBeGreaterThan(Date.now() + 3_500_000);
+    // The request that was already in flight comes back with a header-less 429 (60 s).
+    answers[1](failResult(429));
+    await both[1];
+    expect(ctx.i.blockedUntil.get(API)).toBe(long);
   });
 
   it("C9: a request queued for its slot does not go out after a 429 armed the pause", async () => {
@@ -4297,7 +4616,7 @@ describe("Homeconnect findings of the 2026-09-24 audit (rate pause)", () => {
     await ctx.i.onReady();
     httpMock.getJson.mockResolvedValueOnce(failResult(429, { retryAfterMs: 30_000 }));
     await ctx.i.checkConnection();
-    expect(ctx.i.restBlockedUntil).toBeGreaterThan(Date.now() + 25_000);
+    expect(ctx.i.blockedUntil.get(API)).toBeGreaterThan(Date.now() + 25_000);
   });
 
   it("the connection test adds Home Connect's own words to any other refusal", async () => {
@@ -4331,7 +4650,7 @@ describe("Homeconnect findings of the 2026-09-24 audit (rate pause)", () => {
     await ctx.i.onReady();
     await ctx.auths[0].port.onSignedIn();
     (ctx.streams[0].deps.onRateLimited as (ms: number) => void)(120_000);
-    expect(ctx.i.restBlockedUntil).toBeGreaterThan(Date.now() + 115_000);
+    expect(ctx.i.blockedUntil.get(API)).toBeGreaterThan(Date.now() + 115_000);
   });
 });
 
@@ -4755,7 +5074,7 @@ describe("Homeconnect diagnostics report", () => {
 
   it("the live read sends nothing while Home Connect blocks requests", async () => {
     const ctx = await ready();
-    ctx.i.restBlockedUntil = Date.now() + 60_000;
+    ctx.i.blockedUntil.set(API, Date.now() + 60_000);
     httpMock.getJson.mockClear();
     await expect(diag(ctx).readRaw(`/api/homeappliances/${HA}/status`)).resolves.toMatchObject({ status: 0 });
     expect(httpMock.getJson).not.toHaveBeenCalled();
@@ -4791,9 +5110,9 @@ describe("Homeconnect diagnostics report", () => {
     httpMock.getJson.mockResolvedValue({ ...okResult(), answeredAt: Date.now() });
     await ctx.i.apiGet(`/api/homeappliances/${HA}/ok`);
     expect(host().liveReadBlocked()).toBeUndefined();
-    ctx.i.restBlockedUntil = Date.now() + 40_000;
+    ctx.i.blockedUntil.set(API, Date.now() + 40_000);
     expect(host().liveReadBlocked()).toMatch(/Home Connect blocks requests for another 4\d s/);
-    ctx.i.restBlockedUntil = 0;
+    ctx.i.blockedUntil.clear();
     // the adapter's own hold of a spent day is no block of Home Connect — and a live read would wait hours for it
     const inner = ctx.i as unknown as {
       budget: { restore(kept: { windows: object; earlier: number[] }, now: number, call: object): void };
@@ -4867,7 +5186,7 @@ describe("Homeconnect diagnostics report", () => {
     const ctx = await ready();
     httpMock.getJson.mockResolvedValueOnce(failResult(429, { retryAfterMs: 30_000 }));
     await diag(ctx).readRaw(`/api/homeappliances/${HA}/status`);
-    expect(ctx.i.restBlockedUntil).toBeGreaterThan(Date.now() + 20_000);
+    expect(ctx.i.blockedUntil.get(API)).toBeGreaterThan(Date.now() + 20_000);
   });
 });
 
@@ -4961,10 +5280,49 @@ describe("Homeconnect app access (beta)", () => {
       expect(ctx.i.log.info.mock.calls.filter(([m]) => String(m).includes("holds"))).toEqual([]);
     });
 
+    // A 429 blocks the host that sent it, and no other.
+    it("a block of the Home Connect API holds back no request of the services", async () => {
+      const ctx = setup(APP_SETTINGS);
+      await ctx.i.onReady();
+      ctx.i.blockedUntil.set(API, Date.now() + 54_000);
+      expect(await servicesOf(ctx)?.favorites()).toEqual([]);
+      expect(httpMock.getAccountJson).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["a list", "getAccountJson", { retryAfterMs: 54_000 }, 54_000],
+      ["an appliance's description", "getAccountBytes", { retryAfterMs: 54_000 }, 54_000],
+      ["a list without a time", "getAccountJson", {}, 60_000],
+    ] as const)(
+      "a 429 of the services to %s blocks them alone until its time is over",
+      async (_what, call, extra, ms) => {
+        const ctx = setup(APP_SETTINGS);
+        await ctx.i.onReady();
+        httpMock.getJson.mockClear();
+        httpMock[call].mockResolvedValueOnce({ ...answer(429), ...extra, answeredAt: Date.now(), answeredStatus: 429 });
+        const services = servicesOf(ctx);
+        await (call === "getAccountJson" ? services?.favorites() : services?.description("HA-1"));
+        const asked = (): number =>
+          httpMock.getAccountJson.mock.calls.length + httpMock.getAccountBytes.mock.calls.length;
+        expect(asked()).toBe(1);
+        const read = ctx.i.apiGet("/api/a");
+        await vi.advanceTimersByTimeAsync(ms - 1_000);
+        await read;
+        expect(httpMock.getJson).toHaveBeenCalledTimes(1);
+        expect(await services?.favorites()).toBeUndefined();
+        expect(asked()).toBe(1);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(await services?.favorites()).toEqual([]);
+        expect(asked()).toBe(2);
+        // Nothing a user does goes to them: no line above debug.
+        expect(ctx.i.log.warn).not.toHaveBeenCalled();
+      },
+    );
+
     it("asks the services host with the app access's token", async () => {
       const ctx = setup(APP_SETTINGS);
       await ctx.i.onReady();
-      await expect(servicesOf(ctx)?.favorites()).resolves.toEqual([]);
+      expect(await servicesOf(ctx)?.favorites()).toEqual([]);
       expect(httpMock.getAccountJson.mock.calls[0].slice(0, 2)).toEqual([
         "https://eu.services.home-connect.com/api/favorites/v2/favorites",
         "AT",
@@ -5009,7 +5367,7 @@ describe("Homeconnect app access (beta)", () => {
       await ctx.i.onReady();
       const services = servicesOf(ctx);
       await new Promise<void>(resolve => ctx.i.onUnload(resolve));
-      await expect(services?.favorites()).resolves.toBeUndefined();
+      expect(await services?.favorites()).toBeUndefined();
       expect(httpMock.getAccountJson).not.toHaveBeenCalled();
     });
   });

@@ -727,8 +727,9 @@ describe("EventStream connect watchdog + failure reporting", () => {
       await flush();
       const line = h.logs.find(l => l.msg.includes("connect failed"));
       expect(line?.msg).toBe(`event stream connect failed: ${reason} — live updates are paused until it reconnects.`);
-      // Home Connect being away is a state; a refusal the user can act on warns.
-      expect(line?.level).toBe(status >= 500 || status === 404 ? "debug" : "warn");
+      // Home Connect being away is a state; a refusal the user can act on warns. A 429 is the block's own line, which the
+      // adapter writes where the pause begins (H-14).
+      expect(line?.level).toBe(status >= 500 || status === 404 || status === 429 ? "debug" : "warn");
       es.stop();
     }
   });
@@ -832,14 +833,20 @@ describe("EventStream findings of the 2026-09-24 audit", () => {
     const h = harness({ onRateLimited });
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(new Response("{}", { status: 429, headers: { "retry-after": "120" } })),
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { key: "429", description: "Too many calls" } }), {
+          status: 429,
+          headers: { "retry-after": "120" },
+        }),
+      ),
     );
     const es = new EventStream(h.deps);
     es.start();
     await flush();
     // Before: the plain backoff (10 s), every retry counting against the same quota.
     expect(h.timers.at(-1)?.ms).toBe(120_000);
-    expect(onRateLimited).toHaveBeenCalledWith(120_000);
+    // With Home Connect's words, so the adapter's one line names the limit.
+    expect(onRateLimited).toHaveBeenCalledWith(120_000, "Too many calls");
     es.stop();
   });
 

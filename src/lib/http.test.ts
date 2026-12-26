@@ -589,6 +589,34 @@ describe("getAccountJson", () => {
   });
 });
 
+describe("a 429 says how long and which limit", () => {
+  const refusal = (): Response =>
+    new Response(
+      JSON.stringify({ error: { key: "429", description: 'The rate limit "10 calls in 1 minute" was reached.' } }),
+      {
+        status: 429,
+        headers: { "retry-after": "54" },
+      },
+    );
+
+  it("to a sign-in request", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(refusal()));
+    expect(await postForm("https://api.home-connect.com", "/security/oauth/token", {})).toMatchObject({
+      status: 429,
+      retryAfterMs: 54_000,
+      description: 'The rate limit "10 calls in 1 minute" was reached.',
+    });
+  });
+
+  it("to a binary request of the app's services", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(refusal()));
+    expect(await getAccountBytes("https://eu.services.home-connect.com/x", "TOK")).toMatchObject({
+      status: 429,
+      retryAfterMs: 54_000,
+    });
+  });
+});
+
 describe("getAccountBytes", () => {
   const URL_ = "https://eu.services.home-connect.com/api/iddf/v1/iddf/HA-1";
 
