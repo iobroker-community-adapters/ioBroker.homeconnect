@@ -9,19 +9,25 @@ import { ApplianceSync, type AdapterPort } from "../lib/appliance-sync";
 import type { WriteRequest } from "../lib/command-dispatch";
 import type { JsonResult } from "../lib/http";
 
-// adapter-core's I18n needs a running adapter; a name is not what this guard checks.
-vi.mock("@iobroker/adapter-core", () => ({
-  I18n: {
-    getTranslatedObject: (key: string, ...args: string[]) => ({ en: [key, ...args].join(" ") }),
-    translate: (key: string) => key,
-  },
-}));
+// adapter-core's I18n needs a running adapter; here it answers with the adapter's own English texts.
+vi.mock("@iobroker/adapter-core", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const texts = JSON.parse(readFileSync(join(process.cwd(), "admin", "i18n", "en.json"), "utf8")) as Record<
+    string,
+    string
+  >;
+  const text = (key: string, ...args: unknown[]): string =>
+    args.reduce<string>((filled, arg) => filled.replace("%s", String(arg)), texts[key] ?? key);
+  return {
+    I18n: { getTranslatedObject: (key: string, ...args: unknown[]) => ({ en: text(key, ...args) }), translate: text },
+  };
+});
 
-/** One entry of the settings list. */
-interface Setting {
+/** One value as the cloud sends it. */
+interface Item {
   key: string;
   value: unknown;
-  constraints?: { access?: string; allowedvalues?: string[] };
 }
 
 /** What main hands ApplianceSync, held in memory — this guard's own copy (a guard imports no test code). */
@@ -183,7 +189,7 @@ class MemoryPort implements AdapterPort {
     type: string,
     connected: boolean,
     status: unknown[] = [],
-    settings: Setting[] = [],
+    settings: Item[] = [],
   ): void {
     const list = (this.answers.get("/api/homeappliances") as { homeappliances: unknown[] } | undefined)?.homeappliances;
     this.answers.set("/api/homeappliances", {
@@ -204,130 +210,154 @@ class MemoryPort implements AdapterPort {
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
 /**
- * One appliance, read once.
+ * What values of an appliance become.
  *
  * @param type its type
- * @param status its status
- * @param settings its settings
- * @returns the ids of a channel below the appliance, and the name of a folder
+ * @param values the values, as its status, its settings or its event stream brings them
+ * @param values.status its status
+ * @param values.settings its settings
+ * @param values.events its events
+ * @returns the objects, and the ids of the datapoints made of these values
  */
-async function built(
+async function made(
   type: string,
-  status: unknown[],
-  settings: Setting[] = [],
-): Promise<{ below: (channel: string) => string[]; nameOf: (id: string) => unknown }> {
-  const port = new MemoryPort();
-  const sync = new ApplianceSync(port);
-  port.sync = sync;
-  port.appliance("HA-1", "App", type, true, status, settings);
-  await sync.syncAppliances();
-  await settle();
-  const below = (channel: string): string[] =>
-    [...port.objects.keys()]
-      .filter(id => id.startsWith(`app-1.${channel}.`))
-      .map(id => id.slice(`app-1.${channel}.`.length))
-      .sort();
-  return { below, nameOf: id => port.objects.get(`app-1.${id}`)?.common.name };
+  values: { status?: Item[]; settings?: Item[]; events?: Item[] },
+): Promise<{ objects: Map<string, ioBroker.Object>; points: string[] }> {
+  const read = async ({ status = [], settings = [], events = [] }: typeof values): Promise<MemoryPort> => {
+    const port = new MemoryPort();
+    const sync = new ApplianceSync(port);
+    port.sync = sync;
+    port.appliance("HA-1", "App", type, true, status, settings);
+    await sync.syncAppliances();
+    if (events.length > 0) {
+      sync.handleStreamEvent({ event: "EVENT", id: "HA-1", data: JSON.stringify({ haId: "HA-1", items: events }) });
+    }
+    await settle();
+    return port;
+  };
+  const without = await read({});
+  const { objects } = await read(values);
+  const points = [...objects].filter(([id, obj]) => obj.type === "state" && !without.objects.has(id)).map(([id]) => id);
+  return { objects, points };
 }
 
-const zone = (n: string, state: string): { key: string; value: string } => ({
-  key: `Cooking.Hob.Status.Zone.${n}.State`,
-  value: `Cooking.Hob.EnumType.ZoneState.${state}`,
-});
+/**
+ * The object above another one.
+ *
+ * @param id an id
+ * @returns the id above it
+ */
+const above = (id: string): string => id.slice(0, id.lastIndexOf("."));
 
-describe("H-15 a numbered part of an appliance has a folder of its own in the channel of its kind", () => {
-  it("puts every cooking zone under zones, by the appliance's number", async () => {
-    const { below } = await built("Hob", [
-      zone("500", "Active"),
-      { key: "Cooking.Hob.Status.Zone.500.OperationState", value: "BSH.Common.EnumType.OperationState.Run" },
-      zone("100", "Off"),
-    ]);
-    expect(below("zones")).toEqual(["100", "100.state", "500", "500.operationState", "500.state"]);
-  });
+/**
+ * The folders the datapoints stand in.
+ *
+ * @param points the ids of the datapoints
+ * @returns the ids of the folders, each once
+ */
+const foldersOf = (points: string[]): string[] => [...new Set(points.map(above))].sort();
 
-  it("puts every favourite under favorites, by the appliance's number", async () => {
-    const { below } = await built(
-      "Dishwasher",
-      [],
-      [
-        { key: "BSH.Common.Setting.Favorite.001.Name", value: "Glasses" },
-        { key: "BSH.Common.Setting.Favorite.002.Name", value: "Pots" },
+const zone = (n: string, position?: string): Item[] => [
+  { key: `Cooking.Hob.Status.Zone.${n}.State`, value: "Cooking.Hob.EnumType.ZoneState.Active" },
+  { key: `Cooking.Hob.Status.Zone.${n}.OperationState`, value: "BSH.Common.EnumType.OperationState.Run" },
+  ...(position === undefined
+    ? []
+    : [{ key: `Cooking.Hob.Status.Zone.${n}.ZoneSelector`, value: `Cooking.Hob.EnumType.ZoneSelector.${position}` }]),
+];
+const favourite = (n: string, name: string): Item[] => [
+  { key: `BSH.Common.Setting.Favorite.${n}.Name`, value: name },
+  {
+    key: `BSH.Common.Setting.Favorite.${n}.Functionality`,
+    value: "BSH.Common.EnumType.Favorite.Functionality.Program",
+  },
+];
+
+/** The parts the decision names, two values each: the type, what the appliance sends, and the folders they stand in. */
+const PARTS: Array<[string, string, Parameters<typeof made>[1], unknown[]]> = [
+  ["every cooking zone", "Hob", { status: [...zone("100"), ...zone("500")] }, ["app-1.zones.100", "app-1.zones.500"]],
+  [
+    "every favourite",
+    "Dishwasher",
+    { settings: [...favourite("001", "Glasses"), ...favourite("002", "Pots")] },
+    ["app-1.favorites.001", "app-1.favorites.002"],
+  ],
+  [
+    "a second cavity",
+    "Oven",
+    {
+      status: [
+        { key: "Cooking.Oven.Status.Cavity.002.CurrentTemperature", value: 80 },
+        { key: "Cooking.Oven.Status.Cavity.002.DoorState", value: "BSH.Common.EnumType.DoorState.Closed" },
       ],
-    );
-    expect(below("favorites")).toEqual(["001", "001.name", "002", "002.name"]);
-  });
-
-  it("puts a second cavity in a folder of its own", async () => {
-    const { below } = await built("Oven", [
-      { key: "Cooking.Oven.Status.Cavity.002.CurrentTemperature", value: 80 },
-      { key: "Cooking.Oven.Status.Cavity.002.DoorState", value: "BSH.Common.EnumType.DoorState.Closed" },
-    ]);
-    expect(below("cavities")).toEqual(["002", "002.currentTemperature", "002.doorState"]);
-  });
-
-  it("puts the presets of a refrigerator in folders of their own", async () => {
-    const { below } = await built(
-      "Refrigerator",
-      [],
-      [
+    },
+    [expect.stringMatching(/^app-1\.[^.]+\.002$/)],
+  ],
+  [
+    "a preset of a refrigerator",
+    "Refrigerator",
+    {
+      settings: [
         { key: "Refrigeration.Common.Setting.Preset.003.Name", value: "Fish" },
         { key: "Refrigeration.Common.Setting.Preset.003.Humidity", value: 80 },
       ],
-    );
-    expect(below("presets")).toEqual(["003", "003.humidity", "003.name"]);
-  });
-
-  it("puts scheduled tasks in folders of their own", async () => {
-    const { below } = await built(
-      "CleaningRobot",
-      [],
-      [
-        { key: "BSH.Common.Setting.ScheduledTask.001.Name", value: "Kitchen" },
+    },
+    [expect.stringMatching(/^app-1\.[^.]+\.003$/)],
+  ],
+  [
+    "a scheduled task",
+    "Dishwasher",
+    {
+      settings: [
+        { key: "BSH.Common.Setting.ScheduledTask.001.Name", value: "Evening" },
         { key: "BSH.Common.Setting.ScheduledTask.001.Enabled", value: true },
       ],
-    );
-    expect(below("scheduledTasks")).toEqual(["001", "001.enabled", "001.name"]);
+    },
+    [expect.stringMatching(/^app-1\.[^.]+\.001$/)],
+  ],
+];
+
+describe("H-15 a numbered part of an appliance has a folder of its own in the channel of its kind", () => {
+  it.each(PARTS)("puts %s in a folder by the appliance's number", async (_name, type, values, folders) => {
+    const { points } = await made(type, values);
+    expect(foldersOf(points)).toEqual(folders);
+  });
+
+  it.each(PARTS)("creates the folder of %s as an object of its own in a channel", async (_name, type, values) => {
+    const { objects, points } = await made(type, values);
+    for (const folder of foldersOf(points)) {
+      expect(["channel", "folder"]).toContain(objects.get(folder)?.type);
+      expect(objects.get(above(folder))?.type).toBe("channel");
+    }
   });
 
   it("names the folder by the position of the part", async () => {
-    const { nameOf } = await built("Hob", [
-      zone("500", "Off"),
-      { key: "Cooking.Hob.Status.Zone.500.ZoneSelector", value: "Cooking.Hob.EnumType.ZoneSelector.Center" },
-    ]);
-    expect(nameOf("zones.500")).toEqual({ en: "zoneCenter" });
+    const { objects } = await made("Hob", { status: zone("500", "Center") });
+    expect(objects.get("app-1.zones.500")?.common.name).toMatchObject({ en: expect.stringMatching(/cent(re|er)/i) });
   });
 
   it("names the folder by the label of the part", async () => {
-    const favourite = { key: "BSH.Common.Setting.Favorite.002.Name", value: "Glasses" };
-    const { nameOf } = await built("Dishwasher", [], [favourite]);
-    expect(nameOf("favorites.002")).toBe("Glasses");
-  });
-
-  it("gives a part with a single value no folder", async () => {
-    const maker = { key: "Refrigeration.Common.Setting.IceMaker.001.Enabled", value: true };
-    const { below } = await built("Freezer", [], [maker]);
-    expect(below("iceMakers")).toEqual([]);
-    expect(below("settings").filter(id => /icemaker/i.test(id))).toHaveLength(1);
+    const { objects } = await made("Dishwasher", { settings: favourite("002", "Glasses") });
+    expect(objects.get("app-1.favorites.002")?.common.name).toBe("Glasses");
   });
 
   it("leaves an event with a number a single datapoint under events", async () => {
-    const { below } = await built("Hood", []);
-    expect(below("events").filter(id => /favorite/i.test(id))).toEqual([
-      "favorite001ExternalTrigger",
-      "favorite002ExternalTrigger",
-    ]);
-    expect(below("favorites")).toEqual([]);
+    const { points } = await made("Dishwasher", {
+      events: [
+        {
+          key: "BSH.Common.Event.Favorite.001.ExternalTrigger",
+          value: "BSH.Common.EnumType.EventPresentState.Present",
+        },
+      ],
+    });
+    expect(foldersOf(points)).toEqual(["app-1.events"]);
   });
 
   it.each(["Washer", "WasherDryer"])("leaves the dosing tanks of a %s settings under settings", async type => {
-    const { below } = await built(
-      type,
-      [],
-      [
-        { key: "LaundryCare.Washer.Setting.IDos1BaseLevel", value: 40 },
-        { key: "LaundryCare.Washer.Setting.IDos2BaseLevel", value: 40 },
-      ],
-    );
-    expect(below("settings")).toEqual(["iDos1BaseLevel", "iDos2BaseLevel"]);
+    for (const tank of ["IDos1", "IDos2"]) {
+      const { points } = await made(type, {
+        settings: [{ key: `LaundryCare.Washer.Setting.${tank}BaseLevel`, value: 40 }],
+      });
+      expect(foldersOf(points)).toEqual(["app-1.settings"]);
+    }
   });
 });

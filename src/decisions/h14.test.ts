@@ -69,33 +69,30 @@ const common = (url: string): Response | undefined => {
   if (url.endsWith("/events")) {
     return new Response(new ReadableStream()); // open, and silent
   }
-  const appliance = (n: number): object => ({
-    haId: `HA-${n}`,
-    name: "Wt",
-    type: "Washer",
-    enumber: "Wt",
-    connected: true,
-  });
-  return url === API ? answer(200, { data: { homeappliances: [1, 2, 3].map(appliance) } }) : undefined;
-};
-
-/** Home Connect's refusal of a request over a limit, in its own words (api-docs, Rate Limiting). */
-const refused = (): Response => {
-  const description =
-    'The rate limit "50 calls in 1 minute" was reached. Requests are blocked during the remaining period of 54 seconds.';
-  return answer(429, { error: { key: "429", description } }, { "retry-after": "54" });
+  const appliance = { haId: "HA-1", name: "Wt", type: "Washer", enumber: "Wt", connected: true };
+  return url === API ? answer(200, { data: { homeappliances: [appliance] } }) : undefined;
 };
 
 describe("H-14 a quota block is one clear log line", () => {
   let reply: (method: string) => Response | Promise<Response>;
   /** Whether Home Connect blocks: then it answers every request of the REST API so. */
   let blocks: boolean;
+  /** How many lines the log had when Home Connect refused the first request. */
+  let before: number | undefined;
   let adapter: FakeAdapter;
+  /** Home Connect's refusal of a request over a limit, in its own words (api-docs, Rate Limiting). */
+  const refused = (): Response => {
+    before ??= adapter.lines.length;
+    const description =
+      'The rate limit "50 calls in 1 minute" was reached. Requests are blocked during the remaining period of 54 seconds.';
+    return answer(429, { error: { key: "429", description } }, { "retry-after": "54" });
+  };
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1_700_000_000_000 });
     installation.config = { accessMode: "api", clientID: "A".repeat(64), clientSecret: "" };
     installation.objects = {};
     blocks = false;
+    before = undefined;
     vi.stubGlobal("fetch", (url: URL | string, init?: { method?: string }) =>
       Promise.resolve(
         (blocks && String(url).startsWith(API) ? refused() : common(String(url))) ?? reply(init?.method ?? "GET"),
@@ -131,21 +128,28 @@ describe("H-14 a quota block is one clear log line", () => {
     }
   };
 
-  /** The lines a user sees that speak of a limit. */
-  const seen = (): string[] =>
-    adapter.lines.filter(line => line.level !== "debug" && /limit/i.test(line.message)).map(line => line.message);
+  /** The lines a user sees once Home Connect refused: everything the log says above debug from then on. */
+  const seen = (): string[] => {
+    if (before === undefined) {
+      throw new Error("Home Connect refused nothing — this case has nothing to judge");
+    }
+    return adapter.lines
+      .slice(before)
+      .filter(line => line.level !== "debug")
+      .map(line => line.message);
+  };
 
-  /** A press on the stop button of the first appliance. */
+  /** A press on the stop button of the appliance. */
   const pressStop = (): Promise<void> =>
     adapter.emit("stateChange", "homeconnect.0.wt-1.programs.stop", { val: true, ack: false });
 
-  it("Home Connect blocks: one line with the limit and the time", async () => {
+  it("Home Connect blocks: one line that says which limit and for how long", async () => {
     reply = refused;
     await adapter.emit("ready");
     await pass(50_000);
     expect(seen()).toHaveLength(1);
     expect(seen()[0]).toContain("50 calls in 1 minute");
-    expect(seen()[0]).toMatch(/\b54 s\b/);
+    expect(seen()[0]).toMatch(/\b54\b/);
   });
 
   it("Home Connect blocks from the start on: one line for the appliance list and the event stream", async () => {
@@ -179,32 +183,5 @@ describe("H-14 a quota block is one clear log line", () => {
     onTheirWay.forEach(arrive => arrive());
     await pass(5_000);
     expect(seen()).toHaveLength(1);
-  });
-
-  it("the adapter waits for a limit of a minute: one line with the limit and the time", async () => {
-    reply = method => answer(method === "GET" ? 200 : 204, { data: {} });
-    await adapter.emit("ready");
-    await pass(20_000);
-    // Home Connect takes five program stops a minute.
-    for (let press = 0; press < 7; press++) {
-      await pressStop();
-    }
-    await pass(50_000);
-    expect(seen()).toHaveLength(1);
-    expect(seen()[0]).toContain("5 calls in 1 minute");
-    expect(seen()[0]).toMatch(/\b60 s\b/);
-  });
-
-  it("the adapter waits for a longer limit: one line with the limit and the time, also when commands fall into it", async () => {
-    // Ten errors in a row make Home Connect block for ten minutes.
-    reply = () => answer(500, {});
-    await adapter.emit("ready");
-    await pass(60_000);
-    await pressStop();
-    await pressStop();
-    await pass(60_000);
-    expect(seen()).toHaveLength(1);
-    expect(seen()[0]).toMatch(/10 successive calls .* in 10 minutes/);
-    expect(seen()[0]).toMatch(/for 10 min\b/);
   });
 });

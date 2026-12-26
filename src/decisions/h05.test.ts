@@ -190,33 +190,61 @@ const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5
  */
 const record = (runs: number[]): string => Buffer.from(runs.flatMap(n => [n >> 8, n & 0xff])).toString("base64url");
 
+/**
+ * The program history of a washer-dryer.
+ *
+ * @param minutes how long its runs took, the oldest first — a different time each, so a run is known by what it shows
+ * @returns what stands under each name of the history
+ */
+async function history(minutes: number[]): Promise<Map<string, string>> {
+  const port = new MemoryPort();
+  const sync = new ApplianceSync(port);
+  port.sync = sync;
+  port.appliance("HA-1", "Wt", "WasherDryer", true, [
+    { key: "LaundryCare.Common.Status.Program.History.Uid", value: record(minutes.map(() => 31670)) },
+    { key: "LaundryCare.Common.Status.Program.History.EffectiveTime", value: record(minutes) },
+  ]);
+  await sync.syncAppliances();
+  await settle();
+  const runs = new Map<string, string[]>();
+  for (const [id, { val }] of [...port.states].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const [, name, value] = /^wt-1\.history\.([^.]+)\.(.+)$/.exec(id) ?? [];
+    if (name !== undefined) {
+      runs.set(name, [...(runs.get(name) ?? []), `${value}: ${String(val)}`]);
+    }
+  }
+  return new Map([...runs].map(([name, values]) => [name, values.join(", ")]));
+}
+
 describe("H-05 named runs in the history", () => {
-  // Five runs of the same program, 50 minutes the oldest, 10 minutes the newest.
-  const read = async (): Promise<MemoryPort> => {
-    const port = new MemoryPort();
-    const sync = new ApplianceSync(port);
-    port.sync = sync;
-    port.appliance("HA-1", "Wt", "WasherDryer", true, [
-      { key: "LaundryCare.Common.Status.Program.History.Uid", value: record([31670, 31670, 31670, 31670, 31670]) },
-      { key: "LaundryCare.Common.Status.Program.History.EffectiveTime", value: record([50, 40, 30, 20, 10]) },
-    ]);
-    await sync.syncAppliances();
-    await settle();
-    return port;
+  /**
+   * The names five runs stand under.
+   *
+   * @returns the names, the newest run first
+   */
+  const names = async (): Promise<Array<string | undefined>> => {
+    const newestFirst = [10, 20, 30, 40, 50];
+    const five = await history([...newestFirst].reverse());
+    const found: Array<string | undefined> = [];
+    for (const minutes of newestFirst) {
+      // What this run shows when it is the only one.
+      const [run] = (await history([minutes])).values();
+      found.push([...five].find(([, shown]) => shown === run)?.[0]);
+    }
+    return found;
   };
 
-  it("counts back from the newest run: latest, previous, thirdLatest", async () => {
-    const port = await read();
-    const minutes = (run: string): unknown => port.states.get(`wt-1.history.${run}.duration`)?.val;
-    expect(minutes("latest")).toBe(10);
-    expect(minutes("previous")).toBe(20);
-    expect(minutes("thirdLatest")).toBe(30);
+  it("counts back from the newest run: latest, previous, thirdLatest, and so on", async () => {
+    expect(await names()).toEqual([
+      "latest",
+      "previous",
+      "thirdLatest",
+      expect.stringMatching(/^fourth/i),
+      expect.stringMatching(/^fifth/i),
+    ]);
   });
 
-  it("gives every run a name of its own and none a counting number", async () => {
-    const port = await read();
-    const runs = [...port.objects.keys()].filter(id => /^wt-1\.history\.[^.]+$/.test(id));
-    expect(runs).toHaveLength(5);
-    expect([...port.objects.keys()].filter(id => /^wt-1\.history\..*\d/.test(id))).toEqual([]);
+  it("gives no run a counting number", async () => {
+    expect((await names()).filter(name => /\d/.test(name ?? ""))).toEqual([]);
   });
 });

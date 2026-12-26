@@ -6,7 +6,6 @@
 // BSH, and has nothing to do with the users' individual accounts". 2026-11-10 10:50: "Yes, change H-11 like this".
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeAdapter } from "../lib/adapter-fake";
 import { appAuthorizeUrl } from "../lib/app-client";
@@ -56,30 +55,11 @@ const APP_CLIENT = "9B75AC9EC512F36C84256AC47D813E2C1DD0D6520DF774B020E1E6E2EB29
 /** The Client ID a user created in the developer portal. */
 const OWN_CLIENT = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF";
 
-/** One element of the settings page. */
-interface PageItem {
-  href?: string;
-  hidden?: string;
-  items?: Record<string, PageItem>;
-}
-
-/**
- * The addresses the settings page links to.
- *
- * @param item the page or a part of it
- * @param data the settings the page shows
- * @returns the addresses of the links a user sees with these settings
- */
-const linksShown = (item: PageItem, data: Record<string, unknown>): string[] => {
-  if (item.hidden !== undefined && runInNewContext(item.hidden, { data }) === true) {
-    return [];
-  }
-  return [item.href ?? [], ...Object.values(item.items ?? {}).map(part => linksShown(part, data))].flat();
-};
-
 describe("H-11 the user's own Client ID in the developer access, the app's public client in the app access", () => {
   /** The Client ID of every request that went out. */
   const asked: Array<string | null> = [];
+  /** The Client IDs in use, each once: how often the adapter asks is not what this guard checks. */
+  const used = (): Array<string | null> => [...new Set(asked)];
   beforeEach(() => {
     asked.length = 0;
     installation.objects = {};
@@ -94,12 +74,7 @@ describe("H-11 the user's own Client ID in the developer access, the app's publi
     installation.config = { accessMode: "api", clientID: OWN_CLIENT, clientSecret: "" };
     await new Homeconnect().emit("ready");
     await settle();
-    expect(asked).toEqual([OWN_CLIENT]);
-  });
-
-  it("developer access: the settings lead to the portal, where users create their own Client ID", () => {
-    const page = JSON.parse(readFileSync(join(process.cwd(), "admin/jsonConfig.json"), "utf8")) as PageItem;
-    expect(linksShown(page, { accessMode: "api" })).toContain("https://developer.home-connect.com/applications/add");
+    expect(used()).toEqual([OWN_CLIENT]);
   });
 
   it("developer access: has no Client ID of the adapter to fall back on", async () => {
@@ -107,7 +82,7 @@ describe("H-11 the user's own Client ID in the developer access, the app's publi
       native: Record<string, unknown>;
     };
     expect(io.native.clientID).toBe("");
-    // A new instance as it is shipped: without a Client ID of the user nothing is asked.
+    // A new instance as it is shipped: without a Client ID of the user none is used.
     installation.config = { ...io.native, accessMode: "api", clientID: "" };
     await new Homeconnect().emit("ready").catch((end: unknown) => {
       if ((end as Error).name !== "FakeTermination") {
@@ -115,7 +90,7 @@ describe("H-11 the user's own Client ID in the developer access, the app's publi
       }
     });
     await settle();
-    expect(asked).toEqual([]);
+    expect(used()).toEqual([]);
   });
 
   it("app access: opens the sign-in page with the public client of the Home Connect app", () => {
@@ -130,6 +105,6 @@ describe("H-11 the user's own Client ID in the developer access, the app's publi
     await adapter.emit("message", { command: "appSignInLink", message: {}, from: "admin" });
     const address = "hcauth://auth/prod?code=THE-CODE";
     await adapter.emit("message", { command: "appSignInComplete", message: { address }, from: "admin" });
-    expect(asked).toEqual([APP_CLIENT]);
+    expect(used()).toEqual([APP_CLIENT]);
   });
 });

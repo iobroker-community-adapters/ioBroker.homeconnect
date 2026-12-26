@@ -66,6 +66,21 @@ async function open(admin: Admin): Promise<void> {
   await landed();
 }
 
+/**
+ * How far an answer stands from a button: the steps up from the answer to the first area that holds both.
+ *
+ * @param answer the element with the answer
+ * @param button the button
+ * @returns the number of steps
+ */
+function apart(answer: HTMLElement | null, button: HTMLElement): number {
+  let steps = 0;
+  for (let area = answer; area !== null && !area.contains(button); area = area.parentElement) {
+    steps++;
+  }
+  return steps;
+}
+
 describe("H-12 the sign-in panel is React: live with the sign-in state, feedback at the button", () => {
   it("follows the sign-in state while it is open", async () => {
     const admin = new Admin("");
@@ -76,9 +91,16 @@ describe("H-12 the sign-in panel is React: live with the sign-in state, feedback
     expect(screen.queryByTestId("hc-user-code")).toBeNull();
   });
 
-  it("shows the adapter's answer at the button", async () => {
+  it.each([
+    ["the button that asks for a sign-in link", "hc-request-link"],
+    ["the button that tests the connection", "hc-test-connection"],
+  ])("shows the adapter's answer at the button: %s", async (_name, id) => {
     await open(new Admin("The adapter's answer."));
-    await landed(() => void fireEvent.click(screen.getByTestId("hc-request-link")));
-    expect(screen.queryByText("The adapter's answer.")).not.toBeNull();
+    const pressed = screen.getByTestId(id);
+    await landed(() => void fireEvent.click(pressed));
+    const answer = screen.queryByText("The adapter's answer.");
+    expect(answer).not.toBeNull();
+    const nearer = screen.getAllByRole("button").filter(other => apart(answer, other) < apart(answer, pressed));
+    expect(nearer).toEqual([]);
   });
 });

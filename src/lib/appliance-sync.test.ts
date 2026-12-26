@@ -13615,4 +13615,198 @@ describe("the shape of single datapoints around the core decisions", () => {
     await new ApplianceSync(port).syncAppliances();
     expect(shape(port, "app-1.zones.120")?.name).toMatchObject({ de: "Kochzone 120" });
   });
+
+  it.each(["DelayedStart", "Run", "Pause", "Finished"])(
+    "shows the remaining time in minutes and the progress in the operation state %s (beside C-01)",
+    async operation => {
+      const port = new FakePort();
+      appliance(port, "HA-1", "App", {
+        type: "WasherDryer",
+        status: [{ key: "BSH.Common.Status.OperationState", value: `BSH.Common.EnumType.OperationState.${operation}` }],
+      });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await notify(sync, [
+        { key: "BSH.Common.Option.RemainingProgramTime", value: 600, unit: "seconds" },
+        { key: "BSH.Common.Option.ProgramProgress", value: 40, unit: "%" },
+      ]);
+      expect(port.states.get("app-1.run.remainingProgramTime")).toBe(10);
+      expect(port.states.get("app-1.run.programProgress")).toBe(40);
+    },
+  );
+
+  it("shows the fault codes as one text, and a stored program by its number and by its key (beside H-01)", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "App", {
+      type: "WasherDryer",
+      status: [{ key: "BSH.Common.Status.ErrorCodesList", value: '{"length":2,"list":["E18","F21"]}' }],
+      settings: [
+        { key: "BSH.Common.Setting.Favorite.001.Program", value: '{"length":1,"list":[{"program":31670}]}' },
+        {
+          key: "BSH.Common.Setting.Favorite.002.Program",
+          value: '[{"key":"LaundryCare.Washer.Program.Cotton","options":[]}]',
+        },
+      ],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(port.states.get("app-1.status.errorCodes")).toBe("E18, F21");
+    expect(port.states.get("app-1.favorites.001.program")).toBe("spin");
+    expect(port.states.get("app-1.favorites.002.program")).toBe("cotton");
+  });
+
+  it("shows the weekdays of a cleaning robot's scheduled task as one text (beside H-01)", async () => {
+    const port = new FakePort();
+    const days = '["BSH.Common.EnumType.WeekDay.Monday","BSH.Common.EnumType.WeekDay.Friday"]';
+    appliance(port, "HA-1", "App", {
+      type: "CleaningRobot",
+      status: [],
+      settings: [{ key: "BSH.Common.Setting.ScheduledTask.001.ScheduledWeekDays", value: days }],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(port.states.get("app-1.scheduledTasks.001.scheduledWeekDays")).toBe("Monday, Friday");
+  });
+
+  it("reads a run summary the stream hands over as an object (beside H-01)", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "App", { type: "WasherDryer", status: [] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    const summary = {
+      counter: 359,
+      start: "2026-09-27T14:35:55.271Z",
+      end: "2026-09-27T14:47:59.859Z",
+      sequence: [{ configuration: { options: [], program: 31670 }, details: [{ uid: 623, value: 35900 }] }],
+    };
+    await notify(sync, [{ key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: summary }]);
+    expect(port.states.get("app-1.history.latest.duration")).toBe(12);
+  });
+
+  it("keeps every run the appliance lists, with its duration and no digit in any id (beside H-05)", async () => {
+    const port = new FakePort();
+    const record = (runs: number[]): string => Buffer.from(runs.flatMap(n => [n >> 8, n & 0xff])).toString("base64url");
+    appliance(port, "HA-1", "App", {
+      type: "WasherDryer",
+      status: [
+        { key: "LaundryCare.Common.Status.Program.History.Uid", value: record([31670, 31670, 31670, 31670, 31670]) },
+        { key: "LaundryCare.Common.Status.Program.History.EffectiveTime", value: record([50, 40, 30, 20, 10]) },
+      ],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    const ids = below(port, "history");
+    const runs = ids.filter(id => !id.includes("."));
+    expect(runs).toHaveLength(5);
+    expect(Object.fromEntries(runs.map(run => [run, port.states.get(`app-1.history.${run}.duration`)]))).toEqual({
+      latest: 10,
+      previous: 20,
+      thirdLatest: 30,
+      fourthLatest: 40,
+      fifthLatest: 50,
+    });
+    expect(ids.filter(id => /\d/.test(id))).toEqual([]);
+  });
+
+  it.each<[string, string, { key: string; value: unknown; unit?: string }]>([
+    ["remainingProgramTime", "Washer", { key: "BSH.Common.Option.RemainingProgramTime", value: 600, unit: "seconds" }],
+    ["programProgress", "Washer", { key: "BSH.Common.Option.ProgramProgress", value: 40, unit: "%" }],
+    [
+      "processPhase",
+      "Washer",
+      { key: "LaundryCare.Washer.Option.ProcessPhase", value: "LaundryCare.Washer.EnumType.ProcessPhase.Rinsing" },
+    ],
+    ["elapsedProgramTime", "Oven", { key: "BSH.Common.Option.ElapsedProgramTime", value: 60, unit: "seconds" }],
+  ])("makes the one datapoint run.%s of a run value (beside H-07)", async (id, type, item) => {
+    const read = async (items: Array<typeof item>): Promise<FakePort> => {
+      const port = new FakePort();
+      appliance(port, "HA-1", "App", {
+        type,
+        status: [{ key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Run" }],
+      });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await notify(sync, items);
+      return port;
+    };
+    const without = await read([]);
+    const port = await read([item]);
+    expect(
+      [...port.objects].filter(([key, obj]) => obj.type === "state" && !without.objects.has(key)).map(([key]) => key),
+    ).toEqual([`app-1.run.${id}`]);
+  });
+
+  it("puts the values of each kind of numbered part under one id of its own (beside H-15)", async () => {
+    const all = async (type: string, status: unknown[], settings: unknown[], folder: string): Promise<string[]> => {
+      const port = new FakePort();
+      appliance(port, "HA-1", "App", { type, status, settings });
+      await new ApplianceSync(port).syncAppliances();
+      return below(port, folder);
+    };
+    const zone = (n: string, field: string, value: string): object => ({
+      key: `Cooking.Hob.Status.Zone.${n}.${field}`,
+      value,
+    });
+    const setting = (key: string, value: unknown): object => ({ key, value });
+    const FAVOURITE = "BSH.Common.Setting.Favorite";
+    const PRESET = "Refrigeration.Common.Setting.Preset.003";
+    const TASK = "BSH.Common.Setting.ScheduledTask.001";
+    const zones = [
+      zone("500", "State", "Cooking.Hob.EnumType.ZoneState.Active"),
+      zone("500", "OperationState", "BSH.Common.EnumType.OperationState.Run"),
+      zone("100", "State", "Cooking.Hob.EnumType.ZoneState.Off"),
+    ];
+    const cavity = [
+      { key: "Cooking.Oven.Status.Cavity.002.CurrentTemperature", value: 80 },
+      { key: "Cooking.Oven.Status.Cavity.002.DoorState", value: "BSH.Common.EnumType.DoorState.Closed" },
+    ];
+    const names = [setting(`${FAVOURITE}.001.Name`, "Glasses"), setting(`${FAVOURITE}.002.Name`, "Pots")];
+    const preset = [setting(`${PRESET}.Name`, "Fish"), setting(`${PRESET}.Humidity`, 80)];
+    const task = [setting(`${TASK}.Name`, "Kitchen"), setting(`${TASK}.Enabled`, true)];
+    expect(await all("Hob", zones, [], "zones")).toEqual([
+      "100",
+      "100.state",
+      "500",
+      "500.operationState",
+      "500.state",
+    ]);
+    expect(await all("Dishwasher", [], names, "favorites")).toEqual(["001", "001.name", "002", "002.name"]);
+    expect(await all("Oven", cavity, [], "cavities")).toEqual(["002", "002.currentTemperature", "002.doorState"]);
+    expect(await all("Refrigerator", [], preset, "presets")).toEqual(["003", "003.humidity", "003.name"]);
+    expect(await all("CleaningRobot", [], task, "scheduledTasks")).toEqual(["001", "001.enabled", "001.name"]);
+  });
+
+  it("gives a numbered part with a single value no folder (beside H-15)", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "App", {
+      type: "Freezer",
+      status: [],
+      settings: [{ key: "Refrigeration.Common.Setting.IceMaker.001.Enabled", value: true }],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(below(port, "iceMakers")).toEqual([]);
+    expect(below(port, "settings").filter(id => /icemaker/i.test(id))).toHaveLength(1);
+  });
+
+  it("creates the two favourite events of a hood, and no folder for them (beside H-15)", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "App", { type: "Hood", status: [] });
+    await new ApplianceSync(port).syncAppliances();
+    expect(below(port, "events").filter(id => /favorite/i.test(id))).toEqual([
+      "favorite001ExternalTrigger",
+      "favorite002ExternalTrigger",
+    ]);
+    expect(below(port, "favorites")).toEqual([]);
+  });
+
+  it.each(["Washer", "WasherDryer"])("makes one setting of each dosing tank of a %s (beside H-15)", async type => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "App", {
+      type,
+      status: [],
+      settings: [
+        { key: "LaundryCare.Washer.Setting.IDos1BaseLevel", value: 40 },
+        { key: "LaundryCare.Washer.Setting.IDos2BaseLevel", value: 40 },
+      ],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(below(port, "settings")).toEqual(["iDos1BaseLevel", "iDos2BaseLevel"]);
+  });
 });

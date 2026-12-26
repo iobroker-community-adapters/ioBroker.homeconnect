@@ -35,10 +35,14 @@ describe("H-12 the sign-in part is a panel of its own, the other settings are js
     expect(panels).toContain("HomeConnectComponentSet/Components/SignIn");
   });
 
-  it("offers every setting as a control of jsonConfig", () => {
+  it("offers the other settings as controls of jsonConfig", () => {
     const io = json("io-package.json") as { common: { adminUI?: { config?: string } }; native: object };
     expect(io.common.adminUI?.config).toBe("json");
-    const other = Object.keys(io.native).filter(key => (controls.get(key)?.type ?? "custom") === "custom");
-    expect(other).toEqual([]);
+    const signIn = ["accessMode", "clientID", "clientSecret"];
+    const other = Object.keys(io.native).filter(key => !signIn.includes(key) && controls.has(key));
+    if (other.length === 0) {
+      throw new Error("the page shows no setting beside the sign-in — this guard has nothing to judge");
+    }
+    expect(other.filter(key => controls.get(key)?.type === "custom")).toEqual([]);
   });
 });

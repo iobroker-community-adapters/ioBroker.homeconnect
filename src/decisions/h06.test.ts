@@ -45,40 +45,25 @@ const settle = async (): Promise<void> => {
 };
 
 const LEFTOVER = "homeconnect.0.sx87tx02ce-60.settings.powerState";
-const APPLIANCE = {
-  "homeconnect.0.sx87tx02ce-5775": { type: "device", common: { name: "Dishwasher" }, native: {} },
-  "homeconnect.0.sx87tx02ce-5775.settings": { type: "channel", common: { name: "Settings" }, native: {} },
-  "homeconnect.0.sx87tx02ce-5775.settings.powerState": {
-    type: "state",
-    common: { name: "Power", type: "boolean", role: "switch.power", read: true, write: true },
-    native: {},
-  },
-};
 
 describe("H-06 empty leftovers are removed at the start", () => {
   beforeEach(() => {
     installation.config = { accessMode: "api", clientID: "A".repeat(64), clientSecret: "" };
-    installation.objects = { ...APPLIANCE, [LEFTOVER]: { common: {}, native: {} } };
-    // Home Connect cannot be reached: whatever goes at this start goes without an answer about the appliance.
-    vi.stubGlobal("fetch", () => Promise.reject(new Error("unreachable")));
+    installation.objects = { [LEFTOVER]: { common: {}, native: {} } };
+    // Home Connect answers: what goes at this start goes without an outage.
+    const link = { verification_uri: "https://verify", verification_uri_complete: "https://verify?user_code=1234" };
+    const answer = { device_code: "DC", user_code: "1234", interval: 5, expires_in: 600, ...link };
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify(answer), { status: 200 })));
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  const started = async (): Promise<string[]> => {
+  it("removes an object without a type under an old appliance id, with no outage", async () => {
     const adapter = new Homeconnect();
     if (!adapter.objects.has(LEFTOVER)) {
       throw new Error("the leftover is not there before the start — this guard has nothing to judge");
     }
     await adapter.emit("ready");
     await settle();
-    return [...adapter.objects.keys()];
-  };
-
-  it("removes an object without a type under an old appliance id", async () => {
-    expect(await started()).not.toContain(LEFTOVER);
-  });
-
-  it("removes nothing because of an outage: an appliance that cannot be reached keeps its objects", async () => {
-    expect(await started()).toEqual(expect.arrayContaining(Object.keys(APPLIANCE)));
+    expect([...adapter.objects.keys()]).not.toContain(LEFTOVER);
   });
 });

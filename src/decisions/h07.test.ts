@@ -234,24 +234,16 @@ async function underWay(type: string, item: Item): Promise<{ port: MemoryPort; m
 const PHASE = "LaundryCare.Washer.EnumType.ProcessPhase.Rinsing";
 
 describe("H-07 run values stand read-only under run and are no options", () => {
-  it.each<[string, string, Item, string]>([
-    [
-      "remaining time",
-      "Washer",
-      { key: "BSH.Common.Option.RemainingProgramTime", value: 600, unit: "seconds" },
-      "remainingProgramTime",
-    ],
-    ["progress", "Washer", { key: "BSH.Common.Option.ProgramProgress", value: 40, unit: "%" }, "programProgress"],
-    ["program phase", "Washer", { key: "LaundryCare.Washer.Option.ProcessPhase", value: PHASE }, "processPhase"],
-    [
-      "elapsed time",
-      "Oven",
-      { key: "BSH.Common.Option.ElapsedProgramTime", value: 60, unit: "seconds" },
-      "elapsedProgramTime",
-    ],
-  ])("puts the %s under run alone, read-only", async (_name, type, item, id) => {
+  it.each<[string, string, Item]>([
+    ["remaining time", "Washer", { key: "BSH.Common.Option.RemainingProgramTime", value: 600, unit: "seconds" }],
+    ["progress", "Washer", { key: "BSH.Common.Option.ProgramProgress", value: 40, unit: "%" }],
+    ["program phase", "Washer", { key: "LaundryCare.Washer.Option.ProcessPhase", value: PHASE }],
+    ["elapsed time", "Oven", { key: "BSH.Common.Option.ElapsedProgramTime", value: 60, unit: "seconds" }],
+  ])("puts the %s read-only under run, not under options", async (_name, type, item) => {
     const { port, made } = await underWay(type, item);
-    expect(made).toEqual([`geraet-1.run.${id}`]);
-    expect(port.objects.get(`geraet-1.run.${id}`)?.common).toMatchObject({ write: false });
+    const under = (channel: string): string[] => made.filter(id => id.split(".")[1] === channel);
+    expect(under("run")).not.toEqual([]);
+    expect(under("run").filter(id => (port.objects.get(id)?.common as ioBroker.StateCommon).write)).toEqual([]);
+    expect(under("options")).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { APP_CLIENT_ID } from "./lib/app-client";
 
@@ -24,6 +25,27 @@ function items(node: unknown): Array<Record<string, unknown>> {
   return [node as Record<string, unknown>, ...Object.values(node).flatMap(items)];
 }
 
+/** One element of the settings page. */
+interface PageItem {
+  href?: string;
+  hidden?: string;
+  items?: Record<string, PageItem>;
+}
+
+/**
+ * The addresses the settings page links to.
+ *
+ * @param item the page or a part of it
+ * @param data the settings the page shows
+ * @returns the addresses of the links a user sees with these settings
+ */
+const linksShown = (item: PageItem, data: Record<string, unknown>): string[] => {
+  if (item.hidden !== undefined && runInNewContext(item.hidden, { data }) === true) {
+    return [];
+  }
+  return [item.href ?? [], ...Object.values(item.items ?? {}).map(part => linksShown(part, data))].flat();
+};
+
 describe("the settings page", () => {
   const page: unknown = JSON.parse(text("admin", "jsonConfig.json"));
 
@@ -38,6 +60,21 @@ describe("the settings page", () => {
       item => item.type === "custom" && /\/Components\/SignIn$/.test(String(item.name)),
     );
     expect(panels.map(panel => panel.url)).toEqual(["custom/customComponents.js"]);
+  });
+
+  it("offers every setting of the instance as a control of its own, the sign-in ones too (beside H-12)", () => {
+    const io = JSON.parse(text("io-package.json")) as { native: object };
+    const held = (key: string): unknown[] => items(page).flatMap(item => (key in item ? [item[key]] : []));
+    for (const key of Object.keys(io.native)) {
+      const types = held(key).map(control => (control as { type?: string }).type);
+      expect([key, types]).toEqual([key, [expect.not.stringMatching(/^custom$/)]]);
+    }
+  });
+
+  it("leads to the developer portal in the developer access alone (beside H-11)", () => {
+    const portal = "https://developer.home-connect.com/applications/add";
+    expect(linksShown(page as PageItem, { accessMode: "api" })).toContain(portal);
+    expect(linksShown(page as PageItem, { accessMode: "app" })).not.toContain(portal);
   });
 
   it("the panel is a React component", () => {

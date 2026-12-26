@@ -31,7 +31,9 @@ class MemoryPort implements AdapterPort {
   readonly foreign = new Map<string, ioBroker.Object>();
   readonly answers = new Map<string, unknown>();
   readonly notReady = new Set<string>();
-  readonly timers: Array<{ cb: () => void; ms: number; live: boolean }> = [];
+  /** The time that passed, in ms. */
+  now = 0;
+  readonly timers: Array<{ cb: () => void; at: number; live: boolean }> = [];
   readonly deleted: string[] = [];
   readonly asked: string[] = [];
   sync: ApplianceSync | undefined;
@@ -151,7 +153,7 @@ class MemoryPort implements AdapterPort {
     return Promise.resolve({ status: 204, ok: true, data: null } as unknown as JsonResult);
   }
   setTimer(cb: () => void, ms: number): unknown {
-    const timer = { cb, ms, live: true };
+    const timer = { cb, at: this.now + ms, live: true };
     this.timers.push(timer);
     return timer;
   }
@@ -185,11 +187,11 @@ class MemoryPort implements AdapterPort {
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
 /**
- * A dishwasher that was just switched on and answers "not ready" from then on.
+ * A dishwasher that is switched on and answers "not ready" from then on, until the adapter waits for nothing more.
  *
- * @returns the port and what happened so far
+ * @returns when it was read again, in seconds after it was switched on, and what the log said at the end
  */
-async function switchedOn(): Promise<{ port: MemoryPort; reads: () => number; next: () => Promise<number[]> }> {
+async function neverReady(): Promise<{ reads: number[]; last: string[] }> {
   const port = new MemoryPort();
   const sync = new ApplianceSync(port);
   port.sync = sync;
@@ -200,36 +202,41 @@ async function switchedOn(): Promise<{ port: MemoryPort; reads: () => number; ne
   port.notReady.add(status);
   sync.handleStreamEvent({ event: "CONNECTED", id: "HA-1", data: JSON.stringify({ haId: "HA-1" }) });
   await settle();
-  const reads = (): number => port.asked.filter(path => path === status).length;
-  if (reads() !== 1) {
+  const asked = (): number => port.asked.filter(path => path === status).length;
+  if (asked() !== 1) {
     throw new Error("the appliance was not read when it was switched on — this guard has nothing to judge");
   }
-  // Lets every wait that is running end, and says how long each was.
-  const next = async (): Promise<number[]> => {
-    const waits = port.timers.splice(0).filter(timer => timer.live);
-    waits.forEach(timer => timer.cb());
+  const reads: number[] = [];
+  let last: string[] = [];
+  for (let turn = 0; turn < 20; turn++) {
+    const [next] = port.timers.filter(timer => timer.live).sort((a, b) => a.at - b.at);
+    if (next === undefined) {
+      break;
+    }
+    const [askedSoFar, linesSoFar] = [asked(), port.logs.length];
+    next.live = false;
+    port.now = next.at;
+    next.cb();
     await settle();
-    return waits.map(timer => timer.ms);
-  };
-  return { port, reads, next };
+    if (asked() > askedSoFar) {
+      reads.push(port.now / 1000);
+      last = port.logs.slice(linesSoFar);
+    }
+  }
+  return { reads, last };
 }
 
 describe("H-13 an appliance that is not ready is read again, quietly", () => {
-  it("reads it again after 30, 60 and 120 s, and then no more", async () => {
-    const { reads, next } = await switchedOn();
-    expect([await next(), reads()]).toEqual([[30_000], 2]);
-    expect([await next(), reads()]).toEqual([[60_000], 3]);
-    expect([await next(), reads()]).toEqual([[120_000], 4]);
-    expect([await next(), reads()]).toEqual([[], 4]);
+  it("reads it again after 30, 60 and 120 s", async () => {
+    const { reads } = await neverReady();
+    // The three times one after the other, or all three from the switching on: the decision leaves both open.
+    const waits = reads.map((at, n) => at - (reads[n - 1] ?? 0));
+    expect([waits, reads]).toContainEqual([30, 60, 120]);
   });
 
   it("logs the giving up on debug only", async () => {
-    const { port, next } = await switchedOn();
-    await next();
-    await next();
-    port.logs.length = 0;
-    await next();
-    expect(port.logs.length).toBeGreaterThan(0);
-    expect(port.logs.filter(line => !line.startsWith("debug: "))).toEqual([]);
+    const { last } = await neverReady();
+    expect(last).not.toEqual([]);
+    expect(last.filter(line => !line.startsWith("debug: "))).toEqual([]);
   });
 });

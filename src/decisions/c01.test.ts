@@ -251,12 +251,6 @@ async function running(): ReturnType<typeof washerDryer> {
 }
 
 describe("C-01 remaining time and progress show no value outside a run", () => {
-  it.each(["DelayedStart", "Run", "Pause", "Finished"])("shows both in the operation state %s", async operation => {
-    const { port, send } = await washerDryer(operation);
-    await send(REMAINING, PROGRESS);
-    expect(shown(port)).toEqual([10, 40]);
-  });
-
   it.each(["Inactive", "Ready", "ActionRequired", "Aborting", "Error"])(
     "empties both in the operation state %s",
     async operation => {

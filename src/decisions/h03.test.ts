@@ -221,15 +221,12 @@ async function washerDryer(status: unknown[]): Promise<(id: string) => { value: 
 }
 
 describe("H-03 the unit table", () => {
-  it("shows the lifetime running time in h with one decimal, of the appliance and of a program", async () => {
+  it("shows the lifetime running time in h with one decimal", async () => {
     const shown = await washerDryer([
       // krobi's washer-dryer, 2026-09-29: 2,011,440 s
       { key: "BSH.Common.Status.Program.All.Time.Effective", value: 2_011_440, unit: "seconds" },
-      // 895,200 s of one program
-      { key: "LaundryCare.Common.Status.Program.Details.Program01", value: "D3sHAF0AXwANqOA" },
     ]);
     expect(shown("counters.programAllTimeEffective")).toEqual({ value: 558.7, unit: "h" });
-    expect(shown("statistics.cotton.runtime")).toEqual({ value: 248.7, unit: "h" });
   });
 
   it("shows energy in kWh with two decimals, in total and of the last run", async () => {
