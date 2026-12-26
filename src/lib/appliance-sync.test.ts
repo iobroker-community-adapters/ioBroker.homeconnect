@@ -440,6 +440,8 @@ class FakePort implements AdapterPort {
   readonly notReadyPaths = new Set<string>();
   /** Paths Home Connect refuses for good (a 4xx that is no appliance state). */
   readonly refusedPaths = new Set<string>();
+  /** Paths that get no answer of their own: Home Connect blocks, failed or did not answer. */
+  readonly missedPaths = new Set<string>();
   /** Managed timers, driven by hand ({@link fire}). */
   readonly timers: Array<{ cb: () => void; ms: number; cleared: boolean; fired: boolean }> = [];
 
@@ -465,6 +467,10 @@ class FakePort implements AdapterPort {
     }
     if (this.refusedPaths.has(path)) {
       this.sync?.noteRefused(path);
+      return Promise.resolve(undefined);
+    }
+    if (this.missedPaths.has(path)) {
+      this.sync?.noteMissed(path);
       return Promise.resolve(undefined);
     }
     return Promise.resolve(this.getResponses.get(path));
@@ -8005,6 +8011,26 @@ describe("ApplianceSync trees of the previous adapter generation (community 1.6.
     ]);
   });
 
+  it("keeps the old tree while a read of its appliance is missing, and takes it over once that came", async () => {
+    const port = new FakePort();
+    communityTree(port);
+    const sync = new ApplianceSync(port);
+    port.sync = sync;
+    await sync.sortOutLegacyTrees();
+    onAccount(port);
+    // A block in the middle of the first pass: the door datapoint the room goes to does not exist yet.
+    port.missedPaths.add(`/api/homeappliances/${ROOT}/status`);
+    await sync.syncAppliances();
+    expect(port.objects.has(ROOT)).toBe(true);
+    port.missedPaths.clear();
+    await sync.readMissed();
+    expect((port.foreign.get("enum.rooms.kitchen")?.common as { members: string[] }).members).toEqual([
+      "hm-rpc.0.X",
+      `${NS}.sx87tx02ce-5775.doors.door`,
+    ]);
+    expect(port.objects.has(ROOT)).toBe(false);
+  });
+
   it("carries a room and an alias on the old stop button to the program stop button", async () => {
     // Every 1.6.x appliance had commands.BSH_Common_Command_StopProgram; Home Connect lists no such
     // command, so the raw-key expansion names a datapoint that never exists — the button lives on
@@ -13242,5 +13268,148 @@ describe("ApplianceSync: numbered parts have a folder of their own (H-15)", () =
       await new ApplianceSync(port).migrateRenamedStates();
       expect([port.moves.length, port.replaced.length]).toEqual([moves, replaced]);
     });
+  });
+});
+
+describe("ApplianceSync reads later what it missed", () => {
+  const PART = (haId: string, name: string): string => `/api/homeappliances/${haId}/${name}`;
+  const ECO = "Dishcare.Dishwasher.Program.Eco50";
+
+  /**
+   * Two dishwashers on the account.
+   *
+   * @returns the port and the sync
+   */
+  function two(): { port: FakePort; sync: ApplianceSync } {
+    const port = new FakePort();
+    for (const id of ["HA-1", "HA-2"]) {
+      appliance(port, id, `Spüler ${id}`, { status: [], settings: [], commands: [], available: [ECO] });
+      port.getResponses.set(`${PART(id, "programs/available")}/${ECO}`, { key: ECO, options: [] });
+    }
+    const sync = new ApplianceSync(port);
+    port.sync = sync;
+    return { port, sync };
+  }
+
+  it("knows nothing missing after a full pass, and reads nothing then", async () => {
+    const { port, sync } = two();
+    await sync.syncAppliances();
+    expect(sync.missesReads()).toBe(false);
+    port.getCalls.length = 0;
+    await sync.readMissed();
+    expect(port.getCalls).toEqual([]);
+  });
+
+  it.each([
+    ["status", ["status"]],
+    ["settings", ["settings"]],
+    ["programs/available", ["programs/available", `programs/available/${ECO}`, "programs/selected", "programs/active"]],
+    ["programs/selected", ["programs/available", "programs/selected", "programs/active"]],
+    [
+      `programs/available/${ECO}`,
+      ["programs/available", `programs/available/${ECO}`, "programs/selected", "programs/active"],
+    ],
+    ["commands", ["commands"]],
+  ])("reads the part %s belongs to, of the one appliance, and no list", async (path, again) => {
+    const { port, sync } = two();
+    port.missedPaths.add(PART("HA-2", path));
+    await sync.syncAppliances();
+    expect(sync.missesReads()).toBe(true);
+    port.missedPaths.clear();
+    port.getCalls.length = 0;
+    await sync.readMissed();
+    expect(port.getCalls).toEqual(again.map(name => PART("HA-2", name)));
+    expect(sync.missesReads()).toBe(false);
+  });
+
+  it("stops at a read that fails again, and the next time begins behind it", async () => {
+    const { port, sync } = two();
+    port.missedPaths.add(PART("HA-1", "status")).add(PART("HA-1", "commands")).add(PART("HA-2", "status"));
+    await sync.syncAppliances();
+    port.missedPaths.clear();
+    port.missedPaths.add(PART("HA-1", "status"));
+    port.getCalls.length = 0;
+    await sync.readMissed();
+    expect(port.getCalls).toEqual([PART("HA-1", "status")]);
+    await sync.readMissed();
+    expect(port.getCalls.slice(1)).toEqual([PART("HA-1", "commands"), PART("HA-2", "status"), PART("HA-1", "status")]);
+    expect(sync.missesReads()).toBe(true);
+  });
+
+  it("forgets what is missing of an appliance that went offline or left the account", async () => {
+    for (const event of ["DISCONNECTED", "DEPAIRED"]) {
+      const { port, sync } = two();
+      port.missedPaths.add(PART("HA-1", "status"));
+      await sync.syncAppliances();
+      sync.handleStreamEvent({ event, id: "HA-1", data: JSON.stringify({ haId: "HA-1" }) });
+      await flush();
+      expect(sync.missesReads()).toBe(false);
+    }
+  });
+
+  it("a whole pass of the appliance settles what was missing", async () => {
+    const { port, sync } = two();
+    port.missedPaths.add(PART("HA-1", "status"));
+    await sync.syncAppliances();
+    port.missedPaths.clear();
+    sync.handleStreamEvent({ event: "CONNECTED", id: "HA-1", data: JSON.stringify({ haId: "HA-1" }) });
+    await flush();
+    expect(sync.missesReads()).toBe(false);
+  });
+
+  it("asks for an appliance it does not know yet, whose record did not come", async () => {
+    const { port, sync } = two();
+    await sync.syncAppliances();
+    const record = { haId: "HA-3", name: "Neu", type: "Dishwasher", enumber: "NEU", connected: false };
+    port.getResponses.set("/api/homeappliances/HA-3", record);
+    port.missedPaths.add("/api/homeappliances/HA-3");
+    sync.noteMissed("/api/homeappliances/HA-3");
+    port.getCalls.length = 0;
+    await sync.readMissed();
+    expect(sync.missesReads()).toBe(true);
+    port.missedPaths.clear();
+    await sync.readMissed();
+    expect(port.getCalls).toEqual(["/api/homeappliances/HA-3", "/api/homeappliances/HA-3"]);
+    expect(sync.missesReads()).toBe(false);
+    expect([...port.objects.values()].map(obj => (obj.native as { haId?: string } | undefined)?.haId)).toContain(
+      "HA-3",
+    );
+  });
+
+  it("keeps noted what the running pass of the appliance missed", async () => {
+    const { port, sync } = two();
+    let inside: Promise<void> | undefined;
+    port.onGet = path => {
+      if (path === PART("HA-1", "commands")) {
+        sync.noteMissed(PART("HA-1", "status"));
+        inside = sync.readMissed();
+      }
+    };
+    await sync.syncAppliances();
+    await inside;
+    expect(port.getCalls.filter(path => path === PART("HA-1", "status"))).toHaveLength(1);
+    expect(sync.missesReads()).toBe(true);
+  });
+
+  it("asks once more for an appliance Home Connect then says it does not have", async () => {
+    const { port, sync } = two();
+    await sync.syncAppliances();
+    sync.noteMissed("/api/homeappliances/HA-3");
+    port.refusedPaths.add("/api/homeappliances/HA-3");
+    await sync.readMissed();
+    expect(sync.missesReads()).toBe(false);
+  });
+
+  it("notes nothing for the list or a path that names no part of an appliance", () => {
+    const { sync } = two();
+    for (const path of [
+      "/api/homeappliances",
+      "/api/other/HA-1/status",
+      PART("HA-1", "images"),
+      PART("HA-1", "statusx"),
+    ]) {
+      sync.noteMissed(path);
+    }
+    expect(sync.missesReads()).toBe(false);
   });
 });

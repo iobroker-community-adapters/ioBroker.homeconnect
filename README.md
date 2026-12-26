@@ -201,6 +201,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: a reported number and its unit always belong together — a unit Home Connect no longer names disappears from the datapoint, also after an update
 - (krobipd) Fixed: the water of the last run shows in litres with one decimal, like the water counters
 - (krobipd) Fixed: when Home Connect blocks requests, the log says it in one line per block — with the limit, for how long, and that commands are dropped in that time — and nothing is sent until the block is over
+- (krobipd) Fixed: an appliance list or a value Home Connect did not deliver, during a block or a failure, is read again by itself — before, it stayed missing until the next restart or interruption
 - (krobipd) If you record with the sql adapter, restart it once after the update.
 
 <!--

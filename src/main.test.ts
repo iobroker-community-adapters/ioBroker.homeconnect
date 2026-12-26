@@ -313,6 +313,9 @@ interface FakeSync {
   noteUnsupportedProgram: ReturnType<typeof vi.fn>;
   noteNotReady: ReturnType<typeof vi.fn>;
   noteRefused: ReturnType<typeof vi.fn>;
+  noteMissed: ReturnType<typeof vi.fn>;
+  missesReads: ReturnType<typeof vi.fn>;
+  readMissed: ReturnType<typeof vi.fn>;
   port: Record<string, (...a: never[]) => unknown>;
 }
 interface FakeAuthCtl {
@@ -407,6 +410,17 @@ interface Ctx {
 }
 
 /**
+ * A pass whose appliance list came.
+ *
+ * @param onList what the caller wants to know then
+ * @returns true, like the real one
+ */
+const listCame = (onList?: () => void): Promise<boolean> => {
+  onList?.();
+  return Promise.resolve(true);
+};
+
+/**
  * Build an adapter with fake collaborators and a config.
  *
  * @param config native config fields for this run
@@ -428,7 +442,7 @@ function setup(config: Record<string, unknown> = {}): Ctx {
       primeFromObjects: vi.fn(() => Promise.resolve(undefined)),
       // Resolves TRUE: syncAppliances reports whether it reached the cloud, and
       // the outage catch-up only stamps its cooldown on a sync that did.
-      syncAppliances: vi.fn(() => Promise.resolve(true)),
+      syncAppliances: vi.fn(listCame),
       markAllUnreachable: vi.fn(() => Promise.resolve(undefined)),
       stop: vi.fn(),
       handleStreamEvent: vi.fn(),
@@ -438,6 +452,9 @@ function setup(config: Record<string, unknown> = {}): Ctx {
       noteUnsupportedProgram: vi.fn(),
       noteNotReady: vi.fn(),
       noteRefused: vi.fn(),
+      noteMissed: vi.fn(),
+      missesReads: vi.fn(() => false),
+      readMissed: vi.fn(() => Promise.resolve(undefined)),
     };
     syncs.push(s);
     return s;
@@ -494,6 +511,19 @@ function withSync(ctx: Ctx, configure: (s: FakeSync) => void): void {
 
 /** Let a chain of fire-and-forget state writes settle (publishConnection writes two states). */
 const settle = (): Promise<void> => new Promise(resolve => globalThis.setTimeout(resolve, 0));
+
+/**
+ * Let the wait of the timer armed last pass, and fire it.
+ *
+ * @param ctx the context
+ */
+async function fireLastTimer(ctx: Ctx): Promise<void> {
+  const [cb, wait] = ctx.i.setTimeout.mock.calls.at(-1) ?? [];
+  expect(wait ?? 0).toBeGreaterThan(0);
+  vi.setSystemTime(Date.now() + Number(wait));
+  (cb as () => void)();
+  await settle();
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -2303,6 +2333,12 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
       expect(httpMock.getJson).toHaveBeenCalledTimes(2);
       await second;
       expect(warnings(ctx)).toEqual([HOLD_2_MIN]);
+      // that hold too is said once, however often the queue looks at it
+      const again = ctx.i.apiGet("/api/c");
+      await ctx.i.apiWrite({ method: "PUT", path: "/api/p", body: { key: "k" } });
+      await ctx.i.apiWrite({ method: "PUT", path: "/api/p", body: { key: "k" } });
+      expect(ctx.i.log.debug.mock.calls.filter(c => String(c[0]).startsWith("The adapter holds"))).toHaveLength(2);
+      void again;
       expect(ctx.i.log.debug).toHaveBeenCalledWith(
         "The adapter holds its requests to Home Connect for 83 s (limit: 1000 calls in 1 day) — commands in that time are dropped, reads wait for their place.",
       );
@@ -3997,6 +4033,7 @@ describe("Homeconnect event-stream outage", () => {
     // The connection went silent 130 s ago; the watchdog aborts only now and the
     // reconnect follows 5 s later. Counted from the abort, the outage looked like
     // 5 s and nothing was re-read — 130 s of events were simply missing.
+    vi.setSystemTime(Date.now() + 600_000);
     const quietSince = Date.now() - 130_000;
     onConnected(false, quietSince);
     await settle();
@@ -4022,9 +4059,7 @@ describe("Homeconnect event-stream outage", () => {
     vi.setSystemTime(Date.now() + 120_000);
     onConnected(true);
     await settle();
-    const deferred = ctx.i.setTimeout.mock.calls.at(-1)?.[0] as () => void;
-    deferred();
-    await settle();
+    await fireLastTimer(ctx);
     expect(ctx.i.log.debug).toHaveBeenCalledWith(
       "Live updates were interrupted for 120 s — re-read the appliances (held back 58 min to protect the daily request quota).",
     );
@@ -4043,9 +4078,7 @@ describe("Homeconnect event-stream outage", () => {
     vi.setSystemTime(Date.now() + 60 * 60_000 - 30_000);
     onConnected(true);
     await settle();
-    const deferred = ctx.i.setTimeout.mock.calls.at(-1)?.[0] as () => void;
-    deferred();
-    await settle();
+    await fireLastTimer(ctx);
     expect(ctx.i.log.debug).toHaveBeenCalledWith(
       expect.stringContaining("(held back 30 s to protect the daily request quota)"),
     );
@@ -4069,7 +4102,7 @@ describe("Homeconnect event-stream outage", () => {
 
     // And the cooldown did NOT start: the very next outage tries again instead of
     // leaving the tree on its pre-outage state for another 57 minutes.
-    ctx.syncs[0].syncAppliances.mockResolvedValue(true);
+    ctx.syncs[0].syncAppliances.mockImplementation(listCame);
     onConnected(false);
     await settle();
     vi.setSystemTime(Date.now() + 120_000);
@@ -4111,7 +4144,7 @@ describe("Homeconnect event-stream outage", () => {
     vi.setSystemTime(Date.now() + 120_000);
     onConnected(true);
     await settle();
-    const deferred = ctx.i.setTimeout.mock.calls.at(-1)?.[0] as (() => void) | undefined;
+    const [deferred, wait] = (ctx.i.setTimeout.mock.calls.at(-1) ?? []) as [(() => void)?, number?];
     expect(deferred).toBeTypeOf("function");
     const before = ctx.syncs[0].syncAppliances.mock.calls.length;
 
@@ -4119,6 +4152,7 @@ describe("Homeconnect event-stream outage", () => {
     // callback already queued still arrives. Syncing now writes objects past the
     // teardown and re-opens what onUnload just closed.
     ctx.i.onUnload(() => undefined);
+    vi.setSystemTime(Date.now() + Number(wait));
     deferred?.();
     await settle();
     expect(ctx.syncs[0].syncAppliances.mock.calls.length).toBe(before);
@@ -4159,7 +4193,7 @@ describe("Homeconnect event-stream outage", () => {
     expect(ctx.syncs[0].syncAppliances).toHaveBeenCalledTimes(1);
   });
 
-  it("does not re-read when the FIRST connect only succeeded after a long wait", async () => {
+  it("re-reads after a FIRST connect that only succeeded after a long wait", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(1_700_000_000_000);
     const ctx = setup();
@@ -4167,15 +4201,13 @@ describe("Homeconnect event-stream outage", () => {
     await ctx.auths[0].port.onSignedIn();
     await settle();
     const onConnected = ctx.streams[0].deps.onConnected as unknown as (c: boolean) => void;
-    // The stream's first attempts fail; it only comes up minutes later. That is a
-    // long "outage" by the clock, but the start-up chain read everything at t=0 —
-    // re-reading here would just spend requests.
+    // The start read the appliances at t=0, the stream comes up minutes later: what changed in between was never sent.
     onConnected(false);
     await settle();
     vi.setSystemTime(Date.now() + 300_000);
     onConnected(true);
     await settle();
-    expect(ctx.syncs[0].syncAppliances).toHaveBeenCalledTimes(1);
+    expect(ctx.syncs[0].syncAppliances).toHaveBeenCalledTimes(2);
   });
 
   it("does not re-read after a short drop", async () => {
@@ -4223,11 +4255,7 @@ describe("Homeconnect event-stream outage", () => {
 
     // But it is DEFERRED, not dropped — a dropped one would leave the tree stale
     // exactly when it must not be.
-    const deferred = ctx.i.setTimeout.mock.calls.at(-1);
-    expect(deferred).toBeDefined();
-    expect(deferred?.[1]).toBeGreaterThan(0);
-    (deferred?.[0] as () => void)();
-    await settle();
+    await fireLastTimer(ctx);
     expect(ctx.syncs[0].syncAppliances).toHaveBeenCalledTimes(3);
   });
 
@@ -4270,6 +4298,8 @@ describe("Homeconnect event-stream outage", () => {
     // a live stream behind on a shut-down instance — the guard sits in
     // startEventStream itself, not only in onAuthenticated.
     const ctx = setup();
+    // Without a list the stream opens only after the subscription.
+    withSync(ctx, sync => sync.syncAppliances.mockResolvedValue(false));
     await ctx.i.onReady();
     ctx.i.subscribeStatesAsync.mockImplementation(() => {
       // The host stops the instance while the subscription is still in flight.
@@ -4616,7 +4646,7 @@ describe("Homeconnect findings of the 2026-09-24 audit (rate pause)", () => {
     await ctx.i.onReady();
     httpMock.getJson.mockResolvedValueOnce(failResult(429, { retryAfterMs: 30_000 }));
     await ctx.i.checkConnection();
-    expect(ctx.i.blockedUntil.get(API)).toBeGreaterThan(Date.now() + 25_000);
+    expect(ctx.i.blockedUntil.get(API) ?? 0).toBeGreaterThan(Date.now() + 25_000);
   });
 
   it("the connection test adds Home Connect's own words to any other refusal", async () => {
@@ -4650,7 +4680,7 @@ describe("Homeconnect findings of the 2026-09-24 audit (rate pause)", () => {
     await ctx.i.onReady();
     await ctx.auths[0].port.onSignedIn();
     (ctx.streams[0].deps.onRateLimited as (ms: number) => void)(120_000);
-    expect(ctx.i.blockedUntil.get(API)).toBeGreaterThan(Date.now() + 115_000);
+    expect(ctx.i.blockedUntil.get(API) ?? 0).toBeGreaterThan(Date.now() + 115_000);
   });
 });
 
@@ -5186,7 +5216,7 @@ describe("Homeconnect diagnostics report", () => {
     const ctx = await ready();
     httpMock.getJson.mockResolvedValueOnce(failResult(429, { retryAfterMs: 30_000 }));
     await diag(ctx).readRaw(`/api/homeappliances/${HA}/status`);
-    expect(ctx.i.blockedUntil.get(API)).toBeGreaterThan(Date.now() + 20_000);
+    expect(ctx.i.blockedUntil.get(API) ?? 0).toBeGreaterThan(Date.now() + 20_000);
   });
 });
 
@@ -5888,5 +5918,216 @@ describe("a stop during a sign-in step", () => {
       wrong.push(...(await stepAndStop(step, at)).wrong.map(what => `stop at ${at}: ${what}`));
     }
     expect(wrong).toEqual([]);
+  });
+});
+
+describe("Homeconnect reads later what it missed", () => {
+  const LIST = "/api/homeappliances";
+  const PART = (name: string): string => `${LIST}/HA-1/${name}`;
+  const FRIDGE = { haId: "HA-1", name: "Fridge", type: "FridgeFreezer", vib: "KAD92HBFP", connected: true };
+  const MIN = 60_000;
+  const HOUR = 60 * MIN;
+  const T0 = 1_700_000_000_000;
+
+  /** What Home Connect answers per path, and every request with its time since the start. */
+  let answers: Record<string, JsonResult>;
+  let asked: Array<[string, number]>;
+
+  /**
+   * Start an adapter with the real appliance sync and a signed-in account of one appliance.
+   *
+   * @returns the context
+   */
+  async function start(): Promise<Ctx> {
+    const ctx = setup();
+    ctx.i.makeSync = (port: AdapterPort): ApplianceSync => new ApplianceSync(port);
+    await ctx.i.onReady();
+    void ctx.auths[0].port.onSignedIn();
+    await vi.advanceTimersByTimeAsync(10_000);
+    return ctx;
+  }
+  const paths = (): string[] => asked.map(([path]) => path);
+  const listTimes = (): number[] => asked.filter(([path]) => path === LIST).map(([, at]) => at);
+  const up = async (ctx: Ctx, connected: boolean): Promise<void> => {
+    (ctx.streams[0].deps.onConnected as unknown as (c: boolean) => void)(connected);
+    await vi.advanceTimersByTimeAsync(5_000);
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    asked = [];
+    answers = {
+      [LIST]: okResult({ homeappliances: [FRIDGE] }),
+      [PART("status")]: okResult({ status: [{ key: "BSH.Common.Status.DoorState", value: "x.DoorState.Open" }] }),
+      [PART("settings")]: okResult({ settings: [] }),
+      [PART("commands")]: okResult({ commands: [] }),
+    };
+    httpMock.getJson.mockImplementation((_base: string, path: string) => {
+      asked.push([path, Date.now() - T0]);
+      return Promise.resolve(answers[path] ?? failResult(404));
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reads the appliances once after a block that met the list at the start", async () => {
+    const good = answers[LIST];
+    answers[LIST] = failResult(429, { retryAfterMs: 54_000 });
+    await start();
+    answers[LIST] = good;
+    await vi.advanceTimersByTimeAsync(43_000);
+    expect(paths()).toEqual([LIST]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(paths()).toEqual([LIST, LIST, PART("status"), PART("settings"), PART("commands")]);
+    expect(asked[1][1]).toBeGreaterThanOrEqual(54_000);
+    // Everything is there: nothing is asked again.
+    await vi.advanceTimersByTimeAsync(24 * HOUR);
+    expect(asked).toHaveLength(5);
+  });
+
+  it("asks for a list Home Connect failed to give after a growing wait, an hour at most, until it comes", async () => {
+    const good = answers[LIST];
+    answers[LIST] = failResult(503);
+    await start();
+    await vi.advanceTimersByTimeAsync(5 * HOUR);
+    const waits = listTimes().map((at, n, all) => Math.round((at - (all[n - 1] ?? at)) / MIN));
+    expect(waits).toEqual([0, 1, 2, 4, 8, 16, 32, 60, 60, 60]);
+    // One request per attempt, nothing of the appliances without a list.
+    expect(new Set(paths())).toEqual(new Set([LIST]));
+    answers[LIST] = good;
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(paths().slice(-4)).toEqual([LIST, PART("status"), PART("settings"), PART("commands")]);
+    const count = asked.length;
+    await vi.advanceTimersByTimeAsync(24 * HOUR);
+    expect(asked).toHaveLength(count);
+  });
+
+  it.each([0, 403])("asks for the list again when it did not come for another reason (status %d)", async status => {
+    answers[LIST] = failResult(status);
+    await start();
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(paths()).toEqual([LIST, LIST]);
+  });
+
+  it("asks for the list again after a growing wait when the pass broke off before it", async () => {
+    const ctx = setup();
+    withSync(ctx, sync => sync.syncAppliances.mockRejectedValue(new Error("broken")));
+    await ctx.i.onReady();
+    void ctx.auths[0].port.onSignedIn();
+    await vi.advanceTimersByTimeAsync(4 * MIN);
+    expect(ctx.syncs[0].syncAppliances).toHaveBeenCalledTimes(3);
+  });
+
+  it("reads only what is missing after a block in the middle of a pass", async () => {
+    const good = answers[PART("settings")];
+    answers[PART("settings")] = failResult(429, { retryAfterMs: 54_000 });
+    await start();
+    answers[PART("settings")] = good;
+    expect(paths()).toEqual([LIST, PART("status"), PART("settings")]);
+    await vi.advanceTimersByTimeAsync(24 * HOUR);
+    expect(paths().slice(3)).toEqual([PART("settings"), PART("commands")]);
+    expect(asked[3][1]).toBeGreaterThanOrEqual(54_000);
+  });
+
+  it.each([
+    ["failed to give", 500],
+    ["did not answer for", 0],
+  ])("asks only for the part Home Connect %s, and the next failure starts at a minute again", async (_, status) => {
+    const good = answers[PART("status")];
+    answers[PART("status")] = failResult(status);
+    const ctx = await start();
+    await vi.advanceTimersByTimeAsync(4 * MIN);
+    expect(paths()).toEqual([LIST, PART("status"), PART("settings"), PART("commands"), PART("status"), PART("status")]);
+    answers[PART("status")] = good;
+    await vi.advanceTimersByTimeAsync(24 * HOUR);
+    expect(asked).toHaveLength(7);
+    answers[PART("status")] = failResult(500);
+    asked = [];
+    void ctx.i.apiGet(PART("status"));
+    await vi.advanceTimersByTimeAsync(MIN + 5_000);
+    expect(paths()).toEqual([PART("status"), PART("status")]);
+  });
+
+  it("asks nothing again after an answer that says no", async () => {
+    answers[PART("settings")] = failResult(404);
+    await start();
+    await vi.advanceTimersByTimeAsync(24 * HOUR);
+    expect(asked).toHaveLength(4);
+  });
+
+  it("asks nothing more once the adapter stopped during the wait", async () => {
+    answers[LIST] = failResult(503);
+    const ctx = await start();
+    expect(ctx.i.resyncTimer).toBeDefined();
+    const stopped = new Promise<void>(resolve => ctx.i.onUnload(resolve));
+    expect(ctx.i.resyncTimer).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(HOUR);
+    await stopped;
+    expect(paths()).toEqual([LIST]);
+  });
+
+  it("asks nothing without a sign-in, and what is missing stays missing", async () => {
+    answers[PART("status")] = failResult(503);
+    const ctx = await start();
+    ctx.auths[0].accessToken = undefined;
+    asked = [];
+    await vi.advanceTimersByTimeAsync(24 * HOUR);
+    expect(paths()).toEqual([]);
+    expect((ctx.i.sync as unknown as ApplianceSync).missesReads()).toBe(true);
+  });
+
+  it("reads the appliances once when the stream comes back from the block the list waited for", async () => {
+    const good = answers[LIST];
+    answers[LIST] = failResult(429, { retryAfterMs: 10 * MIN });
+    const ctx = await start();
+    answers[LIST] = good;
+    await up(ctx, false);
+    await vi.advanceTimersByTimeAsync(10 * MIN);
+    await up(ctx, true);
+    await vi.advanceTimersByTimeAsync(24 * HOUR);
+    expect(listTimes()).toHaveLength(2);
+  });
+
+  it("keeps an hour between the pass it caught up and the one after an outage", async () => {
+    const good = answers[LIST];
+    answers[LIST] = failResult(503);
+    const ctx = await start();
+    answers[LIST] = good;
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(listTimes()).toHaveLength(2);
+    await up(ctx, true);
+    await up(ctx, false);
+    await vi.advanceTimersByTimeAsync(10 * MIN);
+    await up(ctx, true);
+    await vi.advanceTimersByTimeAsync(24 * HOUR);
+    const times = listTimes();
+    expect(times).toHaveLength(3);
+    expect(times[2] - times[1]).toBeGreaterThanOrEqual(HOUR);
+    expect(times[2] - times[1]).toBeLessThan(HOUR + 5_000);
+  });
+
+  it("catches up a missing part at once although an outage's re-read waits out its hour", async () => {
+    const ctx = await start();
+    await up(ctx, true);
+    for (const wait of [2 * MIN, 2 * MIN]) {
+      await up(ctx, false);
+      await vi.advanceTimersByTimeAsync(wait);
+      await up(ctx, true);
+    }
+    expect(listTimes()).toHaveLength(2); // the start and the first outage; the second waits
+    asked = [];
+    const later = ctx.i.resyncTimer;
+    const good = answers[PART("status")];
+    answers[PART("status")] = failResult(500);
+    void ctx.i.apiGet(PART("status"));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(ctx.i.clearTimeout).toHaveBeenCalledWith(later); // one timer, the earlier one
+    answers[PART("status")] = good;
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(paths()).toEqual([PART("status"), PART("status")]);
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(listTimes()).toHaveLength(1);
   });
 });

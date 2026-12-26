@@ -794,6 +794,10 @@ function appliancePath(haId: string, subpath = ""): string {
   return `/api/homeappliances/${encodeURIComponent(haId)}${subpath}`;
 }
 
+/** The parts of one appliance's pass, named like the path each of them reads. */
+const READ_STEPS = ["status", "settings", "programs", "commands"] as const;
+type ReadStep = (typeof READ_STEPS)[number];
+
 /**
  * The reverse of {@link appliancePath}: split a request path into the haId and
  * the rest. The transport reports classified appliance answers by path; this is
@@ -902,6 +906,11 @@ export class ApplianceSync {
   private readonly unsupportedPrograms = new Map<string, Set<string>>();
   /** device ids whose running pass met "connection still initializing" — the pass stops there. */
   private readonly notReady = new Set<string>();
+  /**
+   * What a pass or a single read did not get because Home Connect blocked, failed or did not answer, oldest first
+   * ({@link noteMissed}): one part of an appliance's pass, or — without `step` — the record of an appliance not known yet.
+   */
+  private readonly missedReads = new Map<string, { haId: string; step?: ReadStep }>();
   /** Request paths the transport just reported as refused for good (a 4xx that is no appliance state). */
   private readonly refusedPaths = new Set<string>();
   /**
@@ -1098,6 +1107,79 @@ export class ApplianceSync {
    */
   noteRefused(path: string): void {
     this.refusedPaths.add(path);
+  }
+
+  /**
+   * The transport's report that a read got no answer of its own: Home Connect blocks, failed or did not answer. The
+   * part of the appliance's pass it belongs to is read again later ({@link readMissed}). The appliance list is not
+   * noted here — {@link syncAppliances} says itself whether it came.
+   *
+   * @param path the request path
+   */
+  noteMissed(path: string): void {
+    const parsed = parseAppliancePath(path);
+    if (!parsed) {
+      return;
+    }
+    const { haId, subpath } = parsed;
+    const step = READ_STEPS.find(name => subpath === `/${name}` || subpath.startsWith(`/${name}/`));
+    if (step === undefined && subpath !== "") {
+      return;
+    }
+    // to the end: one read that keeps failing does not hold back the others
+    const key = `${haId}|${step ?? ""}`;
+    this.missedReads.delete(key);
+    this.missedReads.set(key, { haId, step });
+  }
+
+  /**
+   * Whether anything is still to be read ({@link noteMissed}). What belongs to an appliance that went offline is
+   * forgotten: its next CONNECTED reads it whole.
+   *
+   * @returns whether something is missing
+   */
+  missesReads(): boolean {
+    for (const [key, { haId }] of [...this.missedReads]) {
+      const deviceId = this.deviceIdByHaId.get(haId);
+      if (deviceId !== undefined && this.reachableByDeviceId.get(deviceId) === false) {
+        this.missedReads.delete(key);
+      }
+    }
+    return this.missedReads.size > 0;
+  }
+
+  /**
+   * Read what is missing and nothing else, part by part. It ends at the first part that gets no answer again: the rest
+   * would only meet the same, and every request counts in the daily quota.
+   */
+  async readMissed(): Promise<void> {
+    for (const { haId, step } of this.missesReads() ? [...this.missedReads.values()] : []) {
+      const deviceId = this.deviceIdByHaId.get(haId);
+      if (deviceId !== undefined && this.syncing.has(deviceId)) {
+        continue; // a pass of its own is reading it: what that one misses too stays noted
+      }
+      this.forgetMissed(haId, step ?? "");
+      if (step === undefined) {
+        await this.syncSingleAppliance(haId);
+      } else if (deviceId !== undefined) {
+        await this.syncApplianceData(deviceId, haId, step);
+      }
+      if (this.missedReads.has(`${haId}|${step ?? ""}`)) {
+        return;
+      }
+    }
+  }
+
+  /**
+   * Take an appliance's missing reads off the list.
+   *
+   * @param haId the appliance
+   * @param step one part, "" for the appliance's record; all of them without it
+   */
+  private forgetMissed(haId: string, step?: ReadStep | ""): void {
+    for (const name of step === undefined ? ["", ...READ_STEPS] : [step]) {
+      this.missedReads.delete(`${haId}|${name}`);
+    }
   }
 
   /**
@@ -3122,6 +3204,7 @@ export class ApplianceSync {
     // log label (a line break in it would split both).
     const name = cleanLabel(a.name, fallbackName(a) ?? haId);
     const deviceId = this.deviceIdByHaId.get(haId) ?? this.assignDeviceId(a, haId, name);
+    this.forgetMissed(haId, "");
     this.nameByDeviceId.set(deviceId, name);
     const deviceObj = this.deviceObject(
       deviceId,
@@ -3488,6 +3571,7 @@ export class ApplianceSync {
     this.unsupportedPrograms.delete(haId);
     this.cancelNotReadyRetry(deviceId);
     this.notReady.delete(deviceId);
+    this.forgetMissed(haId);
     this.resyncPending.delete(deviceId);
     this.passStartedAt.delete(deviceId);
     for (const key of [...this.failedDefs.keys()]) {
@@ -3568,26 +3652,31 @@ export class ApplianceSync {
    *
    * @param deviceId the id-safe device path segment
    * @param haId the appliance's haId
+   * @param only the one part to read — what an earlier pass missed ({@link readMissed}); the whole pass without it
    */
-  private async syncApplianceData(deviceId: string, haId: string): Promise<void> {
+  private async syncApplianceData(deviceId: string, haId: string, only?: ReadStep): Promise<void> {
     if (this.syncing.has(deviceId)) {
       return;
     }
     this.syncing.add(deviceId);
+    this.forgetMissed(haId, only);
     this.notReady.delete(deviceId);
     this.passStartedAt.set(deviceId, Date.now());
     try {
-      const steps: Array<() => Promise<void>> = [
-        () => this.syncItems(deviceId, haId, "/status", "status"),
-        () => this.syncItems(deviceId, haId, "/settings", "settings"),
-        () => this.syncPrograms(deviceId, haId),
+      const steps: Array<[ReadStep, () => Promise<void>]> = [
+        ["status", () => this.syncItems(deviceId, haId, "/status", "status")],
+        ["settings", () => this.syncItems(deviceId, haId, "/settings", "settings")],
+        ["programs", () => this.syncPrograms(deviceId, haId)],
         // The status came before the program list: the history and last-run
         // datapoints that name a program by its number are drawn again against the
         // list now complete (a favourite program is drawn again on the next pass).
-        () => this.drawHistory(deviceId),
-        () => this.ensureCommands(deviceId, haId),
+        ["programs", () => this.drawHistory(deviceId)],
+        ["commands", () => this.ensureCommands(deviceId, haId)],
       ];
-      for (const step of steps) {
+      for (const [name, step] of steps) {
+        if (only !== undefined && name !== only) {
+          continue;
+        }
         // Mirrors the start-up chain in main: a stop between two cloud reads
         // ends the pass here instead of writing on past the teardown. Same for an
         // appliance removed from the account meanwhile (DEPAIRED): writing on
@@ -3607,8 +3696,14 @@ export class ApplianceSync {
       // nothing left to do (it cost a second full pass of six requests).
       this.cancelNotReadyRetry(deviceId);
       // Every datapoint the appliance has exists now — the tree the previous adapter
-      // generation built for it can hand over what the user attached to it.
-      await this.adoptLegacyTree(deviceId, haId);
+      // generation built for it can hand over what the user attached to it. Not while
+      // a read is missing: what has no counterpart yet would go with the old tree.
+      if (!READ_STEPS.some(name => this.missedReads.has(`${haId}|${name}`))) {
+        await this.adoptLegacyTree(deviceId, haId);
+      }
+      if (only !== undefined) {
+        return;
+      }
       // A dryer's recommendation after the last wash — once per pass, and again when a washer of the account finishes;
       // off the pass, so a slow services host holds no subscription and no live update.
       void this.guarded(() => this.refreshDryRecommendation(deviceId));
