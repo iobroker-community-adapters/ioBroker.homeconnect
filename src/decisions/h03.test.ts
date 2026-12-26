@@ -4,7 +4,6 @@
 // makes more sense here" · "and for electricity too kWh is the more sensible unit" · 19:46 "yes, your suggestions
 // are absolutely great" · 2026-09-30 11:27 "detergent is given by the machine (dosing) in ML".
 import { describe, expect, it, vi } from "vitest";
-import { transformItem } from "../lib/value-transformer";
 import { resolveWrite } from "../lib/command-dispatch";
 import { ApplianceSync, type AdapterPort } from "../lib/appliance-sync";
 import type { WriteRequest } from "../lib/command-dispatch";
@@ -186,59 +185,109 @@ class MemoryPort implements AdapterPort {
 /** Let the fire-and-forget chains of the sync land. */
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
-const SUMMARY =
-  '{"counter":359,"end":"2026-09-27T14:47:59.859Z","sequence":[{"configuration":{"options":[],"program":31670},"details":[{"uid":623,"value":35900},{"uid":626,"value":1},{"uid":628,"value":40},{"uid":8198,"value":21}]}],"start":"2026-09-27T14:35:55.271Z"}';
+/**
+ * A run summary of the washer-dryer: 12 min 34 s, with the given figures.
+ *
+ * @param figures the figures by the appliance's feature numbers
+ * @returns the value the cloud sends
+ */
+const summary = (figures: Record<number, number>): string =>
+  JSON.stringify({
+    counter: 359,
+    start: "2026-09-27T14:35:00.000Z",
+    end: "2026-09-27T14:47:34.000Z",
+    sequence: [
+      {
+        configuration: { options: [], program: 31670 },
+        details: Object.entries(figures).map(([uid, value]) => ({ uid: Number(uid), value })),
+      },
+    ],
+  });
+
+/**
+ * A washer-dryer that reports the given values.
+ *
+ * @param status what its status read answers
+ * @returns the value and unit a datapoint shows
+ */
+async function washerDryer(status: unknown[]): Promise<(id: string) => { value: unknown; unit: unknown }> {
+  const port = new MemoryPort();
+  const sync = new ApplianceSync(port);
+  port.sync = sync;
+  port.appliance("HA-1", "Wt", "WasherDryer", true, status);
+  await sync.syncAppliances();
+  await settle();
+  return id => ({ value: port.states.get(`wt-1.${id}`)?.val, unit: port.objects.get(`wt-1.${id}`)?.common.unit });
+}
 
 describe("H-03 the unit table", () => {
-  const shown = (key: string, value: number, unit: string): { value: unknown; unit: unknown } => {
-    const t = transformItem({ key, value, unit });
-    return { value: t.value, unit: t.common.unit };
-  };
-
-  it("shows each value in the unit of the table", () => {
-    // krobi's washer-dryer, 2026-09-29: 2,011,440 s and 139,858 Wh.
-    expect(shown("BSH.Common.Status.Program.All.Time.Effective", 2_011_440, "seconds")).toEqual({
-      value: 558.7,
-      unit: "h",
-    });
-    expect(shown("BSH.Common.Status.Program.All.Energy.Consumed", 139_858, "Wh")).toEqual({
-      value: 139.86,
-      unit: "kWh",
-    });
-    expect(shown("BSH.Common.Status.Program.All.Water.Consumed", 12_171_000, "ml")).toEqual({
-      value: 12171,
-      unit: "l",
-    });
-    expect(shown("LaundryCare.Washer.Status.Detergent.All.Consumed", 5_450, "ml")).toEqual({ value: 5.5, unit: "l" });
-    expect(shown("LaundryCare.Common.Option.LoadRecommendation", 4_500, "gram")).toEqual({ value: 4.5, unit: "kg" });
-    expect(shown("BSH.Common.Option.RemainingProgramTime", 9_060, "seconds")).toEqual({ value: 151, unit: "min" });
+  it("shows the lifetime running time in h with one decimal, of the appliance and of a program", async () => {
+    const shown = await washerDryer([
+      // krobi's washer-dryer, 2026-09-29: 2,011,440 s
+      { key: "BSH.Common.Status.Program.All.Time.Effective", value: 2_011_440, unit: "seconds" },
+      // 895,200 s of one program
+      { key: "LaundryCare.Common.Status.Program.Details.Program01", value: "D3sHAF0AXwANqOA" },
+    ]);
+    expect(shown("counters.programAllTimeEffective")).toEqual({ value: 558.7, unit: "h" });
+    expect(shown("statistics.cotton.runtime")).toEqual({ value: 248.7, unit: "h" });
   });
 
-  it("writes a duration back in the appliance's unit", () => {
-    const req = resolveWrite({
+  it("shows energy in kWh with two decimals, in total and of the last run", async () => {
+    const shown = await washerDryer([
+      { key: "BSH.Common.Status.Program.All.Energy.Consumed", value: 139_858, unit: "Wh" },
+      { key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: summary({ 628: 1_234 }) },
+    ]);
+    expect(shown("counters.programAllEnergyConsumed")).toEqual({ value: 139.86, unit: "kWh" });
+    expect(shown("history.latest.energy")).toEqual({ value: 1.23, unit: "kWh" });
+  });
+
+  it("shows the water consumed in total in l with one decimal", async () => {
+    const shown = await washerDryer([
+      { key: "BSH.Common.Status.Program.All.Water.Consumed", value: 12_171_460, unit: "ml" },
+    ]);
+    expect(shown("counters.programAllWaterConsumed")).toEqual({ value: 12171.5, unit: "l" });
+  });
+
+  it("shows the water of the last run in l with one decimal", async () => {
+    const shown = await washerDryer([
+      { key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: summary({ 623: 35_940 }) },
+    ]);
+    expect(shown("history.latest.water")).toEqual({ value: 35.9, unit: "l" });
+  });
+
+  it("shows the load in kg with one decimal", async () => {
+    const shown = await washerDryer([
+      { key: "LaundryCare.Common.Option.LoadRecommendation", value: 4_560, unit: "gram" },
+    ]);
+    expect(shown("run.loadRecommendation")).toEqual({ value: 4.6, unit: "kg" });
+  });
+
+  it("shows durations in whole minutes, of the program under way and of the last run", async () => {
+    const shown = await washerDryer([
+      { key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Run" },
+      { key: "BSH.Common.Option.RemainingProgramTime", value: 9_100, unit: "seconds" },
+      { key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: summary({}) },
+    ]);
+    expect(shown("run.remainingProgramTime")).toEqual({ value: 152, unit: "min" });
+    expect(shown("history.latest.duration")).toEqual({ value: 13, unit: "min" });
+  });
+
+  it("shows detergent and softener of the last run in ml", async () => {
+    const shown = await washerDryer([
+      { key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: summary({ 8198: 21, 8200: 35 }) },
+    ]);
+    expect(shown("history.latest.detergent")).toEqual({ value: 21, unit: "ml" });
+    expect(shown("history.latest.softener")).toEqual({ value: 35, unit: "ml" });
+  });
+
+  it("writes back in the appliance's unit", () => {
+    const request = resolveWrite({
       haId: "HA-1",
-      channel: "options",
-      id: "duration",
-      bshKey: "BSH.Common.Option.Duration",
+      channel: "settings",
+      id: "alarmClock",
+      bshKey: "BSH.Common.Setting.AlarmClock",
       value: 30,
     });
-    expect(req?.body).toEqual({ key: "BSH.Common.Option.Duration", value: 1800 });
-  });
-
-  it("shows the last run's energy in kWh, its water in litres and its detergent in ml", async () => {
-    const port = new MemoryPort();
-    const sync = new ApplianceSync(port);
-    port.sync = sync;
-    port.appliance("HA-1", "Wt", "WasherDryer", true, [
-      { key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: SUMMARY },
-    ]);
-    await sync.syncAppliances();
-    await settle();
-    expect(port.states.get("wt-1.history.latest.energy")?.val).toBe(0.04);
-    expect(port.objects.get("wt-1.history.latest.energy")?.common).toMatchObject({ unit: "kWh" });
-    expect(port.states.get("wt-1.history.latest.water")?.val).toBe(35.9);
-    expect(port.objects.get("wt-1.history.latest.water")?.common).toMatchObject({ unit: "l" });
-    expect(port.states.get("wt-1.history.latest.detergent")?.val).toBe(21);
-    expect(port.objects.get("wt-1.history.latest.detergent")?.common).toMatchObject({ unit: "ml" });
+    expect((request?.body as { value?: unknown } | undefined)?.value).toBe(1800);
   });
 });

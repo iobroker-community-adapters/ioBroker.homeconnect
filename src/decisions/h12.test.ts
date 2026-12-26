@@ -5,30 +5,40 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-describe("H-12 the sign-in panel is a React component inside the jsonConfig settings", () => {
-  it("embeds the custom sign-in component in the jsonConfig page", () => {
-    const io = JSON.parse(readFileSync(join(process.cwd(), "io-package.json"), "utf8")) as {
-      common: { adminUI?: { config?: string } };
-    };
-    expect(io.common.adminUI?.config).toBe("json");
-    const config: unknown = JSON.parse(readFileSync(join(process.cwd(), "admin", "jsonConfig.json"), "utf8"));
-    const panels: Array<Record<string, unknown>> = [];
-    const walk = (node: unknown): void => {
-      if (node !== null && typeof node === "object") {
-        const item = node as Record<string, unknown>;
-        if (item.type === "custom" && typeof item.name === "string" && item.name.endsWith("/Components/SignIn")) {
-          panels.push(item);
-        }
-        Object.values(item).forEach(walk);
+/**
+ * A file of the adapter as JSON.
+ *
+ * @param path its path in the repository
+ * @returns the content
+ */
+const json = (...path: string[]): Record<string, unknown> =>
+  JSON.parse(readFileSync(join(process.cwd(), ...path), "utf8")) as Record<string, unknown>;
+
+/** The controls of the settings page, by their key. */
+const controls = new Map<string, Record<string, unknown>>();
+const walk = (node: unknown): void => {
+  if (node !== null && typeof node === "object") {
+    for (const [key, value] of Object.entries(node)) {
+      if (value !== null && typeof value === "object" && typeof (value as Record<string, unknown>).type === "string") {
+        controls.set(key, value as Record<string, unknown>);
       }
-    };
-    walk(config);
-    expect(panels).toHaveLength(1);
-    expect(panels[0].url).toBe("custom/customComponents.js");
+      walk(value);
+    }
+  }
+};
+walk(json("admin", "jsonConfig.json"));
+
+// That the panel follows the sign-in and answers at the button is proved where React runs: the guard of the panel.
+describe("H-12 the sign-in part is a panel of its own, the other settings are jsonConfig", () => {
+  it("shows the sign-in panel on the settings page", () => {
+    const panels = [...controls.values()].filter(control => control.type === "custom").map(control => control.name);
+    expect(panels).toContain("HomeConnectComponentSet/Components/SignIn");
   });
 
-  it("keeps the panel's source as React", () => {
-    const panel = readFileSync(join(process.cwd(), "src-admin", "src", "SignIn.tsx"), "utf8");
-    expect(panel).toMatch(/^import .* from ["']react["'];$/m);
+  it("offers every setting as a control of jsonConfig", () => {
+    const io = json("io-package.json") as { common: { adminUI?: { config?: string } }; native: object };
+    expect(io.common.adminUI?.config).toBe("json");
+    const other = Object.keys(io.native).filter(key => (controls.get(key)?.type ?? "custom") === "custom");
+    expect(other).toEqual([]);
   });
 });

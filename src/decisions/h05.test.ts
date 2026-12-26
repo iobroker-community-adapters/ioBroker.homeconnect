@@ -2,7 +2,6 @@
 // — latest, previous, thirdLatest … — never counting numbers. krobi 2026-09-29 22:05: "could the ids here maybe be
 // named somehow sensibly? … just counting through is extra lazy too".
 import { describe, expect, it, vi } from "vitest";
-import { runSegment } from "../lib/run-ordinal";
 import { ApplianceSync, type AdapterPort } from "../lib/appliance-sync";
 import type { WriteRequest } from "../lib/command-dispatch";
 import type { JsonResult } from "../lib/http";
@@ -183,31 +182,41 @@ class MemoryPort implements AdapterPort {
 /** Let the fire-and-forget chains of the sync land. */
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
-describe("H-05 named runs in the history", () => {
-  it("names the runs from the newest back", () => {
-    expect([1, 2, 3, 4, 5].map(runSegment)).toEqual([
-      "latest",
-      "previous",
-      "thirdLatest",
-      "fourthLatest",
-      "fifthLatest",
-    ]);
-  });
+/**
+ * One history record: a 16-bit number per run, the oldest first, as the appliance sends it.
+ *
+ * @param runs the numbers, oldest first
+ * @returns the encoded value
+ */
+const record = (runs: number[]): string => Buffer.from(runs.flatMap(n => [n >> 8, n & 0xff])).toString("base64url");
 
-  it("draws the history under those names, with no counted id", async () => {
+describe("H-05 named runs in the history", () => {
+  // Five runs of the same program, 50 minutes the oldest, 10 minutes the newest.
+  const read = async (): Promise<MemoryPort> => {
     const port = new MemoryPort();
     const sync = new ApplianceSync(port);
     port.sync = sync;
     port.appliance("HA-1", "Wt", "WasherDryer", true, [
-      { key: "LaundryCare.Common.Status.Program.History.Uid", value: "ewN7B3u2e7Y" },
-      { key: "LaundryCare.Common.Status.Program.History.EffectiveTime", value: "AL0A-QAMAAw" },
+      { key: "LaundryCare.Common.Status.Program.History.Uid", value: record([31670, 31670, 31670, 31670, 31670]) },
+      { key: "LaundryCare.Common.Status.Program.History.EffectiveTime", value: record([50, 40, 30, 20, 10]) },
     ]);
     await sync.syncAppliances();
     await settle();
+    return port;
+  };
+
+  it("counts back from the newest run: latest, previous, thirdLatest", async () => {
+    const port = await read();
+    const minutes = (run: string): unknown => port.states.get(`wt-1.history.${run}.duration`)?.val;
+    expect(minutes("latest")).toBe(10);
+    expect(minutes("previous")).toBe(20);
+    expect(minutes("thirdLatest")).toBe(30);
+  });
+
+  it("gives every run a name of its own and none a counting number", async () => {
+    const port = await read();
     const runs = [...port.objects.keys()].filter(id => /^wt-1\.history\.[^.]+$/.test(id));
-    expect(runs).toEqual(
-      expect.arrayContaining(["wt-1.history.latest", "wt-1.history.previous", "wt-1.history.thirdLatest"]),
-    );
-    expect([...port.objects.keys()].filter(id => /\.history\.(program|duration)\d/.test(id))).toEqual([]);
+    expect(runs).toHaveLength(5);
+    expect([...port.objects.keys()].filter(id => /^wt-1\.history\..*\d/.test(id))).toEqual([]);
   });
 });

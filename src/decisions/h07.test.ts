@@ -3,7 +3,6 @@
 // 2026-09-30 21:20: "under options are
 // the program status and remaining run etc., but doesn't that rather belong under status? that is no option after all."
 import { describe, expect, it, vi } from "vitest";
-import { transformItem } from "../lib/value-transformer";
 import { ApplianceSync, type AdapterPort } from "../lib/appliance-sync";
 import type { WriteRequest } from "../lib/command-dispatch";
 import type { JsonResult } from "../lib/http";
@@ -184,38 +183,75 @@ class MemoryPort implements AdapterPort {
 /** Let the fire-and-forget chains of the sync land. */
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
-describe("H-07 run values stand under run", () => {
-  it("puts a run value the cloud delivers as an option under run, read-only", () => {
-    for (const key of [
-      "BSH.Common.Option.RemainingProgramTime",
-      "BSH.Common.Option.ProgramProgress",
-      "BSH.Common.Option.ElapsedProgramTime",
-      "BSH.Common.Option.EstimatedTotalProgramTime",
-    ]) {
-      const t = transformItem({ key, value: 10, unit: "seconds" });
-      expect(t.channel, key).toBe("run");
-      expect(t.common.write, key).toBe(false);
-    }
-  });
+/** One value as the cloud sends it. */
+interface Item {
+  key: string;
+  value?: unknown;
+  type?: string;
+  unit?: string;
+}
 
-  it("takes no run value of a program definition into the options", async () => {
+/**
+ * An appliance with a program under way, whose program definition names the same run value.
+ *
+ * @param type its appliance type
+ * @param item the run value it reports
+ * @returns the port and the ids of every datapoint made of that value
+ */
+async function underWay(type: string, item: Item): Promise<{ port: MemoryPort; made: string[] }> {
+  const plain = async (reported: Item[], defined: Item[]): Promise<MemoryPort> => {
     const port = new MemoryPort();
     const sync = new ApplianceSync(port);
     port.sync = sync;
-    port.appliance("HA-1", "Spueler", "Dishwasher", true);
-    const program = "Dishcare.Dishwasher.Program.Eco50";
+    port.appliance("HA-1", "Geraet", type, true, [
+      { key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Run" },
+    ]);
+    const program = "LaundryCare.Washer.Program.Cotton";
     port.answers.set("/api/homeappliances/HA-1/programs/available", { programs: [{ key: program }] });
     port.answers.set(`/api/homeappliances/HA-1/programs/available/${program}`, {
       key: program,
       options: [
-        { key: "BSH.Common.Option.RemainingProgramTime", type: "Int", unit: "seconds" },
         { key: "BSH.Common.Option.StartInRelative", type: "Int", unit: "seconds", constraints: { min: 0, max: 86400 } },
+        ...defined,
       ],
     });
     await sync.syncAppliances();
+    sync.handleStreamEvent({ event: "NOTIFY", id: "HA-1", data: JSON.stringify({ haId: "HA-1", items: reported }) });
     await settle();
-    expect(port.objects.has("spueler-1.options.remainingProgramTime")).toBe(false);
-    // An option a user sets stays an option.
-    expect(port.objects.get("spueler-1.options.startInRelative")?.common).toMatchObject({ write: true });
+    if (!port.objects.has("geraet-1.options.startInRelative")) {
+      throw new Error("the option a user sets is missing — this guard has nothing to judge");
+    }
+    return port;
+  };
+  const without = await plain([], []);
+  const port = await plain([item], [{ key: item.key, type: "Int", ...(item.unit ? { unit: item.unit } : {}) }]);
+  const made = [...port.objects.keys()].filter(
+    id => !without.objects.has(id) && port.objects.get(id)?.type === "state",
+  );
+  return { port, made };
+}
+
+const PHASE = "LaundryCare.Washer.EnumType.ProcessPhase.Rinsing";
+
+describe("H-07 run values stand read-only under run and are no options", () => {
+  it.each<[string, string, Item, string]>([
+    [
+      "remaining time",
+      "Washer",
+      { key: "BSH.Common.Option.RemainingProgramTime", value: 600, unit: "seconds" },
+      "remainingProgramTime",
+    ],
+    ["progress", "Washer", { key: "BSH.Common.Option.ProgramProgress", value: 40, unit: "%" }, "programProgress"],
+    ["program phase", "Washer", { key: "LaundryCare.Washer.Option.ProcessPhase", value: PHASE }, "processPhase"],
+    [
+      "elapsed time",
+      "Oven",
+      { key: "BSH.Common.Option.ElapsedProgramTime", value: 60, unit: "seconds" },
+      "elapsedProgramTime",
+    ],
+  ])("puts the %s under run alone, read-only", async (_name, type, item, id) => {
+    const { port, made } = await underWay(type, item);
+    expect(made).toEqual([`geraet-1.run.${id}`]);
+    expect(port.objects.get(`geraet-1.run.${id}`)?.common).toMatchObject({ write: false });
   });
 });

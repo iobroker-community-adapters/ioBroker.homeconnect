@@ -182,21 +182,45 @@ class MemoryPort implements AdapterPort {
 /** Let the fire-and-forget chains of the sync land. */
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
+/**
+ * A dishwasher of the account, read once.
+ *
+ * @returns the port with its tree, the sync, and the ids of the appliance's tree
+ */
+async function dishwasher(): Promise<{ port: MemoryPort; sync: ApplianceSync; tree: () => string[] }> {
+  const port = new MemoryPort();
+  const sync = new ApplianceSync(port);
+  port.sync = sync;
+  port.appliance("HA-1", "Spueler", "Dishwasher", true);
+  await sync.syncAppliances();
+  await settle();
+  const tree = (): string[] => [...port.objects.keys()].filter(id => id === "spueler-1" || id.startsWith("spueler-1."));
+  if (tree().length < 2) {
+    throw new Error("the dishwasher has no tree — this guard has nothing to judge");
+  }
+  return { port, sync, tree };
+}
+
 describe("B-02 a removed appliance goes, a switched-off one stays", () => {
-  it("keeps the tree of a disconnected appliance and deletes the tree of a depaired one", async () => {
-    const port = new MemoryPort();
-    const sync = new ApplianceSync(port);
-    port.sync = sync;
-    port.appliance("HA-1", "Spueler", "Dishwasher", true);
-    await sync.syncAppliances();
-    await settle();
-    expect(port.objects.has("spueler-1")).toBe(true);
-    sync.handleStreamEvent({ event: "DISCONNECTED", id: "HA-1", data: JSON.stringify({ haId: "HA-1" }) });
-    await settle();
-    expect(port.objects.has("spueler-1")).toBe(true);
-    expect(port.states.get("spueler-1.info.reachable")?.val).toBe(false);
+  it("deletes the tree of an appliance Home Connect reports as removed (DEPAIRED)", async () => {
+    const { sync, tree } = await dishwasher();
     sync.handleStreamEvent({ event: "DEPAIRED", id: "HA-1", data: JSON.stringify({ haId: "HA-1" }) });
     await settle();
-    expect([...port.objects.keys()].filter(id => id === "spueler-1" || id.startsWith("spueler-1."))).toEqual([]);
+    expect(tree()).toEqual([]);
+  });
+
+  it("keeps the tree of an appliance that is merely switched off", async () => {
+    const { port, sync, tree } = await dishwasher();
+    const before = tree();
+    sync.handleStreamEvent({ event: "DISCONNECTED", id: "HA-1", data: JSON.stringify({ haId: "HA-1" }) });
+    await settle();
+    expect(tree()).toEqual(before);
+    // The next read of the account lists it as not connected.
+    port.answers.set("/api/homeappliances", {
+      homeappliances: [{ haId: "HA-1", name: "Spueler", type: "Dishwasher", enumber: "Spueler", connected: false }],
+    });
+    await sync.syncAppliances();
+    await settle();
+    expect(tree()).toEqual(before);
   });
 });

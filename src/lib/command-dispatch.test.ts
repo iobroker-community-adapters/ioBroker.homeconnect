@@ -300,3 +300,16 @@ describe("resolveEnum (audit 2026-09-24, F6/F7)", () => {
     expect(resolveEnum(42, [dryer])).toBeUndefined();
   });
 });
+
+describe("resolveWrite converts a shown number back", () => {
+  it("sends the duration of a program in the appliance's seconds", () => {
+    const request = resolveWrite({
+      haId: "HA-1",
+      channel: "options",
+      id: "duration",
+      bshKey: "BSH.Common.Option.Duration",
+      value: 30,
+    });
+    expect(request?.body).toEqual({ key: "BSH.Common.Option.Duration", value: 1800 });
+  });
+});

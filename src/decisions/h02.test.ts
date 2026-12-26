@@ -8,7 +8,6 @@
 // krobi 2026-11-05 19:11: "Yes" to "Should homeconnect send, when switching off, the off value Home Connect names for the
 // appliance type, as in the table?"
 import { describe, expect, it, vi } from "vitest";
-import { transformItem } from "../lib/value-transformer";
 import { ApplianceSync, type AdapterPort } from "../lib/appliance-sync";
 import type { WriteRequest } from "../lib/command-dispatch";
 import type { JsonResult } from "../lib/http";
@@ -194,7 +193,12 @@ const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5
 const POWER = "BSH.Common.Setting.PowerState";
 const value = (v: string): string => `BSH.Common.EnumType.PowerState.${v}`;
 
-type Appliance = { port: MemoryPort; sync: ApplianceSync; power: string };
+type Appliance = {
+  port: MemoryPort;
+  power: string;
+  report: (tail: string) => Promise<void>;
+  switchedOff: () => Promise<unknown>;
+};
 
 /**
  * An appliance of one type, read once.
@@ -202,7 +206,7 @@ type Appliance = { port: MemoryPort; sync: ApplianceSync; power: string };
  * @param type its appliance type
  * @param offered the power values it offers (tails)
  * @param reported the power value it reports (tail)
- * @returns the port, the sync and the full id of its power switch
+ * @returns the port, the id of its power datapoint, a report over the stream, and the value a switch-off sends
  */
 async function oneAppliance(type: string, offered: string[], reported: string): Promise<Appliance> {
   const port = new MemoryPort();
@@ -220,92 +224,68 @@ async function oneAppliance(type: string, offered: string[], reported: string): 
   await sync.syncAppliances();
   await settle();
   const power = [...port.objects.keys()].find(id => id.endsWith(".settings.powerState"));
-  expect(power, type).toBeDefined();
-  return { port, sync, power: `${port.namespace}.${power}` };
-}
-
-/**
- * What a switch write of the power sends.
- *
- * @param appliance the appliance to switch
- * @param on the written switch state
- * @returns the body of the request that went out
- */
-async function sends(appliance: Appliance, on: boolean): Promise<unknown> {
-  await appliance.sync.handleWrite(appliance.power, on);
-  return appliance.port.writes.at(-1)?.body;
+  if (power === undefined) {
+    throw new Error(`${type} has no power datapoint — this guard has nothing to judge`);
+  }
+  return {
+    port,
+    power,
+    report: async tail => {
+      sync.handleStreamEvent({
+        event: "NOTIFY",
+        id: "HA-1",
+        data: JSON.stringify({ haId: "HA-1", items: [{ key: POWER, value: value(tail) }] }),
+      });
+      await settle();
+    },
+    switchedOff: async () => {
+      await sync.handleWrite(`${port.namespace}.${power}`, false);
+      return (port.writes.at(-1)?.body as { value?: unknown } | undefined)?.value;
+    },
+  };
 }
 
 const ALL = ["MainsOff", "Off", "On", "Standby"];
 
-describe("H-02 On with Off, Standby or MainsOff is a switch; switching off follows Home Connect's table", () => {
-  it("S1 shows the power state as a boolean switch", () => {
-    const on = transformItem({
-      key: POWER,
-      value: value("On"),
-      constraints: { allowedvalues: [value("On"), value("Standby")] },
-    });
-    expect(on.common).toMatchObject({ type: "boolean", role: "switch.power", write: true });
-    expect(on.value).toBe(true);
-    expect(transformItem({ key: POWER, value: value("Standby") }).value).toBe(false);
-    expect(transformItem({ key: POWER, value: value("Off") }).value).toBe(false);
-    expect(transformItem({ key: POWER, value: value("MainsOff") }).value).toBe(false);
+describe("H-02 On with Standby, Off or MainsOff is a switch; switching off follows Home Connect's table", () => {
+  it.each(["Standby", "Off", "MainsOff"])("shows On with %s as a boolean", async off => {
+    const { port, power, report } = await oneAppliance("Washer", ["On", off], "On");
+    expect(port.objects.get(power)?.common).toMatchObject({ type: "boolean" });
+    expect(port.states.get(power)?.val).toBe(true);
+    await report(off);
+    expect(port.states.get(power)?.val).toBe(false);
   });
 
-  it("S2 switches off with the off value Home Connect names for the appliance type", async () => {
-    const table: Array<[string, string]> = [
-      ["Oven", "Standby"],
-      ["AirConditioner", "Standby"],
-      ["WarmingDrawer", "Standby"],
-      ["CoffeeMaker", "Standby"],
-      ["CleaningRobot", "Standby"],
-      ["CookProcessor", "Standby"],
-      ["Dishwasher", "Off"],
-      ["Hob", "Off"],
-      ["Hood", "Off"],
-    ];
-    for (const [type, off] of table) {
-      // The appliance reports the other off value: the table decides, not the report.
-      const reported = off === "Standby" ? "Off" : "Standby";
-      const appliance = await oneAppliance(type, ALL, reported);
-      expect(await sends(appliance, false), type).toEqual({ key: POWER, value: value(off) });
-    }
+  // Each appliance offers every off value and reports the other one: only the table can decide.
+  it.each(["Oven", "AirConditioner", "WarmingDrawer", "CoffeeMaker", "CleaningRobot", "CookProcessor"])(
+    "switches the type %s off with Standby",
+    async type => {
+      const { switchedOff } = await oneAppliance(type, ALL, "Off");
+      expect(await switchedOff()).toBe(value("Standby"));
+    },
+  );
+
+  it.each(["Dishwasher", "Hob", "Hood"])("switches the type %s off with Off", async type => {
+    const { switchedOff } = await oneAppliance(type, ALL, "Standby");
+    expect(await switchedOff()).toBe(value("Off"));
   });
 
-  it("S3 switches the microwave off with the off value it last reported", async () => {
-    const offered = ["Off", "On", "Standby"];
-    expect(await sends(await oneAppliance("Microwave", offered, "Standby"), false)).toEqual({
-      key: POWER,
-      value: value("Standby"),
-    });
-    expect(await sends(await oneAppliance("Microwave", offered, "Off"), false)).toEqual({
-      key: POWER,
-      value: value("Off"),
-    });
-    // The last report counts, not the first: Standby read at the start, Off reported on the stream afterwards.
-    const microwave = await oneAppliance("Microwave", offered, "Standby");
-    microwave.sync.handleStreamEvent({
-      event: "NOTIFY",
-      id: "HA-1",
-      data: JSON.stringify({ haId: "HA-1", items: [{ key: POWER, value: value("Off") }] }),
-    });
-    await settle();
-    expect(await sends(microwave, false)).toEqual({ key: POWER, value: value("Off") });
+  it("switches the microwave off with the off value it last reported", async () => {
+    const { report, switchedOff } = await oneAppliance("Microwave", ["Off", "On", "Standby"], "Off");
+    expect(await switchedOff()).toBe(value("Off"));
+    await report("Standby");
+    expect(await switchedOff()).toBe(value("Standby"));
+    await report("Off");
+    expect(await switchedOff()).toBe(value("Off"));
   });
 
-  it("S4 switches off with Off where the appliance offers it, else Standby, without a report and for every other type", async () => {
-    expect(await sends(await oneAppliance("Microwave", ["Off", "On", "Standby"], "On"), false)).toEqual({
-      key: POWER,
-      value: value("Off"),
-    });
-    expect(await sends(await oneAppliance("Washer", ["Off", "On"], "Off"), false)).toEqual({
-      key: POWER,
-      value: value("Off"),
-    });
-    expect(await sends(await oneAppliance("Washer", ["On", "Standby"], "Standby"), false)).toEqual({
-      key: POWER,
-      value: value("Standby"),
-    });
-    expect(await sends(await oneAppliance("Oven", ALL, "Standby"), true)).toEqual({ key: POWER, value: value("On") });
+  it("without a reported off value switches the microwave off with Off where it offers it, else Standby", async () => {
+    expect(await (await oneAppliance("Microwave", ["Off", "On", "Standby"], "On")).switchedOff()).toBe(value("Off"));
+    expect(await (await oneAppliance("Microwave", ["On", "Standby"], "On")).switchedOff()).toBe(value("Standby"));
+  });
+
+  it("switches every other type off with Off where it offers it, else Standby, whatever it reported", async () => {
+    expect(await (await oneAppliance("Washer", ["Off", "On", "Standby"], "Standby")).switchedOff()).toBe(value("Off"));
+    expect(await (await oneAppliance("Washer", ["On", "Standby"], "On")).switchedOff()).toBe(value("Standby"));
   });
 });

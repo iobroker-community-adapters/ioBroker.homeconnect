@@ -33,6 +33,7 @@ class MemoryPort implements AdapterPort {
   readonly notReady = new Set<string>();
   readonly timers: Array<{ cb: () => void; ms: number; live: boolean }> = [];
   readonly deleted: string[] = [];
+  readonly asked: string[] = [];
   sync: ApplianceSync | undefined;
 
   private rel(id: string): string | undefined {
@@ -136,6 +137,7 @@ class MemoryPort implements AdapterPort {
     return undefined;
   }
   apiGet(path: string): Promise<unknown> {
+    this.asked.push(path);
     if (this.notReady.has(path)) {
       this.sync?.noteNotReady(path);
       return Promise.resolve(undefined);
@@ -182,45 +184,52 @@ class MemoryPort implements AdapterPort {
 /** Let the fire-and-forget chains of the sync land. */
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
-describe("H-13 a not-ready appliance is read again by the adapter, quietly", () => {
-  it("backs off 30, 60 and 120 s and gives up without a warning", async () => {
-    const port = new MemoryPort();
-    const sync = new ApplianceSync(port);
-    port.sync = sync;
-    port.appliance("HA-1", "Spueler", "Dishwasher", true);
-    port.notReady.add("/api/homeappliances/HA-1/status");
-    await sync.syncAppliances();
+/**
+ * A dishwasher that was just switched on and answers "not ready" from then on.
+ *
+ * @returns the port and what happened so far
+ */
+async function switchedOn(): Promise<{ port: MemoryPort; reads: () => number; next: () => Promise<number[]> }> {
+  const port = new MemoryPort();
+  const sync = new ApplianceSync(port);
+  port.sync = sync;
+  port.appliance("HA-1", "Spueler", "Dishwasher", false);
+  await sync.syncAppliances();
+  await settle();
+  const status = "/api/homeappliances/HA-1/status";
+  port.notReady.add(status);
+  sync.handleStreamEvent({ event: "CONNECTED", id: "HA-1", data: JSON.stringify({ haId: "HA-1" }) });
+  await settle();
+  const reads = (): number => port.asked.filter(path => path === status).length;
+  if (reads() !== 1) {
+    throw new Error("the appliance was not read when it was switched on — this guard has nothing to judge");
+  }
+  // Lets every wait that is running end, and says how long each was.
+  const next = async (): Promise<number[]> => {
+    const waits = port.timers.splice(0).filter(timer => timer.live);
+    waits.forEach(timer => timer.cb());
     await settle();
-    const delays: number[] = [];
-    for (let round = 0; round < 4; round++) {
-      for (const t of port.timers.splice(0).filter(x => x.live)) {
-        delays.push(t.ms);
-        t.cb();
-      }
-      await settle();
-    }
-    expect(delays).toEqual([30_000, 60_000, 120_000]);
-    expect(port.logs.filter(l => l.startsWith("warn") || l.startsWith("error") || l.startsWith("info"))).toEqual(
-      port.logs.filter(l => l.startsWith("info") && !/initializ|not ready|reconnect/i.test(l)),
-    );
-    expect(port.logs.some(l => l.startsWith("debug") && /next reconnect/.test(l))).toBe(true);
+    return waits.map(timer => timer.ms);
+  };
+  return { port, reads, next };
+}
+
+describe("H-13 an appliance that is not ready is read again, quietly", () => {
+  it("reads it again after 30, 60 and 120 s, and then no more", async () => {
+    const { reads, next } = await switchedOn();
+    expect([await next(), reads()]).toEqual([[30_000], 2]);
+    expect([await next(), reads()]).toEqual([[60_000], 3]);
+    expect([await next(), reads()]).toEqual([[120_000], 4]);
+    expect([await next(), reads()]).toEqual([[], 4]);
   });
 
-  it("reads the appliance in full once it is ready", async () => {
-    const port = new MemoryPort();
-    const sync = new ApplianceSync(port);
-    port.sync = sync;
-    port.appliance("HA-1", "Spueler", "Dishwasher", true, [
-      { key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Ready" },
-    ]);
-    port.notReady.add("/api/homeappliances/HA-1/status");
-    await sync.syncAppliances();
-    await settle();
-    port.notReady.clear();
-    for (const t of port.timers.splice(0).filter(x => x.live)) {
-      t.cb();
-    }
-    await settle();
-    expect(port.states.get("spueler-1.status.operationState")?.val).toBe("ready");
+  it("logs the giving up on debug only", async () => {
+    const { port, next } = await switchedOn();
+    await next();
+    await next();
+    port.logs.length = 0;
+    await next();
+    expect(port.logs.length).toBeGreaterThan(0);
+    expect(port.logs.filter(line => !line.startsWith("debug: "))).toEqual([]);
   });
 });

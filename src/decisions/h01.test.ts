@@ -186,31 +186,103 @@ const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5
 const SUMMARY =
   '{"counter":359,"end":"2026-09-27T14:47:59.859Z","sequence":[{"configuration":{"options":[],"program":31670},"details":[{"uid":623,"value":35900},{"uid":626,"value":1},{"uid":628,"value":40},{"uid":8198,"value":21}]}],"start":"2026-09-27T14:35:55.271Z"}';
 
+/** One value as the cloud sends it. */
+interface Item {
+  key: string;
+  value: unknown;
+}
+
+/**
+ * An appliance that reports encoded values.
+ *
+ * @param type its appliance type
+ * @param status what its status read answers
+ * @param settings what its settings read answers
+ * @returns the port, the sync, and the readable value under an id
+ */
+async function reporting(
+  type: string,
+  status: Item[],
+  settings: Item[] = [],
+): Promise<{ sync: ApplianceSync; shown: (id: string) => unknown }> {
+  const port = new MemoryPort();
+  const sync = new ApplianceSync(port);
+  port.sync = sync;
+  port.appliance("HA-1", "Wt", type, true, status);
+  port.answers.set("/api/homeappliances/HA-1/settings", { settings });
+  await sync.syncAppliances();
+  await settle();
+  return { sync, shown: id => port.states.get(`wt-1.${id}`)?.val };
+}
+
 describe("H-01 encoded appliance data becomes readable datapoints", () => {
-  it("draws the last run and the history from the encoded records, and shows no raw record", async () => {
-    const port = new MemoryPort();
-    const sync = new ApplianceSync(port);
-    port.sync = sync;
-    port.appliance("HA-1", "Wt", "WasherDryer", true, [
+  it("decodes the program history: the programs and how long they ran", async () => {
+    const { shown } = await reporting("WasherDryer", [
       { key: "LaundryCare.Common.Status.Program.History.Uid", value: "ewN7B3u2e7Y" },
       { key: "LaundryCare.Common.Status.Program.History.EffectiveTime", value: "AL0A-QAMAAw" },
-      { key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: SUMMARY },
     ]);
-    await sync.syncAppliances();
-    await settle();
-    expect(port.states.get("wt-1.history.latest.duration")?.val).toBe(12);
-    expect(port.states.get("wt-1.history.latest.water")?.val).toBe(35.9);
-    expect(port.states.get("wt-1.history.latest.duration")?.val).toBe(12);
-    const raw = [...port.objects.keys()].filter(id => /sessionSummary|historyUid|historyEffectiveTime/i.test(id));
-    expect(raw).toEqual([]);
+    expect(shown("history.latest.program")).toBe("spin");
+    expect(shown("history.thirdLatest.program")).toBe("cotton");
+    expect(shown("history.latest.duration")).toBe(12);
+    expect(shown("history.thirdLatest.duration")).toBe(249);
   });
 
-  it("decodes a record the stream hands over in another form (an object, measured 2026-10-10)", async () => {
-    const port = new MemoryPort();
-    const sync = new ApplianceSync(port);
-    port.sync = sync;
-    port.appliance("HA-1", "Wt", "WasherDryer", true);
-    await sync.syncAppliances();
+  it("decodes the program details: how often a program ran and for how long", async () => {
+    const { shown } = await reporting("WasherDryer", [
+      { key: "LaundryCare.Common.Status.Program.Details.Program01", value: "D3sHAF0AXwANqOA" },
+    ]);
+    expect(shown("statistics.cotton.completed")).toBe(93);
+    expect(shown("statistics.cotton.started")).toBe(95);
+    expect(shown("statistics.cotton.runtime")).toBe(248.7);
+  });
+
+  it("decodes the run summary: duration and consumption of the last run", async () => {
+    const { shown } = await reporting("WasherDryer", [
+      { key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: SUMMARY },
+    ]);
+    expect(shown("history.latest.duration")).toBe(12);
+    expect(shown("history.latest.water")).toBe(35.9);
+  });
+
+  it("decodes the error list: the fault codes", async () => {
+    const { shown } = await reporting("WasherDryer", [
+      { key: "BSH.Common.Status.ErrorCodesList", value: '{"length":2,"list":["E18","F21"]}' },
+    ]);
+    expect(shown("status.errorCodes")).toBe("E18, F21");
+  });
+
+  it("decodes a value that came later: the program stored in a favourite, by its number or by its key", async () => {
+    const { shown } = await reporting(
+      "WasherDryer",
+      [],
+      [
+        { key: "BSH.Common.Setting.Favorite.001.Program", value: '{"length":1,"list":[{"program":31670}]}' },
+        {
+          key: "BSH.Common.Setting.Favorite.002.Program",
+          value: '[{"key":"LaundryCare.Washer.Program.Cotton","options":[]}]',
+        },
+      ],
+    );
+    expect(shown("favorites.001.program")).toBe("spin");
+    expect(shown("favorites.002.program")).toBe("cotton");
+  });
+
+  it("decodes a value that came later: the weekdays of a scheduled task", async () => {
+    const { shown } = await reporting(
+      "CleaningRobot",
+      [],
+      [
+        {
+          key: "BSH.Common.Setting.ScheduledTask.001.ScheduledWeekDays",
+          value: '["BSH.Common.EnumType.WeekDay.Monday","BSH.Common.EnumType.WeekDay.Friday"]',
+        },
+      ],
+    );
+    expect(shown("scheduledTasks.001.scheduledWeekDays")).toBe("Monday, Friday");
+  });
+
+  it("decodes a form that came later: a record the stream hands over as an object", async () => {
+    const { sync, shown } = await reporting("WasherDryer", []);
     sync.handleStreamEvent({
       event: "STATUS",
       id: "HA-1",
@@ -219,6 +291,6 @@ describe("H-01 encoded appliance data becomes readable datapoints", () => {
       }),
     });
     await settle();
-    expect(port.states.get("wt-1.history.latest.duration")?.val).toBe(12);
+    expect(shown("history.latest.duration")).toBe(12);
   });
 });

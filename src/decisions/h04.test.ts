@@ -184,36 +184,81 @@ class MemoryPort implements AdapterPort {
 /** Let the fire-and-forget chains of the sync land. */
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
+/** One value as the cloud sends it. */
+interface Item {
+  key: string;
+  value?: unknown;
+}
+/** What an appliance answers to the three reads that can carry a connection internal. */
+interface Answers {
+  status?: Item[];
+  settings?: Item[];
+  commands?: Item[];
+}
+
+const VERSION = "LaundryCare.Common.Status.Version.Smm";
+
+/**
+ * The tree of a washer-dryer that answers its reads with the given values, and sends them over the stream afterwards.
+ *
+ * @param answers what it answers besides one ordinary value per read
+ * @returns the port and the ids of the appliance's tree
+ */
+async function washerDryer(answers: Answers): Promise<{ port: MemoryPort; ids: string[] }> {
+  const port = new MemoryPort();
+  const sync = new ApplianceSync(port);
+  port.sync = sync;
+  const status = [{ key: "BSH.Common.Status.RemoteControlActive", value: true }, ...(answers.status ?? [])];
+  const settings = [{ key: "BSH.Common.Setting.ChildLock", value: false }, ...(answers.settings ?? [])];
+  port.appliance("HA-1", "Wt", "WasherDryer", true, status);
+  port.answers.set("/api/homeappliances/HA-1/settings", { settings });
+  port.answers.set("/api/homeappliances/HA-1/commands", {
+    commands: [{ key: "BSH.Common.Command.PauseProgram" }, ...(answers.commands ?? [])],
+  });
+  await sync.syncAppliances();
+  sync.handleStreamEvent({
+    event: "STATUS",
+    id: "HA-1",
+    data: JSON.stringify({ haId: "HA-1", items: [...status, ...settings] }),
+  });
+  await settle();
+  const ids = [...port.objects.keys()].filter(id => id.startsWith("wt-1.")).sort();
+  for (const id of ["status.remoteControlActive", "settings.childLock", "commands.pauseProgram"]) {
+    if (!ids.includes(`wt-1.${id}`)) {
+      throw new Error(`the ordinary value ${id} is missing — this guard has nothing to judge`);
+    }
+  }
+  return { port, ids };
+}
+
 describe("H-04 connection internals stay out, the firmware stands under info", () => {
-  it("builds no datapoint for an internal key or another version part, and info.firmware from DomainFw", async () => {
-    const port = new MemoryPort();
-    const sync = new ApplianceSync(port);
-    port.sync = sync;
-    // krobi's washer-dryer reported these on 2026-09-29.
-    port.appliance("HA-1", "Wt", "WasherDryer", true, [
-      { key: "BSH.Common.Status.BackendConnected", value: true },
-      { key: "BSH.Common.Status.SoftwareUpdateTransactionID", value: 7 },
-      { key: "LaundryCare.Common.Status.Version.Smm.DomainFw", value: "2.5.0 17.10.2024 07:55:52" },
-      { key: "LaundryCare.Common.Status.Version.Smm.HcFw", value: "2.2.0" },
-      { key: "LaundryCare.Common.Status.Version.Smm.UiLogicFw", value: "1.8.0" },
-      { key: "LaundryCare.Common.Status.Version.Smm.OperatingSystem", value: "65.1.9" },
-    ]);
-    port.answers.set("/api/homeappliances/HA-1/settings", {
-      settings: [{ key: "BSH.Common.Setting.AllowBackendConnection", value: true }],
+  it.each<[string, Answers]>([
+    ["BackendConnected", { status: [{ key: "BSH.Common.Status.BackendConnected", value: true }] }],
+    ["AllowBackendConnection", { settings: [{ key: "BSH.Common.Setting.AllowBackendConnection", value: true }] }],
+    ["DeactivateWiFi", { commands: [{ key: "BSH.Common.Command.DeactivateWiFi" }] }],
+    ["SoftwareUpdateTransactionID", { status: [{ key: "BSH.Common.Status.SoftwareUpdateTransactionID", value: 7 }] }],
+  ])("makes no datapoint of %s", async (_name, answers) => {
+    const without = await washerDryer({});
+    expect((await washerDryer(answers)).ids).toEqual(without.ids);
+  });
+
+  it("shows the firmware as info.firmware, only the version number of DomainFw", async () => {
+    // krobi's washer-dryer, 2026-09-29
+    const { port } = await washerDryer({
+      status: [{ key: `${VERSION}.DomainFw`, value: "2.5.0 17.10.2024 07:55:52" }],
     });
-    port.answers.set("/api/homeappliances/HA-1/commands", {
-      commands: [{ key: "BSH.Common.Command.DeactivateWiFi", name: "Deactivate Wi-Fi" }],
-    });
-    await sync.syncAppliances();
-    await settle();
-    const ids = [...port.objects.keys()].filter(id => id.startsWith("wt-1."));
-    expect(ids.filter(id => /backend|softwareUpdateTransaction|deactivateWiFi|version/i.test(id))).toEqual([]);
     expect(port.states.get("wt-1.info.firmware")?.val).toBe("2.5.0");
-    expect(port.objects.get("wt-1.info.firmware")?.common).toMatchObject({
-      type: "string",
-      role: "info.firmware",
-      write: false,
+  });
+
+  it("makes no datapoint of any other version part", async () => {
+    const without = await washerDryer({});
+    const parts = await washerDryer({
+      status: [
+        { key: `${VERSION}.HcFw`, value: "2.2.0" },
+        { key: `${VERSION}.UiLogicFw`, value: "1.8.0" },
+        { key: `${VERSION}.OperatingSystem`, value: "65.1.9" },
+      ],
     });
-    expect(ids.filter(id => id.startsWith("wt-1.info.")).sort()).toEqual(["wt-1.info.firmware", "wt-1.info.reachable"]);
+    expect(parts.ids).toEqual(without.ids);
   });
 });

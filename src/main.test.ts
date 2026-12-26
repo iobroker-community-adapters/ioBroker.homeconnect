@@ -384,6 +384,7 @@ function internalOf(adapter: ioBroker.Adapter): {
   clearTimeout: ReturnType<typeof vi.fn>;
   resyncTimer: unknown;
   subscribeStatesAsync: ReturnType<typeof vi.fn>;
+  getObjectAsync: ReturnType<typeof vi.fn>;
   extendObject: ReturnType<typeof vi.fn>;
   extendForeignObjectAsync: ReturnType<typeof vi.fn>;
   setForeignObject: ReturnType<typeof vi.fn>;
@@ -4784,7 +4785,17 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     ctx.i.objects.set("wm-05.settings.powerState", { common: {}, from: "system.adapter.other.0" });
     ctx.i.objects.set("wm-1", { type: "device", common: { name: "Wm" }, native: {} });
     ctx.i.objects.set("wm-1.settings.powerState", { type: "state", common: { name: "Power" }, native: {} });
+    // It is gone before the sync takes the stored objects over, and nothing was read on it.
+    let atPriming: boolean | undefined;
+    withSync(ctx, sync =>
+      sync.primeFromObjects.mockImplementation(() => {
+        atPriming = ctx.i.objects.has("wm-05.settings.powerState");
+        return Promise.resolve(undefined);
+      }),
+    );
     await ctx.i.onReady();
+    expect(atPriming).toBe(false);
+    expect(ctx.i.getObjectAsync).not.toHaveBeenCalledWith("wm-05.settings.powerState");
     expect(ctx.i.objects.has("wm-05.settings.powerState")).toBe(false);
     expect(ctx.i.objects.has("wm-1")).toBe(true);
     expect(ctx.i.objects.has("wm-1.settings.powerState")).toBe(true);

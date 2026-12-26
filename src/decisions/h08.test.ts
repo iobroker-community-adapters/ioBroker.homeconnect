@@ -1,12 +1,12 @@
-// Core decision H-08 (accepted 2026-10-15): the cloud cannot say which events an appliance knows — the adapter creates every
-// known event of the appliance type from the first start on, so a script can be built before the event first comes.
+// Core decision H-08 (accepted 2026-10-15): the events of an appliance are there from the first start on — in the app access
+// those of the appliance's own description, in the developer access those the catalog names for its type. The cloud cannot
+// say which events an appliance knows, and a script is to be built before the event first comes.
 // krobi 2026-09-30 23:47: "I want to know beforehand which events there could be, maybe I want to trigger on empty
-// salt but now have to wait months until it happens". Each event is a plain boolean datapoint events.<event> in the
-// channel events (krobi 2026-10-16 13:26 "x events channels instead of simply true/false datapoints", 13:36 "go").
-// Where they come from (krobi 2026-12-17 12:58 "H-08 new fits"): in the app access from the appliance's own description,
-// in the developer access from the catalog of its type.
+// salt but now have to wait months until it happens"; 2026-12-17 12:58 on where they come from: "H-08 new fits".
 import { describe, expect, it, vi } from "vitest";
 import { ApplianceSync, type AccountServiceCalls, type AdapterPort } from "../lib/appliance-sync";
+import { EVENT_CATALOG } from "../lib/device-catalog";
+import { statePathForKey } from "../lib/value-transformer";
 import type { WriteRequest } from "../lib/command-dispatch";
 import type { JsonResult } from "../lib/http";
 
@@ -206,42 +206,45 @@ class AppPort extends MemoryPort {
 /** Let the fire-and-forget chains of the sync land. */
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
-describe("H-08 the events of an appliance type exist from the first start", () => {
-  it("creates the catalog events of a switched-off dishwasher as boolean datapoints, with no value claimed", async () => {
-    const port = new MemoryPort();
-    const sync = new ApplianceSync(port);
-    port.sync = sync;
-    port.appliance("HA-1", "Spueler", "Dishwasher", false);
-    await sync.syncAppliances();
-    await settle();
-    expect(port.objects.get("spueler-1.events")?.type).toBe("channel");
-    expect(port.objects.get("spueler-1.events.saltNearlyEmpty")?.type).toBe("state");
-    expect(port.objects.get("spueler-1.events.saltNearlyEmpty")?.common).toMatchObject({
-      type: "boolean",
-      role: "indicator.alarm",
-      write: false,
-    });
-    expect(port.states.get("spueler-1.events.saltNearlyEmpty")?.val).toBe(false);
-    expect(port.objects.get("spueler-1.events.rinseAidNearlyEmpty")?.type).toBe("state");
-    expect(port.objects.get("spueler-1.events.programFinished")?.type).toBe("state");
-  });
+/**
+ * The events a switched-off appliance has after the very first start.
+ *
+ * @param port the access it is read through
+ * @param type its appliance type
+ * @returns the ids below `events`
+ */
+async function eventsOf(port: MemoryPort, type: string): Promise<string[]> {
+  const sync = new ApplianceSync(port);
+  port.sync = sync;
+  port.appliance("HA-1", "Geraet", type, false);
+  await sync.syncAppliances();
+  await settle();
+  return [...port.objects.keys()]
+    .filter(id => id.startsWith("geraet-1.events."))
+    .map(id => id.slice("geraet-1.events.".length))
+    .sort();
+}
 
-  it("creates in the app access the events of the appliance's own description, not those of the catalog", async () => {
-    // The first event stands in no catalog, the second in both; the catalog's salt warning is not in the description.
-    const port = new AppPort([
+const idOf = (key: string): string => statePathForKey(key).id;
+
+describe("H-08 the events of an appliance are there from the first start", () => {
+  it.each(["Dishwasher", "FridgeFreezer"])(
+    "developer access: a %s has the events the catalog names for its type",
+    async type => {
+      const named = EVENT_CATALOG[type].map(idOf).sort();
+      if (named.length === 0) {
+        throw new Error(`the catalog names no event for ${type} — this guard has nothing to judge`);
+      }
+      expect(await eventsOf(new MemoryPort(), type)).toEqual(named);
+    },
+  );
+
+  it("app access: an appliance has the events of its own description, not those of the catalog", async () => {
+    // The first stands in no catalog, the second in both.
+    const described = [
       "Dishcare.Dishwasher.Event.OnlyInTheDescription",
       "Dishcare.Dishwasher.Event.RinseAidNearlyEmpty",
-    ]);
-    const sync = new ApplianceSync(port);
-    port.sync = sync;
-    port.appliance("HA-1", "Spueler", "Dishwasher", false);
-    await sync.syncAppliances();
-    await settle();
-    for (const id of ["onlyInTheDescription", "rinseAidNearlyEmpty"]) {
-      expect(port.objects.get(`spueler-1.events.${id}`)?.type).toBe("state");
-      expect(port.objects.get(`spueler-1.events.${id}`)?.common).toMatchObject({ type: "boolean", write: false });
-      expect(port.states.get(`spueler-1.events.${id}`)?.val).toBe(false);
-    }
-    expect(port.objects.has("spueler-1.events.saltNearlyEmpty")).toBe(false);
+    ];
+    expect(await eventsOf(new AppPort(described), "Dishwasher")).toEqual(described.map(idOf).sort());
   });
 });

@@ -1061,6 +1061,10 @@ describe("AuthController pauses an unconfirmed sign-in after an hour (krobi 2026
   /** A device flow whose code is never confirmed: each code runs out by the clock, and every second link request is refused. */
   const EXPIRED = { error: "expired_token" };
 
+  it("counts an hour", () => {
+    expect(SIGN_IN_WINDOW_MS).toBe(3_600_000);
+  });
+
   it("renews the link for an hour, then stops asking Home Connect", async () => {
     const results: FormPostResult[] = [];
     for (let n = 0; n < 20; n++) {

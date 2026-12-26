@@ -186,31 +186,98 @@ const state = (v: string): { key: string; value: string } => ({
   key: "BSH.Common.Status.OperationState",
   value: `BSH.Common.EnumType.OperationState.${v}`,
 });
+const REMAINING = { key: "BSH.Common.Option.RemainingProgramTime", value: 600, unit: "seconds" };
+const PROGRESS = { key: "BSH.Common.Option.ProgramProgress", value: 40, unit: "%" };
 
-describe("C-01 remaining time and progress are empty while no program runs", () => {
-  it("shows them during a run and empties them at rest", async () => {
-    const port = new MemoryPort();
-    const sync = new ApplianceSync(port);
-    port.sync = sync;
-    port.appliance("HA-1", "Wt", "WasherDryer", true, [state("Run")]);
-    await sync.syncAppliances();
+/**
+ * What the two datapoints show.
+ *
+ * @param port the port they live in
+ * @returns the remaining time and the progress
+ */
+const shown = (port: MemoryPort): unknown[] =>
+  ["remainingProgramTime", "programProgress"].map(id => port.states.get(`wt-1.run.${id}`)?.val);
+
+/**
+ * A washer-dryer in one operation state, and the way its stream sends values.
+ *
+ * @param operation its operation state
+ * @param had the values the installation has a datapoint of already
+ * @returns the port and a sender that lets the values land
+ */
+async function washerDryer(
+  operation: string,
+  ...had: Array<{ key: string; unit: string }>
+): Promise<{ port: MemoryPort; send: (...items: unknown[]) => Promise<void> }> {
+  const port = new MemoryPort();
+  const sync = new ApplianceSync(port);
+  port.sync = sync;
+  port.appliance("HA-1", "Wt", "WasherDryer", true, [state(operation)]);
+  await sync.syncAppliances();
+  for (const { key, unit } of had) {
+    const name = key.split(".").at(-1) ?? "";
+    port.objects.set(`wt-1.run.${name.charAt(0).toLowerCase()}${name.slice(1)}`, {
+      type: "state",
+      common: {
+        name,
+        type: "number",
+        role: "value",
+        unit: unit === "seconds" ? "min" : unit,
+        read: true,
+        write: false,
+      },
+      native: { bshKey: key },
+    } as unknown as ioBroker.Object);
+  }
+  await sync.primeFromObjects();
+  await settle();
+  const send = async (...items: unknown[]): Promise<void> => {
+    sync.handleStreamEvent({ event: "NOTIFY", id: "HA-1", data: JSON.stringify({ haId: "HA-1", items }) });
     await settle();
-    const send = (items: unknown[]): void =>
-      sync.handleStreamEvent({ event: "NOTIFY", id: "HA-1", data: JSON.stringify({ haId: "HA-1", items }) });
-    send([
-      { key: "BSH.Common.Option.RemainingProgramTime", value: 600, unit: "seconds" },
-      { key: "BSH.Common.Option.ProgramProgress", value: 40, unit: "%" },
-    ]);
+  };
+  return { port, send };
+}
+
+/**
+ * A washer-dryer whose run shows both values, on an installation that has the two datapoints.
+ *
+ * @returns the port and the sender
+ */
+async function running(): ReturnType<typeof washerDryer> {
+  const appliance = await washerDryer("Run", REMAINING, PROGRESS);
+  appliance.port.states.set("wt-1.run.remainingProgramTime", { val: 10, ack: true });
+  appliance.port.states.set("wt-1.run.programProgress", { val: 40, ack: true });
+  return appliance;
+}
+
+describe("C-01 remaining time and progress show no value outside a run", () => {
+  it.each(["DelayedStart", "Run", "Pause", "Finished"])("shows both in the operation state %s", async operation => {
+    const { port, send } = await washerDryer(operation);
+    await send(REMAINING, PROGRESS);
+    expect(shown(port)).toEqual([10, 40]);
+  });
+
+  it.each(["Inactive", "Ready", "ActionRequired", "Aborting", "Error"])(
+    "empties both in the operation state %s",
+    async operation => {
+      const { port, send } = await running();
+      await send(state(operation));
+      expect(shown(port)).toEqual([null, null]);
+    },
+  );
+
+  it("keeps both empty when the appliance still sends them outside a run", async () => {
+    const { port, send } = await running();
+    await send(state("Ready"));
+    await send(REMAINING, PROGRESS);
+    expect(shown(port)).toEqual([null, null]);
+  });
+
+  it("empties both at the start when the run ended while the adapter was stopped", async () => {
+    const { port } = await running();
+    port.states.set("wt-1.status.operationState", { val: "ready", ack: true });
+    await new ApplianceSync(port).primeFromObjects();
     await settle();
-    expect(port.states.get("wt-1.run.remainingProgramTime")?.val).toBe(10);
-    expect(port.states.get("wt-1.run.programProgress")?.val).toBe(40);
-    send([state("Ready")]);
-    await settle();
-    expect(port.states.get("wt-1.run.remainingProgramTime")?.val ?? null).toBeNull();
-    expect(port.states.get("wt-1.run.programProgress")?.val ?? null).toBeNull();
-    // A value the appliance sends at rest stays empty too.
-    send([{ key: "BSH.Common.Option.RemainingProgramTime", value: 60, unit: "seconds" }]);
-    await settle();
-    expect(port.states.get("wt-1.run.remainingProgramTime")?.val ?? null).toBeNull();
+    expect(shown(port)).toEqual([null, null]);
   });
 });

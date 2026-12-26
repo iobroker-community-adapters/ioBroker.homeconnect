@@ -1394,6 +1394,14 @@ describe("run values the cloud delivers as options (decision 49)", () => {
     expect(status.common.name).toEqual(tName("optRobotProcessPhase"));
   });
 
+  it.each(["RemainingProgramTime", "ProgramProgress", "ElapsedProgramTime", "EstimatedTotalProgramTime"])(
+    "shows the run value %s read-only under run",
+    field => {
+      const t = transformItem({ key: `BSH.Common.Option.${field}`, value: 10, unit: "seconds" });
+      expect([t.channel, t.common.write]).toEqual(["run", false]);
+    },
+  );
+
   it("shows a run value read-only and keeps the short value it had as an option", () => {
     const t = transformItem({ key: "BSH.Common.Option.RemainingProgramTime", value: 600, unit: "seconds" });
     expect(t.common).toMatchObject({ write: false, role: "time.span", unit: "min" });

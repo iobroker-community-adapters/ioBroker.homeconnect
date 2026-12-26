@@ -121,56 +121,56 @@ class MemoryPort implements AdapterPort {
 /** Let the fire-and-forget chains of the sync land. */
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
-describe("H-09 a 1.6.x tree hands over its rooms, functions and aliases", () => {
-  it("moves the room and the alias of a 1.6.x datapoint to its successor once the appliance is read", async () => {
-    const port = new MemoryPort();
-    const NS = port.namespace;
-    // The 1.6.x tree: the bare haId as root, raw BSH leaves.
-    const old = `${NS}.012345678901234567.settings.BSH_Common_Setting_ChildLock`;
-    port.adapter.objects.set(`${NS}.012345678901234567`, {
-      type: "device",
-      common: { name: "Spüler" },
-      native: {},
-    });
-    port.adapter.objects.set(`${NS}.012345678901234567.settings`, {
-      type: "channel",
-      common: { name: "settings" },
-      native: {},
-    });
-    port.adapter.objects.set(`${NS}.012345678901234567.settings.BSH_Common_Setting_ChildLock`, {
-      type: "state",
-      common: { name: "ChildLock", type: "boolean", role: "switch", read: true, write: true },
-      native: {},
-    });
-    port.adapter.objects.set("enum.rooms.kitchen", {
-      type: "enum",
-      common: { name: "Kitchen", members: [old] },
-      native: {},
-    });
-    port.adapter.objects.set("enum.functions.safety", {
-      type: "enum",
-      common: { name: "Safety", members: [old] },
-      native: {},
-    });
-    port.adapter.objects.set("alias.0.kitchen.childLock", {
-      type: "state",
-      common: { name: "Lock", alias: { id: old } },
-      native: {},
-    });
-    const sync = new ApplianceSync(port);
-    port.appliance("012345678901234567-001", "Spueler", "Dishwasher", true);
-    port.answers.set("/api/homeappliances/012345678901234567-001/settings", {
-      settings: [{ key: "BSH.Common.Setting.ChildLock", value: true }],
-    });
-    await sync.sortOutLegacyTrees();
-    await sync.syncAppliances();
-    await settle();
-    const successor = `${NS}.spueler-001.settings.childLock`;
-    const commonOf = (id: string): unknown => port.adapter.objects.get(id)?.common;
-    expect(port.adapter.objects.has(successor)).toBe(true);
-    expect(commonOf("enum.rooms.kitchen")).toMatchObject({ members: [successor] });
-    expect(commonOf("enum.functions.safety")).toMatchObject({ members: [successor] });
-    expect(commonOf("alias.0.kitchen.childLock")).toMatchObject({ alias: { id: successor } });
-    expect([...port.adapter.objects.keys()].filter(id => id.startsWith(`${NS}.012345678901234567`))).toEqual([]);
+/** The 1.6.x datapoint (the bare haId as root, raw BSH leaves) and the one the adapter keeps the same value in today. */
+const OLD = "homeconnect.0.012345678901234567.settings.BSH_Common_Setting_ChildLock";
+const SUCCESSOR = "homeconnect.0.spueler-001.settings.childLock";
+
+/**
+ * An installation that comes from 1.6.x, once the adapter has read the appliance.
+ *
+ * @param id the id of what the user made of the old datapoint
+ * @param object that object
+ * @returns its `common` afterwards
+ */
+async function afterTheMove(id: string, object: Record<string, unknown>): Promise<unknown> {
+  const port = new MemoryPort();
+  const { objects } = port.adapter;
+  const root = "homeconnect.0.012345678901234567";
+  objects.set(root, { type: "device", common: { name: "Spüler" }, native: {} });
+  objects.set(`${root}.settings`, { type: "channel", common: { name: "settings" }, native: {} });
+  objects.set(OLD, {
+    type: "state",
+    common: { name: "ChildLock", type: "boolean", role: "switch", read: true, write: true },
+    native: {},
+  });
+  objects.set(id, { ...object, native: {} });
+  const sync = new ApplianceSync(port);
+  port.appliance("012345678901234567-001", "Spueler", "Dishwasher", true);
+  port.answers.set("/api/homeappliances/012345678901234567-001/settings", {
+    settings: [{ key: "BSH.Common.Setting.ChildLock", value: true }],
+  });
+  await sync.sortOutLegacyTrees();
+  await sync.syncAppliances();
+  await settle();
+  if (!objects.has(SUCCESSOR)) {
+    throw new Error("the successor datapoint is missing — this guard has nothing to judge");
+  }
+  return objects.get(id)?.common;
+}
+
+describe("H-09 rooms, functions and aliases of a 1.6.x tree move to the successor datapoint", () => {
+  it("moves a room", async () => {
+    const room = { type: "enum", common: { name: "Kitchen", members: [OLD] } };
+    expect(await afterTheMove("enum.rooms.kitchen", room)).toMatchObject({ members: [SUCCESSOR] });
+  });
+
+  it("moves a function", async () => {
+    const safety = { type: "enum", common: { name: "Safety", members: [OLD] } };
+    expect(await afterTheMove("enum.functions.safety", safety)).toMatchObject({ members: [SUCCESSOR] });
+  });
+
+  it("moves an alias", async () => {
+    const alias = { type: "state", common: { name: "Lock", alias: { id: OLD } } };
+    expect(await afterTheMove("alias.0.kitchen.childLock", alias)).toMatchObject({ alias: { id: SUCCESSOR } });
   });
 });

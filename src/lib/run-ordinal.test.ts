@@ -7,6 +7,7 @@ describe("run ids of the program history (decision 48)", () => {
     expect(runSegment(2)).toBe("previous");
     expect(runSegment(3)).toBe("thirdLatest");
     expect(runSegment(4)).toBe("fourthLatest");
+    expect(runSegment(5)).toBe("fifthLatest");
     expect(runSegment(11)).toBe("eleventhLatest");
     expect(runSegment(12)).toBe("twelfthLatest");
     expect(runSegment(19)).toBe("nineteenthLatest");

@@ -3,7 +3,7 @@
 // 2026-09-26 20:34, his choice "Stop after 1 hour (recommended)" on "today the adapter renews it endlessly every 5
 // minutes (around 290 codes a day to BSH)".
 import { describe, expect, it } from "vitest";
-import { AuthController, SIGN_IN_WINDOW_MS, type AuthPort } from "../lib/auth-controller";
+import { AuthController, type AuthPort } from "../lib/auth-controller";
 import { HomeConnectAuth, type FormPostResult, type StoredToken } from "../lib/oauth";
 
 const DEVICE = {
@@ -15,81 +15,105 @@ const DEVICE = {
   expires_in: 600,
 };
 
-describe("H-10 an unconfirmed sign-in stops asking after an hour", () => {
-  it("asks for links for an hour, then no more until a new link is requested", async () => {
-    expect(SIGN_IN_WINDOW_MS).toBe(60 * 60_000);
-    const clock = { t: 1_700_000_000_000 };
-    const paths: string[] = [];
-    // Never confirmed: every token poll says the code ran out, every link request gets a new code.
+const HOUR = 60 * 60_000;
+
+/** A sign-in nobody confirms, on a clock of its own. */
+class Unconfirmed {
+  /** When Home Connect was asked for a link. */
+  readonly asked: number[] = [];
+  private now = 1_700_000_000_000;
+  private readonly timers: Array<{ cb: () => void; at: number; live: boolean }> = [];
+
+  /** An instance of the adapter's sign-in, as a start makes it. */
+  instance(): AuthController {
+    // Every token poll says that the code ran out, every request for a link gets a new code.
     const auth = new HomeConnectAuth(
       { clientId: "cid", clientSecret: "", baseUrl: "https://api.home-connect.com" },
       (path): Promise<FormPostResult> => {
-        paths.push(path);
-        return Promise.resolve(
-          path.endsWith("device_authorization")
-            ? { status: 200, ok: true, body: DEVICE }
-            : { status: 400, ok: false, body: { error: "expired_token" } },
-        );
+        if (path.endsWith("device_authorization")) {
+          this.asked.push(this.now);
+          return Promise.resolve({ status: 200, ok: true, body: DEVICE });
+        }
+        return Promise.resolve({ status: 400, ok: false, body: { error: "expired_token" } });
       },
-      () => clock.t,
+      () => this.now,
     );
-    const timers: Array<{ cb: () => void; live: boolean }> = [];
-    const urls: string[] = [];
+    const nothing = (): Promise<void> => Promise.resolve();
+    const quiet = (): void => undefined;
     const port: AuthPort = {
-      log: {
-        debug: () => undefined,
-        info: () => undefined,
-        warn: () => undefined,
-        error: () => undefined,
-        silly: () => undefined,
-      } as unknown as ioBroker.Logger,
+      log: { debug: quiet, info: quiet, warn: quiet, error: quiet, silly: quiet } as unknown as ioBroker.Logger,
       loadRefreshToken: () => Promise.resolve(undefined),
-      saveToken: (_t: StoredToken) => Promise.resolve(),
-      setVerificationUrl: (url: string) => {
-        urls.push(url);
-        return Promise.resolve();
+      saveToken: (_t: StoredToken) => nothing(),
+      setVerificationUrl: nothing,
+      setConnected: nothing,
+      notify: quiet,
+      setProblem: nothing,
+      clearStoredLogin: nothing,
+      onSignedIn: nothing,
+      setTimer: (cb: () => void, ms: number) => {
+        const timer = { cb, at: this.now + ms, live: true };
+        this.timers.push(timer);
+        return timer;
       },
-      setConnected: () => Promise.resolve(),
-      notify: () => undefined,
-      setProblem: () => Promise.resolve(),
-      clearStoredLogin: () => Promise.resolve(),
-      onSignedIn: () => Promise.resolve(),
-      setTimer: (cb: () => void) => {
-        const t = { cb, live: true };
-        timers.push(t);
-        return t;
-      },
-      clearTimer: (h: unknown) => {
-        (h as { live: boolean }).live = false;
+      clearTimer: (handle: unknown) => {
+        (handle as { live: boolean }).live = false;
       },
       setIntervalTimer: () => ({}),
-      clearIntervalTimer: () => undefined,
-      now: () => clock.t,
+      clearIntervalTimer: quiet,
+      now: () => this.now,
     };
-    const ctl = new AuthController(auth, port);
-    await ctl.start();
-    // Two hours of an unconfirmed sign-in, a minute at a time.
-    for (let minute = 0; minute < 120; minute++) {
-      clock.t += 60_000;
-      for (const t of timers.splice(0).filter(x => x.live)) {
-        t.cb();
+    return new AuthController(auth, port);
+  }
+
+  /**
+   * Lets time pass, a minute at a time.
+   *
+   * @param ms how long
+   */
+  async pass(ms: number): Promise<void> {
+    for (const end = this.now + ms; this.now < end;) {
+      this.now += 60_000;
+      for (const timer of this.timers.filter(t => t.live && t.at <= this.now)) {
+        timer.live = false;
+        timer.cb();
       }
-      await new Promise(resolve => setTimeout(resolve, 1));
+      await new Promise(resolve => setTimeout(resolve, 0));
     }
-    const links = paths.filter(p => p.endsWith("device_authorization")).length;
-    expect(links).toBeGreaterThan(1);
-    // Nothing asked after the hour: the last link request came within it.
-    const before = links;
-    clock.t += 6 * 60 * 60_000;
-    for (const t of timers.splice(0).filter(x => x.live)) {
-      t.cb();
-    }
-    await new Promise(resolve => setTimeout(resolve, 1));
-    expect(paths.filter(p => p.endsWith("device_authorization")).length).toBe(before);
-    expect(urls.at(-1)).toBe("");
-    // A new link on request starts a new hour.
-    await ctl.requestSignIn();
-    expect(paths.filter(p => p.endsWith("device_authorization")).length).toBe(before + 1);
-    ctl.stop();
+  }
+}
+
+describe("H-10 an unconfirmed sign-in link is renewed for at most an hour", () => {
+  it("renews the link within the hour, and asks for none after it", async () => {
+    const signIn = new Unconfirmed();
+    const controller = signIn.instance();
+    await controller.start();
+    await signIn.pass(6 * HOUR);
+    controller.stop();
+    expect(signIn.asked.length).toBeGreaterThan(1);
+    expect(signIn.asked[signIn.asked.length - 1] - signIn.asked[0]).toBeLessThanOrEqual(HOUR);
+  });
+
+  it("asks again when a new link is requested in the panel", async () => {
+    const signIn = new Unconfirmed();
+    const controller = signIn.instance();
+    await controller.start();
+    await signIn.pass(2 * HOUR);
+    const before = signIn.asked.length;
+    await controller.requestSignIn();
+    controller.stop();
+    expect(signIn.asked.length).toBe(before + 1);
+  });
+
+  it("asks again when the instance restarts", async () => {
+    const signIn = new Unconfirmed();
+    const controller = signIn.instance();
+    await controller.start();
+    await signIn.pass(2 * HOUR);
+    controller.stop();
+    const before = signIn.asked.length;
+    const restarted = signIn.instance();
+    await restarted.start();
+    restarted.stop();
+    expect(signIn.asked.length).toBe(before + 1);
   });
 });

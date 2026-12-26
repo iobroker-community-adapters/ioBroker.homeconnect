@@ -12449,6 +12449,11 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
         "kuehl-k.events.temperatureAlarmFreezer",
       ]);
       expect(port.states.get("kuehl-k.events.temperatureAlarmFreezer")).toBe(false);
+      expect(port.objects.get("kuehl-k.events.temperatureAlarmFreezer")?.common).toMatchObject({
+        type: "boolean",
+        role: "indicator.alarm",
+        write: false,
+      });
       expect(port.objects.get("kuehl-k.events.temperatureAlarmFreezer")?.native).toMatchObject({
         bshKey: "Refrigeration.FridgeFreezer.Event.TemperatureAlarmFreezer",
       });
@@ -13411,5 +13416,203 @@ describe("ApplianceSync reads later what it missed", () => {
       sync.noteMissed(path);
     }
     expect(sync.missesReads()).toBe(false);
+  });
+});
+
+// What the tree looks like around krobi's core decisions, beyond what their sentences say.
+describe("the shape of single datapoints around the core decisions", () => {
+  const shape = (port: FakePort, id: string): Partial<ioBroker.StateCommon> | undefined =>
+    port.objects.get(id)?.common as Partial<ioBroker.StateCommon> | undefined;
+  /**
+   * The ids below a folder of the appliance `app-1`.
+   *
+   * @param port the port
+   * @param folder the folder
+   * @returns the ids, relative to the folder
+   */
+  const below = (port: FakePort, folder: string): string[] =>
+    [...port.objects.keys()]
+      .filter(id => id.startsWith(`app-1.${folder}.`))
+      .map(id => id.slice(`app-1.${folder}.`.length))
+      .sort();
+
+  it("shows a disconnected appliance as not reachable (beside B-02)", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "App", { status: [] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    expect(port.states.get("app-1.info.reachable")).toBe(true);
+    sync.handleStreamEvent({ event: "DISCONNECTED", id: "HA-1", data: JSON.stringify({ haId: "HA-1" }) });
+    await flush();
+    expect(port.states.get("app-1.info.reachable")).toBe(false);
+  });
+
+  it("switches an appliance on with On (beside H-02)", async () => {
+    const POWER = "BSH.Common.Setting.PowerState";
+    const power = (tail: string): string => `BSH.Common.EnumType.PowerState.${tail}`;
+    const port = new FakePort();
+    const setting = {
+      key: POWER,
+      value: power("Standby"),
+      type: "BSH.Common.EnumType.PowerState",
+      constraints: { allowedvalues: ["MainsOff", "Off", "On", "Standby"].map(power), access: "readWrite" },
+    };
+    appliance(port, "HA-1", "App", { type: "Oven", status: [], settings: [setting] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    expect(shape(port, "app-1.settings.powerState")).toMatchObject({ role: "switch.power", write: true });
+    await sync.handleWrite(`${NS}.app-1.settings.powerState`, true);
+    expect(port.writes.at(-1)?.body).toEqual({ key: POWER, value: power("On") });
+  });
+
+  it("shows nothing else under info than the firmware and the reachability of a washer-dryer (beside H-04)", async () => {
+    const port = new FakePort();
+    const VERSION = "LaundryCare.Common.Status.Version.Smm";
+    appliance(port, "HA-1", "App", {
+      type: "WasherDryer",
+      status: [
+        { key: "BSH.Common.Status.BackendConnected", value: true },
+        { key: "BSH.Common.Status.SoftwareUpdateTransactionID", value: 7 },
+        { key: `${VERSION}.DomainFw`, value: "2.5.0 17.10.2024 07:55:52" },
+        { key: `${VERSION}.HcFw`, value: "2.2.0" },
+      ],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(below(port, "info")).toEqual(["firmware", "reachable"]);
+    expect(shape(port, "app-1.info.firmware")).toMatchObject({ type: "string", role: "info.firmware", write: false });
+  });
+
+  it("makes no option of a run value a program definition names, and one of a start time (beside H-07)", async () => {
+    const program = "Dishcare.Dishwasher.Program.Eco50";
+    const port = new FakePort();
+    appliance(port, "HA-1", "App", { status: [], available: [program] });
+    port.getResponses.set(`/api/homeappliances/HA-1/programs/available/${program}`, {
+      key: program,
+      options: [
+        { key: "BSH.Common.Option.RemainingProgramTime", type: "Int", unit: "seconds" },
+        { key: "BSH.Common.Option.StartInRelative", type: "Int", unit: "seconds", constraints: { min: 0, max: 86400 } },
+      ],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(below(port, "options")).toEqual(["startInRelative"]);
+    expect(shape(port, "app-1.options.startInRelative")).toMatchObject({ write: true });
+  });
+
+  it("creates an event read-only as an alarm that is off, for a switched-off appliance too (beside H-08)", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "App", { connected: false });
+    await new ApplianceSync(port).syncAppliances();
+    expect(port.objects.get("app-1.events")?.type).toBe("channel");
+    for (const id of ["saltNearlyEmpty", "rinseAidNearlyEmpty", "programFinished"]) {
+      expect(shape(port, `app-1.events.${id}`)).toMatchObject({
+        type: "boolean",
+        role: "indicator.alarm",
+        write: false,
+      });
+      expect(port.states.get(`app-1.events.${id}`)).toBe(false);
+    }
+  });
+
+  it("reads an appliance in full once it is ready (beside H-13)", async () => {
+    const port = new FakePort();
+    const status = "/api/homeappliances/HA-1/status";
+    const ready = { key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Ready" };
+    appliance(port, "HA-1", "App", { status: [ready] });
+    port.notReadyPaths.add(status);
+    const sync = new ApplianceSync(port);
+    port.sync = sync;
+    await sync.syncAppliances();
+    expect(port.states.has("app-1.status.operationState")).toBe(false);
+    port.notReadyPaths.clear();
+    port.fire();
+    await flush();
+    expect(port.states.get("app-1.status.operationState")).toBe("ready");
+  });
+
+  it("shows the 18 values of a cooking zone read-only, and nothing of what only draws the cooktop (beside H-15)", async () => {
+    const ZONE = "Cooking.Hob.Status.Zone.500";
+    const values: Array<[string, unknown, string?]> = [
+      ["State", "Cooking.Hob.EnumType.ZoneState.Active"],
+      ["OperationState", "BSH.Common.EnumType.OperationState.Run"],
+      ["PowerLevel", "Cooking.Hob.EnumType.PowerLevel.70"],
+      ["ActiveProgram", "Cooking.Hob.Program.PowerLevelMode"],
+      ["SelectedProgram", "Cooking.Hob.Program.PowerLevelMode"],
+      ["BaseProgram", "Cooking.Hob.Program.PowerLevelMode"],
+      ["ProgramName", ""],
+      ["Duration", 600, "seconds"],
+      ["ElapsedProgramTime", 180, "seconds"],
+      ["ElapsedProgramTime.AutoCounting", true],
+      ["RemainingProgramTime", 420, "seconds"],
+      ["RemainingProgramTime.AutoCounting", true],
+      ["ProgramProgress", 40, "%"],
+      ["FryingSensorLevel", "Cooking.Hob.EnumType.FryingSensorLevel.Off"],
+      ["CookingSensorLevel", "Cooking.Hob.EnumType.CookingSensorLevel.Off"],
+      ["CurrentTemperature", 0, "°C"],
+      ["HeatupProgress", 0, "%"],
+      ["Type", "Cooking.Hob.EnumType.ZoneType.Cooking"],
+    ];
+    const drawing: Array<[string, unknown]> = [
+      ["ZoneSelector", "Cooking.Hob.EnumType.ZoneSelector.Center"],
+      ["Shape", "Cooking.Hob.EnumType.Shape.Round"],
+      ["Position", { x: 45.4, y: 34.115, angleX: 0 }],
+      ["LengthX", 240],
+      ["LengthY", 240],
+    ];
+    const port = new FakePort();
+    appliance(port, "HA-1", "App", {
+      type: "Hob",
+      status: [...values, ...drawing].map(([field, value, unit]) => ({ key: `${ZONE}.${field}`, value, unit })),
+    });
+    await new ApplianceSync(port).syncAppliances();
+    const idOf = (field: string): string =>
+      field.charAt(0).toLowerCase() + field.slice(1).replace(".AutoCounting", "AutoCounting");
+    expect(below(port, "zones.500")).toEqual(values.map(([field]) => idOf(field)).sort());
+    for (const id of below(port, "zones.500")) {
+      expect(shape(port, `app-1.zones.500.${id}`)).toMatchObject({ read: true, write: false });
+    }
+    expect(port.objects.get("app-1.zones")?.type).toBe("channel");
+    expect(port.objects.get("app-1.zones.500")?.type).toBe("channel");
+    expect(port.states.get("app-1.zones.500.powerLevel")).toBe("70");
+    expect(below(port, "status").filter(id => /zone/i.test(id))).toEqual([]);
+  });
+
+  it("lets a user write the name and the action of a favourite, never its program (beside H-15)", async () => {
+    const FAVOURITE = "BSH.Common.Setting.Favorite.001";
+    const access = { access: "readWrite" };
+    const action = (tail: string): string => `BSH.Common.EnumType.Favorite.Functionality.${tail}`;
+    const port = new FakePort();
+    appliance(port, "HA-1", "App", {
+      status: [],
+      settings: [
+        { key: `${FAVOURITE}.Name`, value: "", constraints: access },
+        {
+          key: `${FAVOURITE}.Functionality`,
+          value: action("Program"),
+          constraints: { ...access, allowedvalues: ["Off", "Program"].map(action) },
+        },
+        {
+          key: `${FAVOURITE}.Program`,
+          value: [{ key: "Dishcare.Dishwasher.Program.Eco50", options: [] }],
+          constraints: access,
+        },
+      ],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(below(port, "favorites.001")).toEqual(["action", "name", "program"]);
+    expect(shape(port, "app-1.favorites.001.name")).toMatchObject({ type: "string", write: true });
+    expect(shape(port, "app-1.favorites.001.action")).toMatchObject({ type: "string", write: true });
+    expect(shape(port, "app-1.favorites.001.program")).toMatchObject({ type: "string", write: false });
+    expect(port.states.get("app-1.favorites.001.program")).toBe("eco50");
+    expect(below(port, "settings")).toEqual([]);
+  });
+
+  it("names a part without position and label by its number (beside H-15)", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "App", {
+      type: "Hob",
+      status: [{ key: "Cooking.Hob.Status.Zone.120.State", value: "Cooking.Hob.EnumType.ZoneState.Off" }],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(shape(port, "app-1.zones.120")?.name).toMatchObject({ de: "Kochzone 120" });
   });
 });

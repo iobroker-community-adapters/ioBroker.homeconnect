@@ -1,0 +1,84 @@
+// Core decision H-12 (accepted 2026-10-15): the sign-in part of the settings stays a React panel — it switches live with
+// the sign-in state and answers at the button; the other settings are jsonConfig. krobi 2026-09-27 19:47: "in short,
+// the sign-in part is React because it is better for feedback, and this part is dynamic depending on the sign-in state".
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { ConfigGenericProps } from "@iobroker/json-config";
+
+import Components from "../Components";
+
+type Listener = (id: string, state: { val: unknown } | null) => void;
+
+/** The admin's connection to the adapter: the states of the sign-in, and what the adapter answers a button. */
+class Admin {
+  private readonly states = new Map<string, unknown>([["homeconnect.0.auth.verificationUrl", ""]]);
+  private readonly listeners = new Map<string, Listener>();
+
+  /** @param answer what the adapter answers */
+  constructor(private readonly answer: string) {}
+
+  getState = (id: string): Promise<{ val: unknown }> => Promise.resolve({ val: this.states.get(id) });
+  subscribeState = (id: string, listener: Listener): Promise<void> => {
+    this.listeners.set(id, listener);
+    return Promise.resolve();
+  };
+  unsubscribeState = (id: string): void => void this.listeners.delete(id);
+  sendTo = (): Promise<{ result: string }> => Promise.resolve({ result: this.answer });
+
+  /**
+   * The adapter writes a state.
+   *
+   * @param id its id below the instance
+   * @param val the value
+   */
+  write(id: string, val: unknown): void {
+    this.listeners.get(`homeconnect.0.${id}`)?.(id, { val });
+  }
+}
+
+/**
+ * Lets what the panel waits for land, and the panel draw itself.
+ *
+ * @param change what happens first
+ */
+const landed = (change?: () => void): Promise<void> =>
+  act(async () => {
+    change?.();
+    await new Promise(resolve => setTimeout(resolve, 5));
+  });
+
+/**
+ * The sign-in panel as the settings page shows it.
+ *
+ * @param admin the admin's connection
+ */
+async function open(admin: Admin): Promise<void> {
+  const props = {
+    oContext: { adapterName: "homeconnect", instance: 0, socket: admin },
+    schema: {},
+    data: { accessMode: "api" },
+    attr: "_signin",
+    themeType: "light",
+    alive: true,
+  } as unknown as ConfigGenericProps;
+  render(<Components.SignIn {...props} />);
+  await screen.findByTestId("hc-request-link");
+  await landed();
+}
+
+describe("H-12 the sign-in panel is React: live with the sign-in state, feedback at the button", () => {
+  it("follows the sign-in state while it is open", async () => {
+    const admin = new Admin("");
+    await open(admin);
+    await landed(() => admin.write("auth.verificationUrl", "https://verify.example/?user_code=ABCD-1234"));
+    expect(screen.queryByTestId("hc-user-code")?.textContent).toBe("ABCD-1234");
+    await landed(() => admin.write("auth.signedIn", true));
+    expect(screen.queryByTestId("hc-user-code")).toBeNull();
+  });
+
+  it("shows the adapter's answer at the button", async () => {
+    await open(new Admin("The adapter's answer."));
+    await landed(() => void fireEvent.click(screen.getByTestId("hc-request-link")));
+    expect(screen.queryByText("The adapter's answer.")).not.toBeNull();
+  });
+});
