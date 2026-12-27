@@ -172,6 +172,35 @@ describe("the requests of a sign-in", () => {
   });
 });
 
+describe("the log while Home Connect blocks for longer than it announced", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_700_000_000_000 });
+    installation.config = { accessMode: "api", clientID: OWN_CLIENT, clientSecret: "" };
+    installation.objects = {};
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("says it once in the first 80 s, for the appliance list and the event stream (beside H-14)", async () => {
+    const description =
+      'The rate limit "50 calls in 1 minute" was reached. Requests are blocked during the remaining period of 54 seconds.';
+    vi.stubGlobal("fetch", (url: URL | string) =>
+      Promise.resolve(
+        String(url).startsWith(API)
+          ? answer(429, { error: { key: "429", description } }, { "retry-after": "54" })
+          : common(String(url)),
+      ),
+    );
+    const adapter = new Homeconnect();
+    await adapter.emit("ready");
+    await pass(adapter, 80_000);
+    const seen = adapter.lines.filter(line => line.level !== "debug" && /50 calls|429|block/i.test(line.message));
+    expect(seen).toHaveLength(1);
+  });
+});
+
 describe("the log while the adapter waits for a limit it keeps itself", () => {
   let reply: (method: string) => Response | Promise<Response>;
   let adapter: FakeAdapter;

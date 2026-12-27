@@ -316,6 +316,25 @@ const PARTS: Array<[string, string, Parameters<typeof made>[1], unknown[]]> = [
   ],
 ];
 
+/** The parts whose channel the decision does not name: a second cavity, a preset, a scheduled task. */
+const UNNAMED_KINDS = PARTS.slice(2);
+/** An ordinary status and an ordinary setting: no part of an appliance, so their channels are of no part's kind. */
+const ORDINARY = {
+  status: [{ key: "BSH.Common.Status.RemoteControlActive", value: true }],
+  settings: [{ key: "BSH.Common.Setting.ChildLock", value: false }],
+};
+
+/**
+ * The English text of a name: a plain text, or one per language. Which of the two it is, is open.
+ *
+ * @param obj the object
+ * @returns the text, empty when there is no object or no name
+ */
+const nameOf = (obj: ioBroker.Object | undefined): string => {
+  const name = obj?.common.name;
+  return (typeof name === "string" ? name : name?.en) ?? "";
+};
+
 describe("H-15 a numbered part of an appliance has a folder of its own in the channel of its kind", () => {
   it.each(PARTS)("puts %s in a folder by the appliance's number", async (_name, type, values, folders) => {
     const { points } = await made(type, values);
@@ -330,14 +349,28 @@ describe("H-15 a numbered part of an appliance has a folder of its own in the ch
     }
   });
 
+  it.each(UNNAMED_KINDS)("puts the folder of %s in no channel of ordinary values", async (_name, type, values) => {
+    const parts = (await made(type, values)).points;
+    const { points } = await made(type, {
+      status: [...ORDINARY.status, ...(values.status ?? [])],
+      settings: [...ORDINARY.settings, ...(values.settings ?? [])],
+    });
+    const ordinary = points.filter(id => !parts.includes(id));
+    if (parts.length === 0 || ordinary.length < 2) {
+      throw new Error("the part or the ordinary values are missing — this case has nothing to judge");
+    }
+    const kinds = foldersOf(parts).map(above);
+    expect(kinds.filter(channel => foldersOf(ordinary).includes(channel))).toEqual([]);
+  });
+
   it("names the folder by the position of the part", async () => {
     const { objects } = await made("Hob", { status: zone("500", "Center") });
-    expect(objects.get("app-1.zones.500")?.common.name).toMatchObject({ en: expect.stringMatching(/cent(re|er)/i) });
+    expect(nameOf(objects.get("app-1.zones.500"))).toMatch(/cent(re|er)/i);
   });
 
   it("names the folder by the label of the part", async () => {
     const { objects } = await made("Dishwasher", { settings: favourite("002", "Glasses") });
-    expect(objects.get("app-1.favorites.002")?.common.name).toBe("Glasses");
+    expect(nameOf(objects.get("app-1.favorites.002"))).toBe("Glasses");
   });
 
   it("leaves an event with a number a single datapoint under events", async () => {

@@ -203,7 +203,7 @@ describe("SignIn — 2026-11-10: the Home Connect app access (beta)", () => {
 
   it("the developer access renders as before: the code, no paste field", () => {
     renderPanel({}, { url: "https://api.home-connect.com/security/oauth/device_verify?user_code=ABCD-1234" });
-    expect(screen.getByTestId("hc-user-code")).toHaveTextContent("ABCD-1234");
+    expect(screen.getByTestId("hc-user-code").textContent).toBe("ABCD-1234");
     expect(screen.queryByTestId("hc-app-paste")).toBeNull();
     expect(screen.queryByTestId("hc-app-open")).toBeNull();
   });

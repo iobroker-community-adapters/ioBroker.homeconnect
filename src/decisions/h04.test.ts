@@ -197,6 +197,14 @@ interface Answers {
 }
 
 const VERSION = "LaundryCare.Common.Status.Version.Smm";
+/** The firmware of krobi's washer-dryer, 2026-09-29. */
+const DOMAIN: Item = { key: `${VERSION}.DomainFw`, value: "2.5.0 17.10.2024 07:55:52" };
+/** Every other version part. */
+const OTHER_PARTS: Item[] = [
+  { key: `${VERSION}.HcFw`, value: "2.2.0" },
+  { key: `${VERSION}.UiLogicFw`, value: "1.8.0" },
+  { key: `${VERSION}.OperatingSystem`, value: "65.1.9" },
+];
 
 /**
  * The tree of a washer-dryer that answers its reads with the given values, and sends them over the stream afterwards.
@@ -243,22 +251,20 @@ describe("H-04 connection internals stay out, the firmware stands under info", (
   });
 
   it("shows the firmware as info.firmware, only the version number of DomainFw", async () => {
-    // krobi's washer-dryer, 2026-09-29
-    const { port } = await washerDryer({
-      status: [{ key: `${VERSION}.DomainFw`, value: "2.5.0 17.10.2024 07:55:52" }],
-    });
+    const { port } = await washerDryer({ status: [DOMAIN] });
+    expect(port.states.get("wt-1.info.firmware")?.val).toBe("2.5.0");
+  });
+
+  it.each([
+    ["before", [DOMAIN, ...OTHER_PARTS]],
+    ["after", [...OTHER_PARTS, DOMAIN]],
+  ])("shows the number of DomainFw when it comes %s every other version part", async (_order, status) => {
+    const { port } = await washerDryer({ status });
     expect(port.states.get("wt-1.info.firmware")?.val).toBe("2.5.0");
   });
 
   it("makes no datapoint of any other version part", async () => {
     const without = await washerDryer({});
-    const parts = await washerDryer({
-      status: [
-        { key: `${VERSION}.HcFw`, value: "2.2.0" },
-        { key: `${VERSION}.UiLogicFw`, value: "1.8.0" },
-        { key: `${VERSION}.OperatingSystem`, value: "65.1.9" },
-      ],
-    });
-    expect(parts.ids).toEqual(without.ids);
+    expect((await washerDryer({ status: OTHER_PARTS })).ids).toEqual(without.ids);
   });
 });

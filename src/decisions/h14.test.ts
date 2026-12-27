@@ -57,6 +57,9 @@ const API = "https://api.home-connect.com/api/homeappliances";
 const answer = (status: number, body: unknown, headers: Record<string, string> = {}): Response =>
   new Response(status === 204 ? null : JSON.stringify(body), { status, headers });
 
+/** The event stream that is open: what Home Connect sends over it. */
+let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
+
 // What the sign-in, the event stream and the appliance list answer; everything else is the case's own.
 const common = (url: string): Response | undefined => {
   if (url.endsWith("/device_authorization")) {
@@ -67,7 +70,8 @@ const common = (url: string): Response | undefined => {
     return answer(200, { access_token: "AT", refresh_token: "RT", expires_in: 86400, token_type: "Bearer" });
   }
   if (url.endsWith("/events")) {
-    return new Response(new ReadableStream()); // open, and silent
+    // open, and silent until the case sends something
+    return new Response(new ReadableStream<Uint8Array>({ start: controller => void (stream = controller) }));
   }
   const appliance = { haId: "HA-1", name: "Wt", type: "Washer", enumber: "Wt", connected: true };
   return url === API ? answer(200, { data: { homeappliances: [appliance] } }) : undefined;
@@ -75,8 +79,8 @@ const common = (url: string): Response | undefined => {
 
 describe("H-14 a quota block is one clear log line", () => {
   let reply: (method: string) => Response | Promise<Response>;
-  /** Whether Home Connect blocks: then it answers every request of the REST API so. */
-  let blocks: boolean;
+  /** What Home Connect answers the appliance list and the event stream, if not as usual. */
+  let instead: ((url: string) => Promise<Response>) | undefined;
   /** How many lines the log had when Home Connect refused the first request. */
   let before: number | undefined;
   let adapter: FakeAdapter;
@@ -91,11 +95,12 @@ describe("H-14 a quota block is one clear log line", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1_700_000_000_000 });
     installation.config = { accessMode: "api", clientID: "A".repeat(64), clientSecret: "" };
     installation.objects = {};
-    blocks = false;
+    instead = undefined;
     before = undefined;
     vi.stubGlobal("fetch", (url: URL | string, init?: { method?: string }) =>
       Promise.resolve(
-        (blocks && String(url).startsWith(API) ? refused() : common(String(url))) ?? reply(init?.method ?? "GET"),
+        (instead && [API, `${API}/events`].includes(String(url)) ? instead(String(url)) : common(String(url))) ??
+          reply(init?.method ?? "GET"),
       ),
     );
     adapter = new Homeconnect();
@@ -128,14 +133,20 @@ describe("H-14 a quota block is one clear log line", () => {
     }
   };
 
-  /** The lines a user sees once Home Connect refused: everything the log says above debug from then on. */
+  /**
+   * The lines about the block a user sees once Home Connect refused: every warning and error from then on, and every
+   * info line that names the limit, the block, its status or its seconds. Any other info line is not about it.
+   */
   const seen = (): string[] => {
     if (before === undefined) {
       throw new Error("Home Connect refused nothing — this case has nothing to judge");
     }
     return adapter.lines
       .slice(before)
-      .filter(line => line.level !== "debug")
+      .filter(
+        ({ level, message }) =>
+          level === "warn" || level === "error" || (level === "info" && /limit|block|\b429\b|\b54\b/i.test(message)),
+      )
       .map(line => line.message);
   };
 
@@ -152,11 +163,23 @@ describe("H-14 a quota block is one clear log line", () => {
     expect(seen()[0]).toMatch(/\b54\b/);
   });
 
-  it("Home Connect blocks from the start on: one line for the appliance list and the event stream", async () => {
-    blocks = true;
-    reply = refused;
+  it("Home Connect blocks: one line for the appliance list and the event stream", async () => {
+    const onTheirWay = new Map<string, () => void>();
+    reply = method => answer(method === "GET" ? 200 : 204, { data: {} });
     await adapter.emit("ready");
-    await pass(80_000);
+    await pass(20_000);
+    // An appliance is added and the stream ends: the list is read and the stream opened again, both before one is refused.
+    instead = url => new Promise(resolve => onTheirWay.set(url, () => resolve(refused())));
+    stream?.enqueue(new TextEncoder().encode("event: PAIRED\nid: HA-2\ndata: \n\n"));
+    await settle();
+    stream?.close();
+    await pass(15_000);
+    if (onTheirWay.size < 2) {
+      throw new Error("the appliance list and the event stream are not both on their way — nothing to judge");
+    }
+    onTheirWay.forEach(arrive => arrive());
+    // The block lasts 54 seconds: what is refused after them is a new one.
+    await pass(50_000);
     expect(seen()).toHaveLength(1);
   });
 

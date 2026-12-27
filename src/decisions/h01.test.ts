@@ -209,21 +209,38 @@ async function shown(status: Item[], settings: Item[]): Promise<Map<string, unkn
 }
 
 /**
+ * Whether a text is still encoded: a list or an object as JSON, or a piece of one with a key in it (`"length":`).
+ * Brackets alone say nothing: how a readable text is written is open.
+ *
+ * @param text what a datapoint shows
+ * @returns whether it is encoded
+ */
+function isEncoded(text: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === "object" && parsed !== null;
+  } catch {
+    return /"[^"]*"\s*:/.test(text);
+  }
+}
+
+/**
  * What an encoded value of an appliance becomes.
  *
  * @param item the encoded value
- * @returns the datapoints that show something because of it, and those of them that show the encoded text or a piece of it
+ * @returns the datapoints that show something because of it, those of them that show it encoded, and the readable texts
  */
-async function decoded(item: Item): Promise<{ readable: string[]; raw: string[] }> {
+async function decoded(item: Item): Promise<{ readable: string[]; raw: string[]; texts: string[] }> {
   const part = item.key.includes(".Setting.") ? "settings" : "status";
   const before = await shown([], []);
   const after = await (part === "settings" ? shown([], [item]) : shown([item], []));
   const made = [...after].filter(([id]) => !before.has(id));
-  // Brackets and quotation marks are the code's own signs: a text that carries them is a piece of the encoded one.
-  const isRaw = (val: unknown): boolean => String(val).includes(item.value) || /["[\]{}]/.test(String(val));
+  const isRaw = (val: unknown): boolean => String(val).includes(item.value) || isEncoded(String(val));
+  const readable = made.filter(([, val]) => !isRaw(val));
   return {
-    readable: made.filter(([, val]) => !isRaw(val)).map(([id]) => id),
+    readable: readable.map(([id]) => id),
     raw: made.filter(([, val]) => isRaw(val)).map(([id]) => id),
+    texts: readable.map(([, val]) => String(val)),
   };
 }
 
@@ -237,10 +254,18 @@ describe("H-01 encoded appliance data becomes readable datapoints", () => {
     ["program history: how long they ran", "LaundryCare.Common.Status.Program.History.EffectiveTime", "AL0A-QAMAAw"],
     ["program details", "LaundryCare.Common.Status.Program.Details.Program01", "D3sHAF0AXwANqOA"],
     ["run summary", "BSH.Common.Status.ProgramSessionSummary.Latest", SUMMARY],
-    ["error list", "BSH.Common.Status.ErrorCodesList", '{"length":2,"list":["E18","F21"]}'],
   ])("decodes the %s", async (_name, key, value) => {
     const { readable, raw } = await decoded({ key, value });
     expect(readable).not.toEqual([]);
+    expect(raw).toEqual([]);
+  });
+
+  it("decodes the error list: every error stands in one readable text", async () => {
+    const { raw, texts } = await decoded({
+      key: "BSH.Common.Status.ErrorCodesList",
+      value: '{"length":2,"list":["E18","F21"]}',
+    });
+    expect(texts.filter(text => text.includes("E18") && text.includes("F21"))).not.toEqual([]);
     expect(raw).toEqual([]);
   });
 
@@ -255,6 +280,18 @@ describe("H-01 encoded appliance data becomes readable datapoints", () => {
       "a list of days",
       "BSH.Common.Setting.ScheduledTask.001.ScheduledWeekDays",
       '["BSH.Common.EnumType.Weekdays.Monday","BSH.Common.EnumType.Weekdays.Friday"]',
+    ],
+    // Keys no appliance has: the adapter cannot know them, only the form of their values.
+    [
+      "a list of values under an unknown key",
+      "BSH.Common.Status.OnlyInThisGuard.Values",
+      '["BSH.Common.EnumType.Weekdays.Monday","BSH.Common.EnumType.Weekdays.Friday"]',
+    ],
+    ["a list of texts under an unknown key", "BSH.Common.Status.OnlyInThisGuard.Texts", '["E18","F21"]'],
+    [
+      "a list of programs under an unknown key",
+      "BSH.Common.Setting.OnlyInThisGuard.Programs",
+      '{"length":1,"list":[{"program":31670,"options":[]}]}',
     ],
   ])("decodes an encoded value that came later, too: %s", async (_name, key, value) => {
     const { readable, raw } = await decoded({ key, value });

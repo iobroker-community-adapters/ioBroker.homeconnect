@@ -189,9 +189,10 @@ const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5
 /**
  * A dishwasher that is switched on and answers "not ready" from then on, until the adapter waits for nothing more.
  *
- * @returns when it was read again, in seconds after it was switched on, and what the log said at the end
+ * @returns when it was read again, in seconds after it was switched on; what the log said since then, and what of it
+ * from the third of these reads on
  */
-async function neverReady(): Promise<{ reads: number[]; last: string[] }> {
+async function neverReady(): Promise<{ reads: number[]; lines: string[]; fromThird: string[] }> {
   const port = new MemoryPort();
   const sync = new ApplianceSync(port);
   port.sync = sync;
@@ -200,6 +201,7 @@ async function neverReady(): Promise<{ reads: number[]; last: string[] }> {
   await settle();
   const status = "/api/homeappliances/HA-1/status";
   port.notReady.add(status);
+  const start = port.logs.length;
   sync.handleStreamEvent({ event: "CONNECTED", id: "HA-1", data: JSON.stringify({ haId: "HA-1" }) });
   await settle();
   const asked = (): number => port.asked.filter(path => path === status).length;
@@ -207,10 +209,11 @@ async function neverReady(): Promise<{ reads: number[]; last: string[] }> {
     throw new Error("the appliance was not read when it was switched on — this guard has nothing to judge");
   }
   const reads: number[] = [];
-  let last: string[] = [];
-  for (let turn = 0; turn < 20; turn++) {
+  let third = Infinity;
+  // Until no timer is open any more; one that comes again and again is followed for an hour.
+  for (;;) {
     const [next] = port.timers.filter(timer => timer.live).sort((a, b) => a.at - b.at);
-    if (next === undefined) {
+    if (next === undefined || next.at > 3_600_000) {
       break;
     }
     const [askedSoFar, linesSoFar] = [asked(), port.logs.length];
@@ -220,10 +223,12 @@ async function neverReady(): Promise<{ reads: number[]; last: string[] }> {
     await settle();
     if (asked() > askedSoFar) {
       reads.push(port.now / 1000);
-      last = port.logs.slice(linesSoFar);
+      if (reads.length === 3) {
+        third = linesSoFar;
+      }
     }
   }
-  return { reads, last };
+  return { reads, lines: port.logs.slice(start), fromThird: port.logs.slice(third) };
 }
 
 describe("H-13 an appliance that is not ready is read again, quietly", () => {
@@ -234,9 +239,15 @@ describe("H-13 an appliance that is not ready is read again, quietly", () => {
     expect([waits, reads]).toContainEqual([30, 60, 120]);
   });
 
+  it("does so without a warning, from the switching on to the end", async () => {
+    const { lines } = await neverReady();
+    expect(lines.filter(line => /^(warn|error): /.test(line))).toEqual([]);
+  });
+
   it("logs the giving up on debug only", async () => {
-    const { last } = await neverReady();
-    expect(last).not.toEqual([]);
-    expect(last.filter(line => !line.startsWith("debug: "))).toEqual([]);
+    const { fromThird } = await neverReady();
+    const naming = fromThird.filter(line => /spueler|HA-1/i.test(line));
+    expect(naming.filter(line => line.startsWith("debug: "))).not.toEqual([]);
+    expect(naming.filter(line => /^(info|warn|error): /.test(line))).toEqual([]);
   });
 });

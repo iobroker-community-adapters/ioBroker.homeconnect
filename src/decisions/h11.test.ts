@@ -58,8 +58,11 @@ const OWN_CLIENT = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789AB
 describe("H-11 the user's own Client ID in the developer access, the app's public client in the app access", () => {
   /** The Client ID of every request that went out. */
   const asked: Array<string | null> = [];
-  /** The Client IDs in use, each once: how often the adapter asks is not what this guard checks. */
-  const used = (): Array<string | null> => [...new Set(asked)];
+  /**
+   * The Client IDs in use, each once: how often the adapter asks is not what this guard checks, and a request without
+   * one uses none.
+   */
+  const used = (): Array<string | null> => [...new Set(asked)].filter(id => id !== null && id !== "");
   beforeEach(() => {
     asked.length = 0;
     installation.objects = {};
@@ -81,7 +84,7 @@ describe("H-11 the user's own Client ID in the developer access, the app's publi
     const io = JSON.parse(readFileSync(join(process.cwd(), "io-package.json"), "utf8")) as {
       native: Record<string, unknown>;
     };
-    expect(io.native.clientID).toBe("");
+    expect(io.native.clientID ?? "").toBe("");
     // A new instance as it is shipped: without a Client ID of the user none is used.
     installation.config = { ...io.native, accessMode: "api", clientID: "" };
     await new Homeconnect().emit("ready").catch((end: unknown) => {

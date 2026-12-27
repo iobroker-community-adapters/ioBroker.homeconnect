@@ -13754,6 +13754,27 @@ describe("the shape of single datapoints around the core decisions", () => {
     expect(port.writes.at(-1)?.body).toEqual({ key: POWER, value: power("On") });
   });
 
+  it("rounds a duration to the nearest minute (beside H-03)", async () => {
+    const port = new FakePort();
+    const summary = {
+      counter: 359,
+      start: "2026-09-27T14:35:00.000Z",
+      end: "2026-09-27T14:47:34.000Z",
+      sequence: [{ configuration: { options: [], program: 31670 }, details: [] }],
+    };
+    appliance(port, "HA-1", "App", {
+      type: "WasherDryer",
+      status: [
+        { key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Run" },
+        { key: "BSH.Common.Option.RemainingProgramTime", value: 9_100, unit: "seconds" },
+        { key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: JSON.stringify(summary) },
+      ],
+    });
+    await new ApplianceSync(port).syncAppliances();
+    expect(port.states.get("app-1.run.remainingProgramTime")).toBe(152);
+    expect(port.states.get("app-1.history.latest.duration")).toBe(13);
+  });
+
   it("shows nothing else under info than the firmware and the reachability of a washer-dryer (beside H-04)", async () => {
     const port = new FakePort();
     const VERSION = "LaundryCare.Common.Status.Version.Smm";

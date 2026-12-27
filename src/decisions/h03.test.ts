@@ -220,6 +220,16 @@ async function washerDryer(status: unknown[]): Promise<(id: string) => { value: 
   return id => ({ value: port.states.get(`wt-1.${id}`)?.val, unit: port.objects.get(`wt-1.${id}`)?.common.unit });
 }
 
+/**
+ * Whether a value is a duration in whole minutes. Rounding up or down is open.
+ *
+ * @param value what the datapoint shows
+ * @param seconds the measured duration
+ * @returns whether it is a whole number less than a minute beside the measured duration
+ */
+const isWholeMinutesOf = (value: unknown, seconds: number): boolean =>
+  Number.isInteger(value) && Math.abs(Number(value) - seconds / 60) < 1;
+
 describe("H-03 the unit table", () => {
   it("shows the lifetime running time in h with one decimal", async () => {
     const shown = await washerDryer([
@@ -265,8 +275,18 @@ describe("H-03 the unit table", () => {
       { key: "BSH.Common.Option.RemainingProgramTime", value: 9_100, unit: "seconds" },
       { key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: summary({}) },
     ]);
-    expect(shown("run.remainingProgramTime")).toEqual({ value: 152, unit: "min" });
-    expect(shown("history.latest.duration")).toEqual({ value: 13, unit: "min" });
+    for (const [id, seconds] of [
+      ["run.remainingProgramTime", 9_100],
+      ["history.latest.duration", 754],
+    ] as const) {
+      const { value, unit } = shown(id);
+      expect({ id, value, whole: isWholeMinutesOf(value, seconds), unit }).toEqual({
+        id,
+        value,
+        whole: true,
+        unit: "min",
+      });
+    }
   });
 
   it("shows detergent and softener of the last run in ml", async () => {
