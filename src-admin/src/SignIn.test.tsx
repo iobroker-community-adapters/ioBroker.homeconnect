@@ -485,10 +485,20 @@ describe("SignIn — 2026-12-26: every button has its answer beside it", () => {
     expect(area()).toBe("sign-in");
   });
 
-  it("the connection test", async () => {
+  it("the connection test, and no other button stands nearer to it (beside H-12)", async () => {
     const { press } = await mounted("api");
     await press("hc-test-connection");
     expect(area()).toBe("actions");
+    // How far the answer stands from a button: the steps up from it to the first area that holds both.
+    const apart = (button: HTMLElement): number => {
+      let steps = 0;
+      for (let at: HTMLElement | null = screen.getByText(ANSWER); at && !at.contains(button); at = at.parentElement) {
+        steps++;
+      }
+      return steps;
+    };
+    const pressed = apart(screen.getByTestId("hc-test-connection"));
+    expect(screen.getAllByRole("button").filter(button => apart(button) < pressed)).toEqual([]);
   });
 
   it("the reset", async () => {
@@ -518,4 +528,85 @@ describe("SignIn — 2026-12-26: every button has its answer beside it", () => {
     expect(screen.getAllByText(ANSWER)).toHaveLength(1);
     expect(area()).toBe("actions");
   });
+});
+
+describe("SignIn — 2026-12-27: the settings stay with the settings page", () => {
+  type Listener = (id: string, state: { val: unknown }) => void;
+  const LINK = "https://verify.example/?user_code=ABCD-1234";
+
+  /**
+   * Lets what the panel waits for land, and the panel draw itself.
+   *
+   * @param change what happens first
+   */
+  const landed = (change?: () => void): Promise<void> =>
+    act(async () => {
+      change?.();
+      await new Promise(resolve => setTimeout(resolve, 5));
+    });
+
+  /**
+   * Types into every field of the panel and presses every button, also those that come up while doing so.
+   *
+   * @returns how many buttons it pressed
+   */
+  async function useEverything(): Promise<number> {
+    const pressed = new Set<string | null>();
+    for (;;) {
+      for (const field of screen.queryAllByRole("textbox")) {
+        await landed(() => void fireEvent.change(field, { target: { value: "typed" } }));
+      }
+      const next = screen
+        .queryAllByRole<HTMLButtonElement>("button")
+        .find(button => !button.disabled && !pressed.has(button.textContent));
+      if (next === undefined) {
+        return pressed.size;
+      }
+      pressed.add(next.textContent);
+      await landed(() => void fireEvent.click(next));
+    }
+  }
+
+  it.each(["api", "app"])(
+    "changes no setting, whatever is pressed or typed in it: access %s (beside H-12)",
+    async accessMode => {
+      vi.spyOn(window, "open").mockReturnValue(null);
+      const listeners = new Map<string, Listener>();
+      const onChange = vi.fn();
+      const saved = vi.fn(() => Promise.resolve());
+      const socket = {
+        getState: () => Promise.resolve({ val: "" }),
+        subscribeState: (id: string, listener: Listener) => {
+          listeners.set(id, listener);
+          return Promise.resolve();
+        },
+        unsubscribeState: (id: string) => void listeners.delete(id),
+        sendTo: () => Promise.resolve({ result: LINK }),
+        setObject: saved,
+        extendObject: saved,
+      };
+      const props = {
+        oContext: { adapterName: "homeconnect", instance: 0, socket },
+        schema: {},
+        data: { accessMode, clientID: "", clientSecret: "" },
+        onChange,
+        attr: "_signin",
+        themeType: "light",
+        alive: true,
+      } as unknown as ConfigGenericProps;
+      const write = (id: string, val: unknown): Promise<void> =>
+        landed(() => listeners.get(`homeconnect.0.${id}`)?.(id, { val }));
+      render(<SignIn {...props} />);
+      await screen.findByTestId("hc-signin");
+      await landed();
+      let pressed = await useEverything();
+      await write("auth.verificationUrl", LINK);
+      pressed += await useEverything();
+      await write("auth.signedIn", true);
+      pressed += await useEverything();
+      expect(pressed).toBeGreaterThan(0);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(saved).not.toHaveBeenCalled();
+    },
+  );
 });

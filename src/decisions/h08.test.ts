@@ -3,6 +3,8 @@
 // say which events an appliance knows, and a script is to be built before the event first comes.
 // krobi 2026-09-30 23:47: "I want to know beforehand which events there could be, maybe I want to trigger on empty
 // salt but now have to wait months until it happens"; 2026-12-17 12:58 on where they come from: "H-08 new fits".
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { ApplianceSync, type AccountServiceCalls, type AdapterPort } from "../lib/appliance-sync";
 import { EVENT_CATALOG } from "../lib/device-catalog";
@@ -207,25 +209,50 @@ class AppPort extends MemoryPort {
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5));
 
 /**
+ * The objects of a switched-off appliance's events after the very first start.
+ *
+ * @param port the access it is read through
+ * @param type its appliance type
+ * @returns the objects below `events`, by their id there
+ */
+async function eventObjects(port: MemoryPort, type: string): Promise<Map<string, ioBroker.Object>> {
+  const sync = new ApplianceSync(port);
+  port.sync = sync;
+  port.appliance("HA-1", "Geraet", type, false);
+  await sync.syncAppliances();
+  await settle();
+  return new Map(
+    [...port.objects]
+      .filter(([id]) => id.startsWith("geraet-1.events."))
+      .map(([id, obj]) => [id.slice("geraet-1.events.".length), obj]),
+  );
+}
+
+/**
  * The events a switched-off appliance has after the very first start.
  *
  * @param port the access it is read through
  * @param type its appliance type
  * @returns the ids below `events`
  */
-async function eventsOf(port: MemoryPort, type: string): Promise<string[]> {
-  const sync = new ApplianceSync(port);
-  port.sync = sync;
-  port.appliance("HA-1", "Geraet", type, false);
-  await sync.syncAppliances();
-  await settle();
-  return [...port.objects.keys()]
-    .filter(id => id.startsWith("geraet-1.events."))
-    .map(id => id.slice("geraet-1.events.".length))
-    .sort();
-}
+const eventsOf = async (port: MemoryPort, type: string): Promise<string[]> =>
+  [...(await eventObjects(port, type)).keys()].sort();
 
 const idOf = (key: string): string => statePathForKey(key).id;
+
+/** Events of a dishwasher's own description: the first stands in no catalog, the second in both. */
+const DESCRIBED = ["Dishcare.Dishwasher.Event.OnlyInTheDescription", "Dishcare.Dishwasher.Event.RinseAidNearlyEmpty"];
+
+/**
+ * The paragraphs and list items of a documentation file, without the changelog.
+ *
+ * @param path its path in the repository
+ * @returns their texts
+ */
+const paragraphs = (...path: string[]): string[] =>
+  readFileSync(join(process.cwd(), ...path), "utf8")
+    .split(/^## Changelog/m)[0]
+    .split(/\r?\n(?:\s*\r?\n|(?=\s*[-*|] ))/);
 
 describe("H-08 the events of an appliance are there from the first start", () => {
   it.each(["Dishwasher", "FridgeFreezer"])(
@@ -240,11 +267,29 @@ describe("H-08 the events of an appliance are there from the first start", () =>
   );
 
   it("app access: an appliance has the events of its own description, not those of the catalog", async () => {
-    // The first stands in no catalog, the second in both.
-    const described = [
-      "Dishcare.Dishwasher.Event.OnlyInTheDescription",
-      "Dishcare.Dishwasher.Event.RinseAidNearlyEmpty",
-    ];
-    expect(await eventsOf(new AppPort(described), "Dishwasher")).toEqual(described.map(idOf).sort());
+    expect(await eventsOf(new AppPort(DESCRIBED), "Dishwasher")).toEqual(DESCRIBED.map(idOf).sort());
+  });
+
+  it.each<[string, () => MemoryPort]>([
+    ["developer access", () => new MemoryPort()],
+    ["app access", () => new AppPort(DESCRIBED)],
+  ])("%s: each event is a boolean state of its own, directly in the channel events", async (_name, access) => {
+    const port = access();
+    const events = await eventObjects(port, "Dishwasher");
+    expect([...events.keys()]).not.toEqual([]);
+    expect(port.objects.get("geraet-1.events")?.type).toBe("channel");
+    expect([...events].filter(([, obj]) => ["channel", "folder", "device"].includes(obj.type))).toEqual([]);
+    expect(
+      [...events].filter(([id, obj]) => id.includes(".") || obj.type !== "state" || obj.common.type !== "boolean"),
+    ).toEqual([]);
+  });
+
+  // Where it stands and how it is worded is open; it names the events and both places they come from.
+  it.each<[string, string[][], RegExp[]]>([
+    ["English", [["README.md"], ["docs", "en", "README.md"]], [/\bevents?\b/i, /catalog/i, /\bdescri(be|ption)/i]],
+    ["German", [["docs", "de", "README.md"]], [/ereignis/i, /katalog/i, /beschr(eib|ieb)/i]],
+  ])("the %s documentation says where the events come from", (_language, files, words) => {
+    const naming = files.flatMap(path => paragraphs(...path)).filter(text => words.every(word => word.test(text)));
+    expect(naming).not.toEqual([]);
   });
 });

@@ -36,6 +36,8 @@ class MemoryPort implements AdapterPort {
   readonly timers: Array<{ cb: () => void; at: number; live: boolean }> = [];
   readonly deleted: string[] = [];
   readonly asked: string[] = [];
+  /** How many lines the log had each time an appliance answered "not ready". */
+  readonly refusedAt: number[] = [];
   sync: ApplianceSync | undefined;
 
   private rel(id: string): string | undefined {
@@ -138,13 +140,16 @@ class MemoryPort implements AdapterPort {
   openMove(): undefined {
     return undefined;
   }
-  apiGet(path: string): Promise<unknown> {
+  async apiGet(path: string): Promise<unknown> {
     this.asked.push(path);
     if (this.notReady.has(path)) {
+      // The answer comes after the request went out: what the adapter logs while asking is no reaction to it.
+      await Promise.resolve();
+      this.refusedAt.push(this.logs.length);
       this.sync?.noteNotReady(path);
-      return Promise.resolve(undefined);
+      return undefined;
     }
-    return Promise.resolve(structuredClone(this.answers.get(path)));
+    return structuredClone(this.answers.get(path));
   }
   errorBudgetLeft(): boolean {
     return true;
@@ -189,10 +194,10 @@ const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5
 /**
  * A dishwasher that is switched on and answers "not ready" from then on, until the adapter waits for nothing more.
  *
- * @returns when it was read again, in seconds after it was switched on; what the log said since then, and what of it
- * from the third of these reads on
+ * @returns when it was read again, in seconds after it was switched on; what the log said since then; and of the lines
+ * that name the appliance those of the giving up
  */
-async function neverReady(): Promise<{ reads: number[]; lines: string[]; fromThird: string[] }> {
+async function neverReady(): Promise<{ reads: number[]; lines: string[]; givingUp: string[] }> {
   const port = new MemoryPort();
   const sync = new ApplianceSync(port);
   port.sync = sync;
@@ -209,26 +214,28 @@ async function neverReady(): Promise<{ reads: number[]; lines: string[]; fromThi
     throw new Error("the appliance was not read when it was switched on — this guard has nothing to judge");
   }
   const reads: number[] = [];
-  let third = Infinity;
   // Until no timer is open any more; one that comes again and again is followed for an hour.
   for (;;) {
     const [next] = port.timers.filter(timer => timer.live).sort((a, b) => a.at - b.at);
     if (next === undefined || next.at > 3_600_000) {
       break;
     }
-    const [askedSoFar, linesSoFar] = [asked(), port.logs.length];
+    const askedSoFar = asked();
     next.live = false;
     port.now = next.at;
     next.cb();
     await settle();
     if (asked() > askedSoFar) {
       reads.push(port.now / 1000);
-      if (reads.length === 3) {
-        third = linesSoFar;
-      }
     }
   }
-  return { reads, lines: port.logs.slice(start), fromThird: port.logs.slice(third) };
+  // The first answer came when it was switched on, the fourth to the third read after that. A line that stood after an
+  // earlier answer too is no giving up; numbers are not compared ("attempt 2 of 3" and "attempt 3 of 3" are one line).
+  const [first, , , fourth = Infinity] = port.refusedAt;
+  const said = (line: string): string => line.replace(/\d+/g, "#");
+  const before = new Set(port.logs.slice(first, fourth).map(said));
+  const givingUp = port.logs.slice(fourth).filter(line => /spueler|HA-1/i.test(line) && !before.has(said(line)));
+  return { reads, lines: port.logs.slice(start), givingUp };
 }
 
 describe("H-13 an appliance that is not ready is read again, quietly", () => {
@@ -245,9 +252,8 @@ describe("H-13 an appliance that is not ready is read again, quietly", () => {
   });
 
   it("logs the giving up on debug only", async () => {
-    const { fromThird } = await neverReady();
-    const naming = fromThird.filter(line => /spueler|HA-1/i.test(line));
-    expect(naming.filter(line => line.startsWith("debug: "))).not.toEqual([]);
-    expect(naming.filter(line => /^(info|warn|error): /.test(line))).toEqual([]);
+    const { givingUp } = await neverReady();
+    expect(givingUp).not.toEqual([]);
+    expect(givingUp.filter(line => !line.startsWith("debug: "))).toEqual([]);
   });
 });

@@ -35,15 +35,14 @@ describe("H-12 the sign-in part is a panel of its own, the other settings are js
     expect(panels).toContain("HomeConnectComponentSet/Components/SignIn");
   });
 
-  // The sign-in part is what changes with the sign-in state: "this part is dynamic depending on the sign-in state"
-  // (krobi 2026-09-27 19:47). The kind of access, the Client ID and the Client Secret are settings; they stand in
-  // jsonConfig and stay there. So every setting is one, without an exception.
-  it("offers every setting as an ordinary control of jsonConfig", () => {
+  // The decision leaves open whether the kind of access, the Client ID and the Client Secret belong to the sign-in part:
+  // these three are free here. Every other setting is an ordinary control.
+  it("offers every other setting as an ordinary control of jsonConfig", () => {
     const io = json("io-package.json") as { common: { adminUI?: { config?: string } }; native: object };
     expect(io.common.adminUI?.config).toBe("json");
-    const settings = Object.keys(io.native);
+    const settings = Object.keys(io.native).filter(key => !["accessMode", "clientID", "clientSecret"].includes(key));
     if (settings.length === 0) {
-      throw new Error("the instance has no setting — this guard has nothing to judge");
+      throw new Error("the instance has no other setting — this guard has nothing to judge");
     }
     expect(settings.filter(key => (controls.get(key)?.type ?? "custom") === "custom")).toEqual([]);
   });

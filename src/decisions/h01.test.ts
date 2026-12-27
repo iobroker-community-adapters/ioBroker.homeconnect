@@ -1,6 +1,8 @@
 // Core decision H-01 (accepted 2026-10-15): encoded appliance data is decoded into readable datapoints, never left out
 // — and new encoded values are decoded too. krobi 2026-09-27 23:49: "then write it down for yourself that you must
 // decode the raw data, should more of it come!"
+// Which parts of a record have a datapoint is settled by the accepted datapoint tree; what is checked here is that none of
+// these parts stays empty or always the same.
 import { describe, expect, it, vi } from "vitest";
 import { ApplianceSync, type AdapterPort } from "../lib/appliance-sync";
 import type { WriteRequest } from "../lib/command-dispatch";
@@ -228,74 +230,189 @@ function isEncoded(text: string): boolean {
  * What an encoded value of an appliance becomes.
  *
  * @param item the encoded value
- * @returns the datapoints that show something because of it, those of them that show it encoded, and the readable texts
+ * @returns the readable texts it makes the datapoints show, by their id, and the datapoints that show it encoded
  */
-async function decoded(item: Item): Promise<{ readable: string[]; raw: string[]; texts: string[] }> {
+async function decoded(item: Item): Promise<{ readable: Map<string, string>; raw: string[] }> {
   const part = item.key.includes(".Setting.") ? "settings" : "status";
   const before = await shown([], []);
   const after = await (part === "settings" ? shown([], [item]) : shown([item], []));
-  const made = [...after].filter(([id]) => !before.has(id));
-  const isRaw = (val: unknown): boolean => String(val).includes(item.value) || isEncoded(String(val));
-  const readable = made.filter(([, val]) => !isRaw(val));
+  const made = [...after].filter(([id]) => !before.has(id)).map(([id, val]) => [id, String(val)] as const);
+  const isRaw = (text: string): boolean => text.includes(item.value) || isEncoded(text);
   return {
-    readable: readable.map(([id]) => id),
-    raw: made.filter(([, val]) => isRaw(val)).map(([id]) => id),
-    texts: readable.map(([, val]) => String(val)),
+    readable: new Map(made.filter(([, text]) => !isRaw(text))),
+    raw: made.filter(([, text]) => isRaw(text)).map(([id]) => id),
   };
 }
 
-/** The run summary of krobi's washer-dryer (2026-09-27). */
-const SUMMARY =
-  '{"counter":359,"end":"2026-09-27T14:47:59.859Z","sequence":[{"configuration":{"options":[],"program":31670},"details":[{"uid":623,"value":35900},{"uid":626,"value":1},{"uid":628,"value":40},{"uid":8198,"value":21}]}],"start":"2026-09-27T14:35:55.271Z"}';
+/**
+ * Plays one key twice, with two contents of the same form.
+ *
+ * @param key the key
+ * @param one the first content
+ * @param two the second content
+ * @returns the datapoints that show a different readable text for each content, and those that show one of them encoded
+ */
+async function played(key: string, one: string, two: string): Promise<{ differing: string[]; raw: string[] }> {
+  const [first, second] = [await decoded({ key, value: one }), await decoded({ key, value: two })];
+  return {
+    differing: [...first.readable]
+      .filter(([id, text]) => second.readable.has(id) && second.readable.get(id) !== text)
+      .map(([id]) => id),
+    raw: [...first.raw, ...second.raw],
+  };
+}
 
+/** The parts of a run summary the adapter's datapoints show; a figure goes by the appliance's number for it. */
+interface Summary {
+  start: string;
+  end: string;
+  program: number;
+  figures: Record<number, number>;
+}
+
+/** The last run of krobi's washer-dryer, recorded on 2026-10-10. */
+const RECORDED: Summary = {
+  start: "2026-10-10T06:08:20.480Z",
+  end: "2026-10-10T07:53:53.882Z",
+  program: 31491,
+  figures: { 623: 84000, 626: 0, 628: 462, 8198: 59, 8200: 35 },
+};
+
+/**
+ * A run summary as the appliance sends it.
+ *
+ * @param summary its parts
+ * @returns the encoded value
+ */
+const encoded = (summary: Summary): string =>
+  JSON.stringify({
+    counter: 374,
+    end: summary.end,
+    sequence: [
+      {
+        configuration: { options: [], program: summary.program },
+        details: Object.entries(summary.figures).map(([uid, value]) => ({ uid: Number(uid), value })),
+      },
+    ],
+    start: summary.start,
+  });
+
+/**
+ * The recorded run with one figure changed.
+ *
+ * @param uid the appliance's number for the figure
+ * @param value its other value
+ * @returns the summary
+ */
+const withFigure = (uid: number, value: number): Summary => ({
+  ...RECORDED,
+  figures: { ...RECORDED.figures, [uid]: value },
+});
+
+const DETAILS = "LaundryCare.Common.Status.Program.Details.Program02";
+const MONDAY = "BSH.Common.EnumType.Weekdays.Monday";
+
+// Every case plays one key twice. A placeholder stays the same whatever the appliance sends; a decoded value does not.
+// Which datapoint shows the content, and how, is open.
 describe("H-01 encoded appliance data becomes readable datapoints", () => {
-  it.each<[string, string, string]>([
-    ["program history: which programs", "LaundryCare.Common.Status.Program.History.Uid", "ewN7B3u2e7Y"],
-    ["program history: how long they ran", "LaundryCare.Common.Status.Program.History.EffectiveTime", "AL0A-QAMAAw"],
-    ["program details", "LaundryCare.Common.Status.Program.Details.Program01", "D3sHAF0AXwANqOA"],
-    ["run summary", "BSH.Common.Status.ProgramSessionSummary.Latest", SUMMARY],
-  ])("decodes the %s", async (_name, key, value) => {
-    const { readable, raw } = await decoded({ key, value });
-    expect(readable).not.toEqual([]);
+  it.each<[string, string, string, string]>([
+    // The first is recorded on krobi's washer-dryer (2026-09-27). The second is that list with another oldest run (program
+    // 31670 instead of 31491, 40 min instead of 189): every run counts, not only the newest.
+    ["which programs ran", "LaundryCare.Common.Status.Program.History.Uid", "ewN7B3u2e7Y", "e7Z7B3u2e7Y"],
+    ["how long they ran", "LaundryCare.Common.Status.Program.History.EffectiveTime", "AL0A-QAMAAw", "ACgA-QAMAAw"],
+  ])("decodes the program history: %s", async (_name, key, one, two) => {
+    const { differing, raw } = await played(key, one, two);
+    expect(differing).not.toEqual([]);
+    expect(raw).toEqual([]);
+  });
+
+  // The first is recorded on krobi's washer-dryer: 93 runs finished, 95 started, 895200 s. The second is that record with
+  // this one figure changed (40 finished, 300 started, 3000000 s): the other recorded ones belong to other programs.
+  it.each([
+    ["runs finished", "D3sHACgAXwANqOA"],
+    ["runs started", "D3sHAF0BLAANqOA"],
+    ["running time", "D3sHAF0AXwAtxsA"],
+  ])("decodes the program details: %s", async (_name, two) => {
+    const { differing, raw } = await played(DETAILS, "D3sHAF0AXwANqOA", two);
+    expect(differing).not.toEqual([]);
+    expect(raw).toEqual([]);
+  });
+
+  // The second is the recorded run with only this part changed: the program and the energy are those of the run recorded
+  // on 2026-09-27, the others have the form of the first.
+  it.each<[string, Summary]>([
+    ["start", { ...RECORDED, start: "2026-10-10T03:08:20.480Z" }],
+    ["end", { ...RECORDED, end: "2026-10-10T10:53:53.882Z" }],
+    // Both three hours earlier: the run took as long as before, so its duration alone does not say when it was.
+    ["when it was", { ...RECORDED, start: "2026-10-10T03:08:20.480Z", end: "2026-10-10T04:53:53.882Z" }],
+    ["program", { ...RECORDED, program: 31670 }],
+    ["water", withFigure(623, 21000)],
+    ["how it ended", withFigure(626, 1)],
+    ["energy", withFigure(628, 40)],
+    ["detergent", withFigure(8198, 21)],
+    ["softener", withFigure(8200, 5)],
+  ])("decodes the run summary: %s", async (_name, other) => {
+    const { differing, raw } = await played(
+      "BSH.Common.Status.ProgramSessionSummary.Latest",
+      encoded(RECORDED),
+      encoded(other),
+    );
+    expect(differing).not.toEqual([]);
     expect(raw).toEqual([]);
   });
 
   it("decodes the error list: every error stands in one readable text", async () => {
-    const { raw, texts } = await decoded({
-      key: "BSH.Common.Status.ErrorCodesList",
-      value: '{"length":2,"list":["E18","F21"]}',
-    });
-    expect(texts.filter(text => text.includes("E18") && text.includes("F21"))).not.toEqual([]);
+    const key = "BSH.Common.Status.ErrorCodesList";
+    const one = '{"length":2,"list":["E18","F21"]}';
+    const { readable } = await decoded({ key, value: one });
+    expect([...readable.values()].filter(text => text.includes("E18") && text.includes("F21"))).not.toEqual([]);
+    const { differing, raw } = await played(key, one, '{"length":2,"list":["E18","F34"]}');
+    expect(differing).not.toEqual([]);
     expect(raw).toEqual([]);
   });
 
-  it.each<[string, string, string]>([
-    ["a program by its number", "BSH.Common.Setting.Favorite.001.Program", '{"length":1,"list":[{"program":31670}]}'],
+  // The second has the form of the first; of a list only the last entry differs.
+  it.each<[string, string, string, string]>([
+    [
+      "a program by its number",
+      "BSH.Common.Setting.Favorite.001.Program",
+      '{"length":1,"list":[{"program":31670}]}',
+      '{"length":1,"list":[{"program":31491}]}',
+    ],
     [
       "a program by its key",
       "BSH.Common.Setting.Favorite.002.Program",
       '[{"key":"LaundryCare.Washer.Program.Cotton","options":[]}]',
+      '[{"key":"LaundryCare.Washer.Program.EasyCare","options":[]}]',
     ],
     [
       "a list of days",
       "BSH.Common.Setting.ScheduledTask.001.ScheduledWeekDays",
-      '["BSH.Common.EnumType.Weekdays.Monday","BSH.Common.EnumType.Weekdays.Friday"]',
+      JSON.stringify([MONDAY, "BSH.Common.EnumType.Weekdays.Friday"]),
+      JSON.stringify([MONDAY, "BSH.Common.EnumType.Weekdays.Sunday"]),
     ],
     // Keys no appliance has: the adapter cannot know them, only the form of their values.
     [
       "a list of values under an unknown key",
       "BSH.Common.Status.OnlyInThisGuard.Values",
-      '["BSH.Common.EnumType.Weekdays.Monday","BSH.Common.EnumType.Weekdays.Friday"]',
+      JSON.stringify([MONDAY, "BSH.Common.EnumType.Weekdays.Friday"]),
+      JSON.stringify([MONDAY, "BSH.Common.EnumType.Weekdays.Sunday"]),
     ],
-    ["a list of texts under an unknown key", "BSH.Common.Status.OnlyInThisGuard.Texts", '["E18","F21"]'],
+    [
+      "a list of texts under an unknown key",
+      "BSH.Common.Status.OnlyInThisGuard.Texts",
+      '["E18","F21"]',
+      '["E18","F22"]',
+    ],
     [
       "a list of programs under an unknown key",
       "BSH.Common.Setting.OnlyInThisGuard.Programs",
-      '{"length":1,"list":[{"program":31670,"options":[]}]}',
+      '{"length":2,"list":[{"program":31670,"options":[]},{"program":31491,"options":[]}]}',
+      '{"length":2,"list":[{"program":31670,"options":[]},{"program":31495,"options":[]}]}',
     ],
-  ])("decodes an encoded value that came later, too: %s", async (_name, key, value) => {
-    const { readable, raw } = await decoded({ key, value });
-    expect(readable).not.toEqual([]);
+  ])("decodes an encoded value that came later, too: %s", async (_name, key, one, two) => {
+    const { differing, raw } = await played(key, one, two);
+    expect(differing).not.toEqual([]);
     expect(raw).toEqual([]);
   });
 });
