@@ -51147,9 +51147,10 @@
         "zh-cn": "烹饪区当前测得的温度。"
       },
       "type": "number",
-      "role": "value",
+      "role": "value.temperature",
       "read": true,
-      "write": false
+      "write": false,
+      "unit": "°C"
     },
     "native": {
       "bshKey": "Cooking.Hob.Status.Zone.500.CurrentTemperature",
@@ -51187,9 +51188,10 @@
         "zh-cn": "经过此时间后烹饪区关闭。"
       },
       "type": "number",
-      "role": "value",
+      "role": "time.span",
       "read": true,
-      "write": false
+      "write": false,
+      "unit": "min"
     },
     "native": {
       "bshKey": "Cooking.Hob.Status.Zone.500.Duration",
@@ -51357,7 +51359,8 @@
       "type": "number",
       "role": "value",
       "read": true,
-      "write": false
+      "write": false,
+      "unit": "%"
     },
     "native": {
       "bshKey": "Cooking.Hob.Status.Zone.500.HeatupProgress",

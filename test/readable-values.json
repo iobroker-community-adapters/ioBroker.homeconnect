@@ -59,5 +59,14 @@
   },
   "*.run.heatupProgress": {
     "unit-value": "The cloud sends the unit with every value and the adapter converts by that unit; no source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for it. The device descriptions type it like ProgramProgress (a percentage)."
+  },
+  "*.zones.*.heatupProgress": {
+    "unit-value": "No source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for a cooking zone. The device description types it as a percentage (percent)."
+  },
+  "*.zones.*.currentTemperature": {
+    "unit-value": "No source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for a cooking zone. The device description types it as a temperature in degrees Celsius (temperatureCelsius)."
+  },
+  "*.zones.*.duration": {
+    "unit-value": "No source of the three classes (vendor documentation, protocol description, open library or recording) carries a number other than 0 for a cooking zone. The device description types it as a time span in seconds (timeSpan), the adapter shows minutes as for every program time."
   }
 }
