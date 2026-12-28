@@ -244,15 +244,25 @@ const idOf = (key: string): string => statePathForKey(key).id;
 const DESCRIBED = ["Dishcare.Dishwasher.Event.OnlyInTheDescription", "Dishcare.Dishwasher.Event.RinseAidNearlyEmpty"];
 
 /**
- * The paragraphs and list items of a documentation file, without the changelog.
+ * The sections of a documentation file that speak of events, without the changelog.
  *
  * @param path its path in the repository
- * @returns their texts
+ * @returns their texts, each with its heading
  */
-const paragraphs = (...path: string[]): string[] =>
+const eventSections = (...path: string[]): string[] =>
   readFileSync(join(process.cwd(), ...path), "utf8")
     .split(/^## Changelog/m)[0]
-    .split(/\r?\n(?:\s*\r?\n|(?=\s*[-*|] ))/);
+    .split(/^(?=#{1,6} )/m)
+    .filter(text => /\bevents?\b|ereignis/i.test(text));
+
+/** What README and docs have to say, and how each statement is recognised in English and in German. */
+const DOCUMENTED: Record<string, RegExp> = {
+  "the events are there from the first start on":
+    /\b(?:from|on|at) (?:the|its) (?:very )?first start\b|\bstarts? for the first time\b|\b(?:ab dem|vom|beim|seit dem) (?:aller)?ersten Start\b|\bzum ersten Mal startet\b/i,
+  "developer access: those of the catalog": /\b(?:from|of|in|aus|im|des)\b[^.;,]{0,60}?(?:catalog|katalog)/i,
+  "app access: those of the appliance's own description":
+    /\b(?:from|of|in)\b[^.;]{0,40}?\bown description\b|\b(?:aus|in) (?:der|ihrer|seiner) eigenen Beschreibung\b/i,
+};
 
 describe("H-08 the events of an appliance are there from the first start", () => {
   it.each(["Dishwasher", "FridgeFreezer"])(
@@ -284,12 +294,12 @@ describe("H-08 the events of an appliance are there from the first start", () =>
     ).toEqual([]);
   });
 
-  // Where it stands and how it is worded is open; it names the events and both places they come from.
-  it.each<[string, string[][], RegExp[]]>([
-    ["English", [["README.md"], ["docs", "en", "README.md"]], [/\bevents?\b/i, /catalog/i, /\bdescri(be|ption)/i]],
-    ["German", [["docs", "de", "README.md"]], [/ereignis/i, /katalog/i, /beschr(eib|ieb)/i]],
-  ])("the %s documentation says where the events come from", (_language, files, words) => {
-    const naming = files.flatMap(path => paragraphs(...path)).filter(text => words.every(word => word.test(text)));
-    expect(naming).not.toEqual([]);
+  // In which of the files, in which language and how it is divided is open.
+  it("README and docs say where the events come from, and that they are there from the first start on", () => {
+    const texts = [["README.md"], ["docs", "en", "README.md"], ["docs", "de", "README.md"]].flatMap(path =>
+      eventSections(...path),
+    );
+    const unsaid = Object.keys(DOCUMENTED).filter(what => !texts.some(text => DOCUMENTED[what].test(text)));
+    expect(unsaid).toEqual([]);
   });
 });

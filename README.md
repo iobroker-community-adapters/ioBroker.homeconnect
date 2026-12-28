@@ -105,7 +105,7 @@ homeconnect.0.
     ├── status.              — Operation state, running, remote control, faults …
     ├── run.                 — The program under way: remaining time, progress, phase, forecasts
     ├── doors.               — Every door: door, doorLocked, freezer, refrigerator …
-    ├── events.              — Every event of the appliance type from the first start
+    ├── events.              — Every known event of the appliance, there from the first start on
     ├── counters.            — Totals: runs, energy, water, detergent, beverages
     ├── settings.            — Power, child lock, temperatures … (writable)
     ├── programs.
