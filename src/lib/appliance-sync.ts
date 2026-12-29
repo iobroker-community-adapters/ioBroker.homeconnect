@@ -6372,8 +6372,8 @@ export class ApplianceSync {
     await this.port.setStateChanged(id, { val: shown, ack: true });
     if (shown !== null) {
       // a recommended start counts until it has passed — then the account is asked again
-      const wait = Math.min(shown - now + SMART_START_SETTLE_MS, MAX_TIMER_MS);
-      this.armSmartStartTimer(deviceId, wait, () => this.smartStartAsked.delete(deviceId));
+      const askAgainMs = Math.min(shown - now + SMART_START_SETTLE_MS, MAX_TIMER_MS);
+      this.armSmartStartTimer(deviceId, askAgainMs, () => this.smartStartAsked.delete(deviceId));
     }
   }
 
@@ -6592,8 +6592,8 @@ export class ApplianceSync {
    * @param round how many reads were made already
    */
   private readAfterSnapshot(deviceId: string, haId: string, since: number, round: number): void {
-    const wait = SNAPSHOT_READS_MS[round];
-    if (this.stopped || wait === undefined || !this.cameraByDeviceId.has(deviceId)) {
+    const delayMs = SNAPSHOT_READS_MS[round];
+    if (this.stopped || delayMs === undefined || !this.cameraByDeviceId.has(deviceId)) {
       return;
     }
     const armed = this.snapshotTimers.get(deviceId);
@@ -6610,7 +6610,7 @@ export class ApplianceSync {
             this.readAfterSnapshot(deviceId, haId, since, round + 1);
           }
         });
-      }, wait),
+      }, delayMs),
     );
   }
 

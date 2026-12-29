@@ -1460,8 +1460,8 @@ class Homeconnect extends utils.Adapter {
       at = Math.max(this.outage.due, free);
     }
     if (this.listMissed || this.sync?.missesReads()) {
-      const wait = Math.min(RECONNECT_SYNC_COOLDOWN_MS, CATCH_UP_MIN_MS * 2 ** this.catchUpTries);
-      at = Math.min(at, free > now ? free : now + wait);
+      const catchUpMs = Math.min(RECONNECT_SYNC_COOLDOWN_MS, CATCH_UP_MIN_MS * 2 ** this.catchUpTries);
+      at = Math.min(at, free > now ? free : now + catchUpMs);
     }
     if (at === Infinity || (this.resyncTimer && this.resyncAt <= at && at > now)) {
       return;
@@ -2366,14 +2366,14 @@ class Homeconnect extends utils.Adapter {
             continue;
           }
           const sort = this.budget.sortOf(entry.call);
-          const wait = judged.get(sort) ?? this.budget.waitMs(now, entry.call);
-          judged.set(sort, wait);
-          if (wait.ms === 0) {
+          const hold = judged.get(sort) ?? this.budget.waitMs(now, entry.call);
+          judged.set(sort, hold);
+          if (hold.ms === 0) {
             next = k;
             break;
           }
-          if (wait.ms !== undefined && wait.ms > LONG_HOLD_AFTER_MS && wait.window) {
-            this.noteLongHold(now, wait.ms, wait.window, entry.kind);
+          if (hold.ms !== undefined && hold.ms > LONG_HOLD_AFTER_MS && hold.window) {
+            this.noteLongHold(now, hold.ms, hold.window, entry.kind);
             if (entry.kind === "write") {
               // a command that went out hours later would act at a moment nobody chose
               this.slotQueue.splice(k, 1)[0].resolve(undefined);
@@ -2381,16 +2381,16 @@ class Homeconnect extends utils.Adapter {
               continue;
             }
           } else if (
-            wait.ms !== undefined &&
-            wait.ms > 0 &&
-            wait.window &&
-            !countsReads(wait.window.name) &&
-            (wait.window.seconds ?? 0) >= MINUTE_SECONDS
+            hold.ms !== undefined &&
+            hold.ms > 0 &&
+            hold.window &&
+            !countsReads(hold.window.name) &&
+            (hold.window.seconds ?? 0) >= MINUTE_SECONDS
           ) {
-            this.noteOwnHold(now, wait.ms, wait.window, entry.kind);
+            this.noteOwnHold(now, hold.ms, hold.window, entry.kind);
           }
-          if (wait.ms !== undefined) {
-            soonest = Math.min(soonest ?? wait.ms, wait.ms);
+          if (hold.ms !== undefined) {
+            soonest = Math.min(soonest ?? hold.ms, hold.ms);
           }
         }
         if (next >= 0) {
