@@ -363,6 +363,12 @@ interface ProgramDef {
    * would rebuild the option lists from the selected program alone. Always written as true or false (see `off`).
    */
   sel?: boolean;
+  /**
+   * Whether the definition names the Smart Start option: the appliance plans its start itself (decision 51). It is a
+   * run value and leaves no datapoint, so after a restart only this says so. An entry without the field does not
+   * know it; the selected program's is then read once more, as for `sel`. Always written as true or false (see `off`).
+   */
+  ownStart?: boolean;
 }
 
 /**
@@ -1403,7 +1409,11 @@ export class ApplianceSync {
                   ...(keys ? { keys } : {}),
                   ...(isRecord(entry) && entry.off === true ? { off: true } : {}),
                   ...(isRecord(entry) && entry.sel === true ? { sel: true } : {}),
+                  ...(isRecord(entry) && typeof entry.ownStart === "boolean" ? { ownStart: entry.ownStart } : {}),
                 };
+                if (defs[program].ownStart) {
+                  this.ownSmartStart.add(deviceId);
+                }
               }
             }
             this.programDefs.set(deviceId, defs);
@@ -5485,9 +5495,10 @@ export class ApplianceSync {
 
   /**
    * Whether the selected program's definition still has to be read while it is the selected one: its cached
-   * definition was read while another program was selected (or before the cache recorded it), and the appliance
-   * can answer now. A washer-dryer describes EVERY program with the options of the selected one (measured
-   * 2026-12-16 on both accesses), so only that read tells what the program lets be set.
+   * definition was read while another program was selected (or before the cache recorded it), or does not say
+   * whether the appliance plans its start itself, and the appliance can answer now. A washer-dryer describes
+   * EVERY program with the options of the selected one (measured 2026-12-16 on both accesses), so only that read
+   * tells what the program lets be set.
    *
    * @param deviceId the id-safe device path segment
    * @param programKey the full program key of the cached definition
@@ -5496,7 +5507,9 @@ export class ApplianceSync {
    */
   private selectedDefDue(deviceId: string, programKey: string, entry: ProgramDef): boolean {
     return (
-      entry.sel !== true && this.armedProgramByDeviceId.get(deviceId) === programKey && this.offDefRereadable(deviceId)
+      (entry.sel !== true || entry.ownStart === undefined) &&
+      this.armedProgramByDeviceId.get(deviceId) === programKey &&
+      this.offDefRereadable(deviceId)
     );
   }
 
@@ -5504,7 +5517,7 @@ export class ApplianceSync {
    * Whether a cached definition needs no read now: of the current generation; when it was read while the
    * appliance was off, the appliance is still off (the same answer again) or busy with a program (the appliance
    * answers "busy"; a series of those runs into Home Connect's error limit); and for the selected program, it was
-   * read while that program was selected (or the appliance cannot answer now).
+   * read while that program was selected and says who plans the start (or the appliance cannot answer now).
    *
    * @param deviceId the id-safe device path segment
    * @param programKey the full program key of the cached definition
@@ -5592,6 +5605,7 @@ export class ApplianceSync {
       const options = Array.isArray(def.options) ? def.options : [];
       const ids: string[] = [];
       const keys: Record<string, string> = {};
+      const ownStart = options.some(raw => isRecord(raw) && raw.key === OWN_SMART_START_KEY);
       for (const raw of options) {
         if (isRecord(raw)) {
           const id = await this.applyOptionDefinition(deviceId, raw);
@@ -5603,7 +5617,7 @@ export class ApplianceSync {
           }
         }
       }
-      cached[programKey] = { ids, keys, v: PROGRAM_DEF_GENERATION, off, sel };
+      cached[programKey] = { ids, keys, v: PROGRAM_DEF_GENERATION, off, sel, ownStart };
       changed = true;
       if (this.armedProgramByDeviceId.get(deviceId) === programKey) {
         // The selected program's gate takes the new definition at once, not only at the next selection.

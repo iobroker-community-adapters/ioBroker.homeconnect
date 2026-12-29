@@ -3267,7 +3267,9 @@ describe("ApplianceSync definition cache across restarts", () => {
     // A merge on top of the old list would leave a list carrying extra fields —
     // it must be a plain entry, not an array in disguise.
     expect(Array.isArray(stored["P.A"])).toBe(false);
-    expect(stored).toEqual({ "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 7, off: false, sel: true } });
+    expect(stored).toEqual({
+      "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 7, off: false, sel: true, ownStart: false },
+    });
     expect(port.objects.get("washer")?.native).toMatchObject({ haId: "HA-1" });
     // The write gate stays armed on the same option id.
     await sync.activateProgramOptions("washer", "HA-1", "P.A");
@@ -3284,7 +3286,7 @@ describe("ApplianceSync definition cache across restarts", () => {
     await sync.activateProgramOptions("washer", "HA-1", "P.A");
     const device = port.objects.get("washer");
     expect((device?.native as { programOptions: Record<string, unknown> }).programOptions).toEqual({
-      "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 7, off: false, sel: true },
+      "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 7, off: false, sel: true, ownStart: false },
     });
     // haId survived the partial native update (merge, not replace).
     expect((device?.native as { haId: string }).haId).toBe("HA-1");
@@ -12258,6 +12260,84 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       await settle(port);
       expect(port.fake.starts).toEqual([]);
       expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+    });
+
+    // Only the program's definition names the option here, never a value of the appliance.
+    const OWN_START_OPTION = {
+      key: "BSH.Common.Option.SmartEnergyService.SmartStartEnabled",
+      type: "Boolean",
+      constraints: {},
+    };
+    const ECO_DEFINITION = `/api/homeappliances/HA-1/programs/available/${encodeURIComponent(ECO)}`;
+
+    /**
+     * What the device object keeps about the definition of Eco.
+     *
+     * @param port the port that holds the tree
+     * @returns the stored entry
+     */
+    function storedEco(port: FakePort): Record<string, unknown> {
+      const native = port.objects.get("sx87-1")?.native as { programOptions: Record<string, Record<string, unknown>> };
+      return native.programOptions[ECO];
+    }
+
+    /**
+     * The run before the restart: read everything once, then stop.
+     *
+     * @param port the port to run on
+     */
+    async function firstRun(port: AppPort): Promise<void> {
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      sync.stop();
+    }
+
+    /**
+     * Restart on the stored tree, read everything once and let the settle timer run.
+     *
+     * @param port the port that holds the tree
+     * @returns the definitions asked for
+     */
+    async function definitionsAskedAfterRestart(port: FakePort): Promise<string[]> {
+      port.getCalls.length = 0;
+      const sync = await restart(port);
+      await sync.syncAppliances();
+      await settle(port);
+      sync.stop();
+      return port.getCalls.filter(path => path.includes("/programs/available/"));
+    }
+
+    it("knows an own Smart Start only the definition named after a restart, without reading it again", async () => {
+      const port = new AppPort();
+      readyDishwasher(port, [OWN_START_OPTION]);
+      await firstRun(port);
+      expect(storedEco(port).ownStart).toBe(true);
+      expect(await definitionsAskedAfterRestart(port)).toEqual([]);
+      expect(port.fake.starts).toEqual([]);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+    });
+
+    it("reads the selected program's definition once more when the stored one does not say who plans the start", async () => {
+      const port = new AppPort();
+      readyDishwasher(port, [OWN_START_OPTION]);
+      await firstRun(port);
+      delete storedEco(port).ownStart;
+      expect(await definitionsAskedAfterRestart(port)).toEqual([ECO_DEFINITION]);
+      expect(port.fake.starts).toEqual([]);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+      expect(await definitionsAskedAfterRestart(port)).toEqual([]);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+    });
+
+    it("keeps asking the recommendation after a restart when no definition names an own Smart Start", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      await firstRun(port);
+      expect(storedEco(port).ownStart).toBe(false);
+      expect(await definitionsAskedAfterRestart(port)).toEqual([]);
+      expect(port.fake.starts).toHaveLength(1);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(true);
     });
 
     it("creates nothing for an own Smart Start when the timer runs out while the appliance is still read", async () => {
