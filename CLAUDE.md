@@ -8,7 +8,7 @@
 
 - **GitHub:** https://github.com/iobroker-community-adapters/ioBroker.homeconnect — Community-Adapter (krobi Maintainer), Community-Standard wie yamaha/fakeroku: Arbeit auf `developing`, Release aus `master`, CI testet beide, npm über die Community-CI (Trusted Publisher).
 - **Herkunft:** Greenfield-TS-Neubau, ersetzt den Alt-Code (TA2k + Lucky-ESA); Copyright volle Kette. Bis 1.25.2 im Fork `krobipd/ioBroker.homeconnect` gebaut (`CHANGELOG_OLD.md`), dann mit der Community-Historie überführt.
-- **2.0.0 erscheint zuerst als Vorabversion** (npm-Tag `next`, `latest`/stable bleiben 1.6.1), das volle 2.0.0 erst mit Lucky-ESAs Zustimmung; Update-Warnung in `common.messages` für `oldVersion<2.0.0`.
+- **2.0.0 erscheint zuerst als Beta** (`2.0.0-beta.x`, npm-Tag `next`, `latest`/stable bleiben 1.6.1), wann das volle 2.0.0 kommt, entscheidet krobi; Update-Warnung in `common.messages` für `oldVersion<2.0.0`.
 - **Runtime-Deps:** nur `@iobroker/adapter-core` — HTTP, OAuth und SSE laufen auf Node-`fetch`.
 - **Zwei Zugänge** (`native.accessMode`): `api` = Entwicklerzugang mit eigener Client ID (Gerätefluss, Vorgabe), `app` = App-Zugang (Beta) mit der öffentlichen Kennung der App (Browser-Anmeldung mit PKCE).
 
