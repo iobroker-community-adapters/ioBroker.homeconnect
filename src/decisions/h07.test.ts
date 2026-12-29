@@ -2,6 +2,8 @@
 // during a run are no options to set — they stand read-only under run (tree layout, krobi 2026-10-16 13:36 "go"). krobi
 // 2026-09-30 21:20: "under options are
 // the program status and remaining run etc., but doesn't that rather belong under status? that is no option after all."
+// Second part of the sentence, following from H-15 (a numbered part of an appliance has a folder of its own): the run
+// values of such a part stand read-only in that folder.
 import { describe, expect, it, vi } from "vitest";
 import { ApplianceSync, type AdapterPort } from "../lib/appliance-sync";
 import type { WriteRequest } from "../lib/command-dispatch";
@@ -231,6 +233,61 @@ async function underWay(type: string, item: Item): Promise<{ port: MemoryPort; m
   return { port, made };
 }
 
+const HOB_RUNS: Item = { key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Run" };
+const ZONE = "Cooking.Hob.Status.Zone.500";
+const ZONE_STATE: Item = { key: `${ZONE}.State`, value: "Cooking.Hob.EnumType.ZoneState.Active" };
+const ZONE_RUNS: Item = { key: `${ZONE}.OperationState`, value: "BSH.Common.EnumType.OperationState.Run" };
+
+/**
+ * A hob after one round of reading and one report.
+ *
+ * @param status what its status read answers
+ * @param reported what it reports afterwards
+ * @returns the port
+ */
+async function hob(status: Item[], reported: Item[]): Promise<MemoryPort> {
+  const port = new MemoryPort();
+  const sync = new ApplianceSync(port);
+  port.sync = sync;
+  port.appliance("HA-1", "Geraet", "Hob", true, status);
+  await sync.syncAppliances();
+  sync.handleStreamEvent({ event: "NOTIFY", id: "HA-1", data: JSON.stringify({ haId: "HA-1", items: reported }) });
+  await settle();
+  return port;
+}
+
+/**
+ * The datapoints one appliance has and the other has not.
+ *
+ * @param port the appliance
+ * @param without the appliance to compare with
+ * @returns their ids
+ */
+const more = (port: MemoryPort, without: MemoryPort): string[] =>
+  [...port.objects.keys()].filter(id => port.objects.get(id)?.type === "state" && !without.objects.has(id));
+
+/**
+ * A hob with a program under way on one cooking zone, which already has its folder when the run value comes.
+ *
+ * @param item the run value the zone reports
+ * @returns the port, the ids of every datapoint made of that value, and the zone's folder with a dot at its end
+ */
+async function zoneUnderWay(item: Item): Promise<{ port: MemoryPort; made: string[]; folder: string }> {
+  const noZone = await hob([HOB_RUNS], []);
+  const without = await hob([HOB_RUNS, ZONE_STATE, ZONE_RUNS], []);
+  // The folder is measured, not written down: how it is named is H-15's matter, not this guard's.
+  const [ofState] = more(without, await hob([HOB_RUNS, ZONE_RUNS], []));
+  if (ofState === undefined) {
+    throw new Error("the zone's state gives no datapoint — this guard has nothing to judge");
+  }
+  const folder = ofState.slice(0, ofState.lastIndexOf(".") + 1);
+  if ([...noZone.objects.keys()].some(id => id.startsWith(folder))) {
+    throw new Error("the zone has no folder of its own — this guard has nothing to judge");
+  }
+  const port = await hob([HOB_RUNS, ZONE_STATE, ZONE_RUNS], [item]);
+  return { port, made: more(port, without), folder };
+}
+
 const PHASE = "LaundryCare.Washer.EnumType.ProcessPhase.Rinsing";
 
 describe("H-07 run values stand read-only under run and are no options", () => {
@@ -245,5 +302,17 @@ describe("H-07 run values stand read-only under run and are no options", () => {
     expect(under("run")).not.toEqual([]);
     expect(under("run").filter(id => (port.objects.get(id)?.common as ioBroker.StateCommon).write)).toEqual([]);
     expect(under("options")).toEqual([]);
+  });
+
+  it.each<[string, Item]>([
+    ["remaining time", { key: `${ZONE}.RemainingProgramTime`, value: 600, unit: "seconds" }],
+    ["progress", { key: `${ZONE}.ProgramProgress`, value: 40, unit: "%" }],
+    ["elapsed time", { key: `${ZONE}.ElapsedProgramTime`, value: 60, unit: "seconds" }],
+    ["heating progress", { key: `${ZONE}.HeatupProgress`, value: 40, unit: "%" }],
+  ])("puts the %s of a cooking zone read-only in the zone's folder", async (_name, item) => {
+    const { port, made, folder } = await zoneUnderWay(item);
+    expect(made).not.toEqual([]);
+    expect(made.filter(id => !id.startsWith(folder))).toEqual([]);
+    expect(made.filter(id => (port.objects.get(id)?.common as ioBroker.StateCommon).write)).toEqual([]);
   });
 });
