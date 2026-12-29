@@ -1183,6 +1183,28 @@ describe("AuthController in the app access (beta)", () => {
     expect(h.port.notifications).toEqual([APP_SIGN_IN_REQUIRED]);
     expect(h.logs.filter(l => l.level === "info").map(l => l.msg)).toEqual([APP_SIGN_IN_REQUIRED]);
     expect(h.timers).toEqual([]);
+    // a sign-in page an earlier run published leads nowhere: its verifier is gone
+    expect(h.port.urls).toEqual([""]);
+    expect(h.ctl.tokenInfo()).toBeUndefined();
+  });
+
+  it("asks for no sign-in when the adapter stops while the stored login is read", async () => {
+    const h = harness([], "app");
+    const starting = h.ctl.start();
+    h.ctl.stop();
+    await starting;
+    expect([h.port.connected, h.port.urls, h.port.notifications, h.logs]).toEqual([[], [], [], []]);
+  });
+
+  it("opens no sign-in page while signed in, nor once the adapter stops", async () => {
+    const h = harness([ok(TOKEN_BODY)], "app");
+    h.port.refreshToken = "OLD";
+    await h.ctl.start();
+    await expect(h.ctl.appSignInLink()).rejects.toThrow("Already signed in");
+    expect(h.port.urls.filter(url => url !== "")).toEqual([]);
+    const stopping = harness([], "app");
+    stopping.ctl.stop();
+    await expect(stopping.ctl.appSignInLink()).rejects.toThrow("The adapter is stopping.");
   });
 
   it("waits for the user when the stored login is refused at start", async () => {
@@ -1312,6 +1334,7 @@ describe("AuthController in the app access (beta)", () => {
     h.clock.t += SIGN_IN_WINDOW_MS;
     await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow("no sign-in link is open — request a new one");
     expect(h.calls).toEqual([]);
+    expect(h.port.urls.at(-1)).toBe("");
   });
 
   it("refuses a pasted address without a code and keeps the open link", async () => {
@@ -1343,6 +1366,16 @@ describe("AuthController in the app access (beta)", () => {
     await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow("did not answer");
     expect(h.port.problems).toEqual([]);
     await expect(h.ctl.completeAppSignIn(PASTED)).resolves.toBe("Signed in to Home Connect.");
+  });
+
+  it("hands on a failure that is no answer of Home Connect as it is, and stays signed out", async () => {
+    const h = harness([], "app");
+    await h.ctl.start();
+    await h.ctl.appSignInLink();
+    const failed = await h.ctl.completeAppSignIn(PASTED).catch((e: unknown) => e);
+    expect(failed).toMatchObject({ message: "harness: no more queued results" });
+    expect(failed).not.toBeInstanceOf(AppSignInError);
+    expect(h.ctl.accessToken).toBeUndefined();
   });
 
   it("exchanges a code once when the address is pasted twice at the same time", async () => {

@@ -343,6 +343,32 @@ describe("a place holds while its request is on its way, then a window's length 
     expect(budget.waitMs(300, read())).toMatchObject({ ms: MINUTE - 300, window: { name: "per host" } });
   });
 
+  it("counts two hosts of one counterpart apart where the limit is per host", () => {
+    const perHost: Counterpart = {
+      name: "both",
+      match: { hostPattern: "^(?:eu|na)$" },
+      limits: [limit(1, 60, { per: "host" })],
+    };
+    const budget = new RequestBudget(tableOf(perHost));
+    const to = (host: string): LimitedCall => ({ host, method: "GET", path: "/" });
+    answered(budget, 0, to("eu"));
+    expect(budget.waitMs(100, to("eu")).ms).toBe(MINUTE - 100);
+    expect(budget.waitMs(100, to("na")).ms).toBe(0);
+  });
+
+  it("says that an answer freed places only where it ended a series of errors", () => {
+    const after = (table: () => readonly Counterpart[]): boolean => {
+      const budget = new RequestBudget(table);
+      answered(budget, 0, read(), 500);
+      const next = budget.take(200, read());
+      budget.sent(next, 200);
+      return budget.settle(next, 200, 200);
+    };
+    expect(after(counterparts)).toBe(true);
+    // the error of a minute's window holds on: that window counts every request, answered with an error or not
+    expect(after(tableOf(hostWide(limit(50, 60))))).toBe(false);
+  });
+
   it("sorts two calls alike exactly when they count in the same windows and lanes", () => {
     const budget = new RequestBudget(counterparts);
     expect(budget.sortOf(read("/api/homeappliances/a/status"))).toBe(budget.sortOf(read("/api/homeappliances")));
@@ -380,6 +406,18 @@ describe("the request budget across a restart", () => {
       "Home Connect REST API": { 86400: { account: [1_000, 5_000] } },
       "Home Connect program starts": { 60: { account: [1_000] } },
     });
+  });
+
+  it("hands over no call open at once — it ends with the process — and takes over every window behind it", () => {
+    const budget = new RequestBudget(counterparts);
+    budget.sent(budget.take(1_000, read("/api/homeappliances/events")), 1_000);
+    const service: LimitedCall = { host: "eu.services.home-connect.com", method: "GET", path: "/" };
+    answered(budget, 1_000, service);
+    const kept = budget.heldPlaces(1_500);
+    expect(Object.keys(kept)).toEqual(["Home Connect API", "Home Connect REST API", "Home Connect app services"]);
+    const next = new RequestBudget(counterparts);
+    next.restore({ windows: kept, earlier: [] }, 1_600, read());
+    expect(next.held(1_600, "Home Connect app services", "1")).toBe(1);
   });
 
   it("hands over the series of error answers that still runs, and the next process holds the request after it", () => {

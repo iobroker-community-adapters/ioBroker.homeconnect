@@ -1162,6 +1162,58 @@ describe("ApplianceSync.handleStreamEvent", () => {
     );
   });
 
+  describe("a connection event while passes run", () => {
+    const list = (port: FakePort): Array<Record<string, unknown>> =>
+      (port.getResponses.get("/api/homeappliances") as { homeappliances: Array<Record<string, unknown>> })
+        .homeappliances;
+    const say = (sync: ApplianceSync, event: string, haId: string): void =>
+      sync.handleStreamEvent({ event, id: haId, data: JSON.stringify({ haId }) });
+
+    /** An oven and a fridge, both connected and read once. */
+    async function two(): Promise<{ port: FakePort; sync: ApplianceSync }> {
+      const port = new FakePort();
+      appliance(port, "HA-1", "Oven", { type: "Oven", status: [] });
+      appliance(port, "HA-2", "Kuehl", { type: "FridgeFreezer", status: [] });
+      const sync = new ApplianceSync(port);
+      port.sync = sync;
+      await sync.syncAppliances();
+      return { port, sync };
+    }
+
+    it("shows an appliance offline that disconnects after the pass read it", async () => {
+      const { port, sync } = await two();
+      port.onGet = path => {
+        if (path === "/api/homeappliances/HA-2/status") {
+          say(sync, "DISCONNECTED", "HA-1");
+        }
+      };
+      await sync.syncAppliances();
+      await flush();
+      expect(port.states.get("oven-1.info.reachable")).toBe(false);
+      expect(port.states.get("kuehl-2.info.reachable")).toBe(true);
+    });
+
+    it("keeps the event's word in a second pass that overlaps the first", async () => {
+      const { port, sync } = await two();
+      port.getCalls.length = 0;
+      await Promise.all([sync.syncAppliances(), sync.syncAppliances(() => say(sync, "DISCONNECTED", "HA-2"))]);
+      await flush();
+      expect(port.states.get("kuehl-2.info.reachable")).toBe(false);
+      expect(port.getCalls.filter(path => path === "/api/homeappliances/HA-2/status")).toEqual([]);
+    });
+
+    it("drops the re-read of an appliance that was not ready when it disconnects before the pass reaches it", async () => {
+      const { port, sync } = await two();
+      port.notReadyPaths.add("/api/homeappliances/HA-2/status");
+      await sync.syncAppliances();
+      expect(port.pendingTimers()).toHaveLength(1);
+      expect(list(port)).toHaveLength(2);
+      await sync.syncAppliances(() => say(sync, "DISCONNECTED", "HA-2"));
+      await flush();
+      expect(port.pendingTimers()).toEqual([]);
+    });
+  });
+
   it("fetches only the affected appliance on a CONNECTED for an unknown haId", async () => {
     const port = new FakePort();
     port.getResponses.set("/api/homeappliances/HA-NEW", { haId: "HA-NEW", name: "New Oven", connected: false });
@@ -2021,6 +2073,60 @@ describe("ApplianceSync run times an appliance leaves to the receiver", () => {
     expect(port.states.get("geraet-1.zones.500.elapsedProgramTime")).toBe(2);
   });
 
+  it("counts by what the appliance says about counting, not by its type", async () => {
+    const flag = (on: boolean): { key: string; value: boolean } => ({ key: `${REMAINING}.AutoCounting`, value: on });
+    const washer = await running("Dishwasher");
+    await notify(washer.sync, [flag(true)]);
+    await minute(washer.sync);
+    expect(washer.port.states.get(`${washer.run}.remainingProgramTime`)).toBe(59);
+
+    const oven = await running("Oven");
+    await notify(oven.sync, [flag(false)]);
+    await minute(oven.sync);
+    expect(oven.port.states.get(`${oven.run}.remainingProgramTime`)).toBe(60);
+  });
+
+  it("does not count a time without a unit when a read repeats it", async () => {
+    const { port, sync, run } = await running("Oven");
+    await notify(sync, [{ key: REMAINING, value: 3500 }]);
+    await minute(sync);
+    port.getResponses.set("/api/homeappliances/HA-1/programs/active", {
+      key: "Cooking.Oven.Program.HeatingMode.HotAir",
+      options: [{ key: REMAINING, value: 3500 }],
+    });
+    await sync.syncAppliances();
+    expect(port.states.get(`${run}.remainingProgramTime`)).toBe(3500);
+  });
+
+  it("counts on from the time the stream brought, not from an older one a read still answers with", async () => {
+    const TIME = "BSH.Common.Status.StopWatchTime";
+    const port = new FakePort();
+    appliance(port, "HA-1", "Geraet", {
+      type: "Hob",
+      status: [
+        { key: "BSH.Common.Status.StopWatchState", value: "BSH.Common.EnumType.StopWatchState.Running" },
+        { key: TIME, value: 120, unit: "seconds" },
+      ],
+    });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    // The stream is faster than the answer of the next pass.
+    port.onGet = path => {
+      if (path === "/api/homeappliances/HA-1/status") {
+        sync.handleStreamEvent({
+          event: "STATUS",
+          id: "HA-1",
+          data: JSON.stringify({ items: [{ key: TIME, value: 600, unit: "seconds" }] }),
+        });
+      }
+    };
+    await sync.syncAppliances();
+    await flush();
+    expect(port.states.get("geraet-1.status.stopWatchTime")).toBe(10);
+    await minute(sync);
+    expect(port.states.get("geraet-1.status.stopWatchTime")).toBe(11);
+  });
+
   it("stops when the appliance goes offline, when it leaves the account and when the adapter stops", async () => {
     for (const end of ["DISCONNECTED", "DEPAIRED", "stop"]) {
       const { port, sync, run } = await running("Oven");
@@ -2127,6 +2233,16 @@ describe("ApplianceSync a run whose operation state the stream never brought", (
     expect(reads(port)).toBe(1);
     expect(port.pendingTimers()).toEqual([]);
     expect(port.states.get("spueler-1.status.operationState")).toBe("ready");
+  });
+
+  it("reads nothing once stopped, even when the question fires in the same moment", async () => {
+    const { port, sync } = await resting();
+    await notify(sync, [{ key: ACTIVE, value: ECO }]);
+    const [armed] = port.pendingTimers();
+    sync.stop();
+    armed.cb();
+    await flush();
+    expect(reads(port)).toBe(0);
   });
 
   it.each(["DISCONNECTED", "DEPAIRED", "stop"])("drops the question with %s", async end => {
@@ -2395,6 +2511,9 @@ describe("ApplianceSync write results", () => {
     port.writes.length = 0;
     await sync.handleWrite(`${NS}.washer.programs.start`, true);
     expect(port.writes).toHaveLength(1);
+    expect(port.logs.filter(l => l.startsWith("warn") || l.startsWith("error"))).toEqual([]);
+    // Home Connect answered the press, so the button goes back.
+    expect(port.states.get("washer.programs.start")).toBe(false);
   });
 
   describe("a start refused for one option (#373)", () => {
@@ -3563,6 +3682,47 @@ describe("ApplianceSync.migrateRenamedStates", () => {
     ]);
   });
 
+  it("leaves a datapoint alone whose move of an earlier start is still open", async () => {
+    const port = new FakePort();
+    legacyDb(port);
+    port.open.set("fridge.misc.brightness", "source");
+    await new ApplianceSync(port).migrateRenamedStates();
+    expect(port.objects.has("fridge.misc.brightness")).toBe(true);
+    expect(port.objects.has("fridge.settings.lightInternalBrightness")).toBe(false);
+    expect(port.moves).toEqual([]);
+  });
+
+  it("leaves a successor that is there already with its own form and value", async () => {
+    const port = new FakePort();
+    legacyDb(port);
+    const door = {
+      _id: "",
+      type: "state",
+      common: { name: "Door", type: "boolean", role: "sensor.door", read: true, write: false },
+      native: { bshKey: "BSH.Common.Status.DoorState" },
+    } as unknown as ioBroker.Object;
+    port.primeStates[`${NS}.washer.doors.door`] = door;
+    port.objects.set("washer.doors.door", door);
+    port.states.set("washer.doors.door", true);
+    await new ApplianceSync(port).migrateRenamedStates();
+    // The old text said "locked": it fills the one that is missing, never the one that stands.
+    expect(port.states.get("washer.doors.doorLocked")).toBe(true);
+    expect(port.states.get("washer.doors.door")).toBe(true);
+    expect(port.extendCalls).not.toContain("washer.doors.door");
+  });
+
+  it("keeps the channel of a datapoint that stays, and does not count it as replaced", async () => {
+    const port = new FakePort();
+    legacyDb(port);
+    port.objects.set("fridge.programs", { type: "channel", common: { name: "Programs" }, native: {} });
+    // What the user's deletion options do: the old datapoint is kept.
+    port.replaceDatapoints = () => Promise.resolve(0);
+    await new ApplianceSync(port).migrateRenamedStates();
+    expect(port.objects.has("fridge.programs.activeProgram")).toBe(true);
+    expect(port.objects.has("fridge.programs")).toBe(true);
+    expect(port.logs.filter(l => l.includes("Replaced or removed"))).toEqual([]);
+  });
+
   it("does nothing on a tree that is already current", async () => {
     const port = new FakePort();
     const sync = new ApplianceSync(port);
@@ -3999,6 +4159,7 @@ describe("ApplianceSync.migrateDeviceIds", () => {
     await sync.migrateDeviceIds();
     expect(port.deleted).toEqual([]);
     expect(port.objects.get("sx87tx02ce-5775")?.native).toMatchObject({ idScheme: 3 });
+    expect(port.moves).toEqual([]);
   });
 
   it("keeps a tree whose stored native has no plate data yet (moves on a later start)", async () => {
@@ -4498,6 +4659,22 @@ describe("ApplianceSync gaps found by the 2026-09-02 mutation audit", () => {
     // Eleven event objects per dishwasher, rewritten on every CONNECTED, is the
     // object-tree churn this generation exists to avoid (#387).
     expect(port.extendCalls.filter(id => id.includes(".events."))).toEqual([]);
+  });
+
+  it("creates no further event once the adapter stops", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Spueler", { status: [] });
+    const sync = new ApplianceSync(port);
+    const extend = port.extendObject.bind(port);
+    port.extendObject = async (id, obj) => {
+      await extend(id, obj);
+      if (/\.events\./.test(id)) {
+        sync.stop();
+      }
+    };
+    await sync.syncAppliances();
+    await flush();
+    expect(port.stateWrites.filter(w => /\.events\./.test(w.id))).toHaveLength(1);
   });
 
   it("builds the program dropdown and the buttons from the cache when the list is refused", async () => {
@@ -5603,6 +5780,23 @@ describe("ApplianceSync findings of the 2026-09-07 audit", () => {
       expect(port.logs.some(l => l.startsWith("info") && l.includes("not retried without them"))).toBe(true);
     });
 
+    it("retries a refused start with the defaults when the start value is 0, and then shows the appliance's value", async () => {
+      const { port, sync, deviceId, id } = await wished();
+      port.userWrite(id, 0);
+      await sync.handleWrite(`${NS}.${id}`, 0);
+      port.writes.length = 0;
+      port.writeResults = [{ status: 409, ok: false, data: undefined, error: "SDK.Error.InvalidOptionState" }];
+      await sync.handleWrite(`${NS}.${deviceId}.programs.start`, true);
+      // 0 is no delay: a start with the defaults loses nothing.
+      expect(port.writes.map(w => w.body)).toEqual([
+        { key: "Dishcare.Dishwasher.Program.Eco50", options: [{ key: START, value: 0 }] },
+        { key: "Dishcare.Dishwasher.Program.Eco50" },
+      ]);
+      notify(sync, [{ key: START, value: 1740, unit: "seconds" }]);
+      await flush();
+      expect(port.states.get(id)).toBe(29);
+    });
+
     it("changes the start value of the active program in DelayedStart", async () => {
       const { port, sync, deviceId, id } = await wished();
       await sync.handleWrite(`${NS}.${deviceId}.programs.start`, true);
@@ -6266,6 +6460,28 @@ describe("ApplianceSync settings definitions (the single-setting endpoint)", () 
     expect(
       (port.objects.get("kuehlschrank-1.settings.powerState")?.common as ioBroker.StateCommon | undefined)?.write,
     ).not.toBe(false);
+  });
+
+  it("gives a stored setting that turns read-only the role of its display", async () => {
+    const port = new FakePort();
+    storedFridge(port);
+    const stored = (id: string, common: object): void => {
+      port.primeStates[`${NS}.kuehlschrank-1.settings.${id}`] = {
+        _id: "",
+        type: "state",
+        common: { name: id, read: true, write: true, ...common },
+        native: { bshKey: `Refrigeration.Common.Setting.Test.${id}` },
+      } as unknown as ioBroker.Object;
+    };
+    stored("noRole", { type: "boolean" });
+    stored("lamp", { type: "boolean", role: "switch.light" });
+    stored("colour", { type: "string", role: "level.color.rgb" });
+    await new ApplianceSync(port).primeFromObjects();
+    const common = (id: string): unknown => port.objects.get(`kuehlschrank-1.settings.${id}`)?.common;
+    expect(common("noRole")).toMatchObject({ write: false });
+    expect(common("noRole")).not.toHaveProperty("role", expect.any(String));
+    expect(common("lamp")).toMatchObject({ write: false, role: "indicator" });
+    expect(common("colour")).toMatchObject({ write: false, role: "text" });
   });
 
   it("sends no write for a setting Home Connect never described as writable", async () => {
@@ -9727,6 +9943,26 @@ describe("decoded program records (decision 40)", () => {
     expect(port.objects.get("wt-1.statistics.sportshoes")?.common?.name).toMatchObject({ en: "Sports shoes" });
   });
 
+  it("leaves the statistics of a number no table names where they stand", async () => {
+    const port = new FakePort();
+    seed(port, {
+      [`${NS}.wt-1`]: {
+        type: "device",
+        common: { name: "Wt" },
+        native: { haId: "HA-1", type: "WasherDryer", enumber: "Wt", idScheme: 3 },
+      },
+      [`${NS}.wt-1.statistics.program99999.completed`]: {
+        type: "state",
+        common: { name: "Runs", type: "number", role: "value", read: true, write: false },
+        native: {},
+      },
+    });
+    await new ApplianceSync(port).primeFromObjects();
+    expect(port.moves).toEqual([]);
+    expect(port.objects.has("wt-1.statistics.program99999.completed")).toBe(true);
+    expect(port.extendCalls.filter(id => id.startsWith("wt-1.statistics"))).toEqual([]);
+  });
+
   it("names the channels of the runs and of the programs at start, before the appliance reports them", async () => {
     const port = new FakePort();
     port.primeDevices = {
@@ -10616,6 +10852,28 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
       expect(port.states.get("wt-1.history.previous.program")).toBe("spin");
       expect(port.states.get("wt-1.history.previous.duration")).toBe(11);
     }
+  });
+
+  it("draws the history from a message with the durations alone, and once from one with both lists", async () => {
+    const port = new FakePort();
+    appliance(port, "HA-1", "Wt", { type: "WasherDryer", status: [] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    const uids = { key: "LaundryCare.Common.Status.Program.History.Uid", value: "e7Z7Bw" };
+    const minutes = (value: string): { key: string; value: string } => ({
+      key: "LaundryCare.Common.Status.Program.History.EffectiveTime",
+      value,
+    });
+    port.extendCalls.length = 0;
+    await notify(sync, [uids, minutes("AAsAAA")]);
+    const drawn = port.extendCalls.filter(id => id.startsWith("wt-1.history."));
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn).toEqual([...new Set(drawn)]);
+    expect(port.objects.has("wt-1.history.previous.duration")).toBe(false);
+    // The run in progress ends: only its minutes are news.
+    await notify(sync, [minutes("AAsADg")]);
+    expect(port.states.get("wt-1.history.latest.duration")).toBe(14);
+    expect(port.states.get("wt-1.history.previous.duration")).toBe(11);
   });
 
   it("leaves a counter stored in the unit it shows as it is at start (12,905 l stays 12,905 l)", async () => {
@@ -11862,6 +12120,107 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       expect(port.states.get("sx87-1.programs.recommendedStart")).toBe(port.fake.start);
     });
 
+    it("waits once for the last change, however many came", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await notify(sync, [{ key: "BSH.Common.Option.RemainingProgramTime", value: 5400 }]);
+      await notify(sync, [{ key: "BSH.Common.Option.RemainingProgramTime", value: 3600 }]);
+      expect(port.pendingTimers()).toHaveLength(1);
+      await settle(port);
+      expect(port.fake.starts.map(s => s.durationS)).toEqual([3600]);
+    });
+
+    it("asks nothing and creates nothing for an appliance without a start delay", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.getResponses.set(`/api/homeappliances/HA-1/programs/available/${encodeURIComponent(ECO)}`, {
+        key: ECO,
+        options: [],
+      });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await settle(port);
+      expect(port.fake.starts).toEqual([]);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+    });
+
+    it("names no bound of the start delay the appliance does not name", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.getResponses.set(`/api/homeappliances/HA-1/programs/available/${encodeURIComponent(ECO)}`, {
+        key: ECO,
+        options: [{ key: START, type: "Int", unit: "seconds", constraints: { max: 86400 } }],
+      });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await settle(port);
+      expect(port.fake.starts).toEqual([{ haId: "HA-1", durationS: 7200, range: { max: 86400 } }]);
+    });
+
+    it("shows no recommendation that arrives after the program began", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      let answer: (at: number) => void = () => undefined;
+      port.fake.recommendedStart = () =>
+        new Promise(resolve => {
+          answer = resolve;
+        });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await settle(port);
+      await notify(sync, [
+        { key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Run" },
+      ]);
+      await settle(port);
+      answer(Date.now() + 3_600_000);
+      await flush();
+      expect(port.states.get("sx87-1.programs.recommendedStart")).toBeNull();
+      expect(port.pendingTimers()).toEqual([]);
+    });
+
+    it("asks again at the next change when no answer came", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.fake.start = undefined;
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await settle(port);
+      await notify(sync, [{ key: "BSH.Common.Status.OperationState", value: READY }]);
+      await settle(port);
+      expect(port.fake.starts).toHaveLength(2);
+    });
+
+    it("arms no timer once the adapter stopped while the moment was written", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.fake.start = Date.now() + 3_600_000;
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      const write = port.setStateChanged.bind(port);
+      port.setStateChanged = async (id, state) => {
+        await write(id, state);
+        if (id === "sx87-1.programs.recommendedStart") {
+          sync.stop();
+        }
+      };
+      await settle(port);
+      expect(port.states.get("sx87-1.programs.recommendedStart")).toBe(port.fake.start);
+      expect(port.pendingTimers()).toEqual([]);
+    });
+
+    it("drops the waiting question of an appliance that leaves the account", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      expect(port.pendingTimers()).toHaveLength(1);
+      sync.handleStreamEvent({ event: "DEPAIRED", data: JSON.stringify({ haId: "HA-1" }), id: undefined });
+      await flush();
+      expect(port.pendingTimers()).toEqual([]);
+    });
+
     it("shows a moment already past as no recommendation and asks no more", async () => {
       const port = new AppPort();
       readyDishwasher(port);
@@ -11882,6 +12241,24 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
         { key: "BSH.Common.Option.SmartEnergyService.SmartStartEnabled", value: false },
       ],
     };
+
+    it("knows an own Smart Start from the stored tree after a restart", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.getResponses.set("/api/homeappliances/HA-1/programs/selected", OWN_START_SELECTION);
+      await new ApplianceSync(port).syncAppliances();
+      await flush();
+      // From now on the appliance names the duration alone.
+      port.getResponses.set("/api/homeappliances/HA-1/programs/selected", {
+        key: ECO,
+        options: [OWN_START_SELECTION.options[0]],
+      });
+      const sync = await restart(port);
+      await sync.syncAppliances();
+      await settle(port);
+      expect(port.fake.starts).toEqual([]);
+      expect(port.objects.has("sx87-1.programs.recommendedStart")).toBe(false);
+    });
 
     it("creates nothing for an own Smart Start when the timer runs out while the appliance is still read", async () => {
       const port = new AppPort();
@@ -12390,6 +12767,90 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       expect(port.states.get("sx87-1.appFavorites.f1111aaaa.name")).toBe("");
     });
 
+    it("changes nothing and reports nothing when the list does not come, or comes after the stop", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.fake.list = undefined;
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      expect(port.logs.filter(l => l.startsWith("warn"))).toEqual([]);
+      port.fake.favorites = () => {
+        sync.stop();
+        return Promise.resolve([favorite()]);
+      };
+      await sync.syncAppliances();
+      await flush();
+      expect([...port.objects.keys()].some(id => id.includes("appFavorites"))).toBe(false);
+    });
+
+    it("builds a favourite again that comes back into the list", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      const sync = new ApplianceSync(port);
+      for (const list of [[favorite()], [], [favorite()]]) {
+        port.fake.list = list;
+        await sync.syncAppliances();
+        await flush();
+        for (const id of ["name", "start"]) {
+          expect(port.objects.has(`sx87-1.appFavorites.f3f2a9c1e.${id}`)).toBe(list.length > 0);
+        }
+      }
+    });
+
+    it("starts only on a press, and nothing for a favourite it does not know", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.fake.list = [favorite()];
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      port.writes.length = 0;
+      await sync.handleWrite(`${NS}.sx87-1.appFavorites.f3f2a9c1e.start`, false);
+      await sync.handleWrite(`${NS}.sx87-1.appFavorites.f00000000.start`, true);
+      expect(port.writes).toEqual([]);
+      expect(port.logs).toContain(
+        "debug: Write to sx87-1.appFavorites.f00000000.start ignored (the favourite is not known).",
+      );
+      expect(port.logs.filter(l => l.startsWith("warn"))).toEqual([]);
+    });
+
+    it("leaves the press unconfirmed while Home Connect does not answer", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.fake.list = [favorite()];
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      port.writeResult = { status: 0, ok: false, data: undefined, error: undefined };
+      const id = "sx87-1.appFavorites.f3f2a9c1e.start";
+      port.userWrite(id, true);
+      await sync.handleWrite(`${NS}.${id}`, true);
+      expect(port.states.get(id)).toBe(true);
+      expect(port.acks.get(id)).toBe(false);
+    });
+
+    it("forgets the favourites of an appliance that left the account, also when it is paired again", async () => {
+      const port = new AppPort();
+      readyDishwasher(port);
+      port.fake.list = [favorite()];
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      const say = async (event: string): Promise<void> => {
+        sync.handleStreamEvent({ event, data: JSON.stringify({ haId: "HA-1" }), id: undefined });
+        await flush();
+        await flush();
+      };
+      await say("DEPAIRED");
+      port.fake.list = undefined;
+      await say("PAIRED");
+      expect(port.objects.has("sx87-1")).toBe(true);
+      port.writes.length = 0;
+      await sync.handleWrite(`${NS}.sx87-1.appFavorites.f3f2a9c1e.start`, true);
+      expect(port.writes).toEqual([]);
+    });
+
     it("shows no favourite of an appliance the account does not list", async () => {
       const port = new AppPort();
       readyDishwasher(port);
@@ -12465,6 +12926,18 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       );
       expect(port.fake.dryAsked).toEqual(["HA-D", "HA-D"]);
       expect(port.states.get(id)).toBe("cotton");
+    });
+
+    it("creates nothing while the account does not answer", async () => {
+      const port = new AppPort();
+      laundry(port);
+      port.fake.dry = undefined;
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      await flush();
+      expect(port.fake.dryAsked).toEqual(["HA-D"]);
+      expect([...port.objects.keys()].filter(k => k.endsWith(".programs.dryRecommendation"))).toEqual([]);
     });
 
     it("asks only for a dryer", async () => {
@@ -12993,6 +13466,94 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       expect(port.files.get("kuehl-k/camera/inside.jpg")).toBe("jpeg inside");
       expect(port.states.get("kuehl-k.camera.doorLeftPictureTime")).toBe(5000);
       expect(port.states.get("kuehl-k.camera.insidePictureTime")).toBe(6000);
+    });
+
+    /** An oven with a camera that takes a snapshot on a command, read once. */
+    async function snapshotOven(): Promise<{ port: AppPort; sync: ApplianceSync; button: string }> {
+      const port = new AppPort();
+      appliance(port, "HA-O", "Ofen", {
+        type: "Oven",
+        status: [],
+        settings: [],
+        available: [],
+        commands: [{ key: SNAPSHOT, name: "Take snapshot" }],
+      });
+      port.fake.described = [];
+      port.fake.describedKeys = [OVEN_CAMERA];
+      port.fake.pictureLists = [[{ identifier: "p", timestamp: 1, position: "Cavity001" }]];
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      const button = [...port.objects].find(([, o]) => (o.native as { bshKey?: string })?.bshKey === SNAPSHOT)?.[0];
+      return { port, sync, button: `${NS}.${button}` };
+    }
+
+    it("gives up after the third read when no newer picture comes", async () => {
+      const { port, sync, button } = await snapshotOven();
+      await sync.handleWrite(button, true);
+      const waits: number[] = [];
+      for (let i = 0; i < 5; i++) {
+        waits.push(...port.pendingTimers().map(t => t.ms));
+        port.fire();
+        await flush();
+      }
+      expect(waits).toEqual([10_000, 20_000, 40_000]);
+      expect(port.fake.picturesAsked).toHaveLength(3);
+    });
+
+    it("waits once after two snapshots, and not at all once the appliance left or the adapter stopped", async () => {
+      for (const end of ["DEPAIRED", "stop"]) {
+        const { port, sync, button } = await snapshotOven();
+        await sync.handleWrite(button, true);
+        await sync.handleWrite(button, true);
+        expect(port.pendingTimers()).toHaveLength(1);
+        if (end === "stop") {
+          sync.stop();
+        } else {
+          sync.handleStreamEvent({ event: end, data: JSON.stringify({ haId: "HA-O" }), id: undefined });
+          await flush();
+        }
+        expect(port.pendingTimers()).toEqual([]);
+      }
+    });
+
+    it("asks once while a list is on its way, and confirms no press the stop overtook", async () => {
+      const { port, sync } = await snapshotOven();
+      const press = "ofen-o.camera.fetchPicture";
+      let answer: (list: MediaItem[]) => void = () => undefined;
+      let asked = 0;
+      port.fake.pictures = () => {
+        asked++;
+        return new Promise(resolve => {
+          answer = resolve;
+        });
+      };
+      port.userWrite(press, true);
+      const first = sync.handleWrite(`${NS}.${press}`, true);
+      const second = sync.handleWrite(`${NS}.${press}`, true);
+      await flush();
+      expect(asked).toBe(1);
+      sync.stop();
+      answer([{ identifier: "p", timestamp: 1, position: "Cavity001" }]);
+      await Promise.all([first, second]);
+      expect(port.states.get(press)).toBe(true);
+      expect(port.files.size).toBe(0);
+    });
+
+    it("loads the picture again for an appliance that is paired again", async () => {
+      const { port, sync } = await snapshotOven();
+      const press = `${NS}.ofen-o.camera.fetchPicture`;
+      await sync.handleWrite(press, true);
+      for (const event of ["DEPAIRED", "PAIRED"]) {
+        sync.handleStreamEvent({ event, data: JSON.stringify({ haId: "HA-O" }), id: undefined });
+        await flush();
+        await flush();
+      }
+      expect(port.files.size).toBe(0);
+      await sync.handleWrite(press, true);
+      expect(port.fake.pictureAsked).toEqual(["p", "p"]);
+      expect(port.files.get("ofen-o/camera/cavity001.jpg")).toBe("jpeg p");
+      expect(port.states.get("ofen-o.camera.cavity001PictureTime")).toBe(1);
     });
 
     it("removes the pictures with an appliance that left the account", async () => {

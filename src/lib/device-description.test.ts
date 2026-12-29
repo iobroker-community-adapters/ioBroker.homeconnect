@@ -9,6 +9,7 @@ import {
   readDescription,
   unzip,
 } from "./device-description";
+import { AccountServices } from "./account-services";
 import { EVENT_WITHOUT_CAVITY } from "./numbered-parts";
 
 /**
@@ -82,6 +83,12 @@ describe("eventKeysOf", () => {
   it("leaves out a numbered feature that is no event", () => {
     expect(eventKeysOf(MAPPING, `<eventList><event uid="0x2003"/></eventList>`)).toEqual([]);
   });
+
+  it("names nothing for a number it cannot read", () => {
+    const unreadable = `<eventList><event uid="none"/></eventList>`;
+    expect(eventKeysOf(MAPPING, unreadable)).toEqual([]);
+    expect([...featureKeysOf(MAPPING, unreadable)]).toEqual([]);
+  });
 });
 
 describe("describedEvents", () => {
@@ -102,6 +109,15 @@ describe("describedEvents", () => {
     expect(describedEvents(zipOf([{ name: "x_FeatureMapping.xml", text: MAPPING }]))).toBeUndefined();
     expect(describedEvents(new Uint8Array([1, 2, 3]))).toBeUndefined();
     expect(unzip(new Uint8Array(0))).toBeUndefined();
+  });
+
+  it("knows no archive in bytes without the end record, or with another record where a member should stand", () => {
+    expect(unzip(new Uint8Array(64))).toBeUndefined();
+    const zip = zipOf([{ name: "a.xml", text: "A" }]);
+    expect(unzip(zip)?.get("a.xml")?.toString()).toBe("A");
+    const directory = new DataView(zip.buffer).getUint32(zip.length - 22 + 16, true);
+    zip[directory] ^= 0xff;
+    expect(unzip(zip)).toBeUndefined();
   });
 });
 
@@ -232,5 +248,21 @@ describe("featureKeysOf / readDescription", () => {
     ]);
     expect(read?.keys.has("Refrigeration.Common.Status.Door.Freezer")).toBe(true);
     expect(readDescription(zipOf([{ name: "x_DeviceDescription.xml", text: DESCRIPTION }]))).toBeUndefined();
+  });
+
+  it("comes out of the archive the account answers with, and out of no other answer", async () => {
+    const zip = zipOf([
+      { name: "x_FeatureMapping.xml", text: MAPPING },
+      { name: "x_DeviceDescription.xml", text: DESCRIPTION },
+    ]);
+    const answers = [
+      { status: 200, body: zip },
+      { status: 500, body: zip },
+      { status: 200, body: "text" },
+    ];
+    const services = new AccountServices(() => Promise.resolve(answers.shift() ?? { status: 0 }));
+    expect((await services.description("KG-1"))?.events).toHaveLength(2);
+    expect(await services.description("KG-1")).toBeUndefined();
+    expect(await services.description("KG-1")).toBeUndefined();
   });
 });

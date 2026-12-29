@@ -201,6 +201,19 @@ describe("SignIn — 2026-11-10: the Home Connect app access (beta)", () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it("the answer to the pasted address after the close renders nothing", async () => {
+    const socket = makeSocket();
+    const late = deferred<{ result: string }>();
+    socket.sendTo.mockReturnValue(late.promise);
+    const panel = makePanel(socket, { data: { accessMode: "app" }, alive: true });
+    const finishing = panel.finishAppSignIn();
+    panel.setState.mockClear();
+    panel.componentWillUnmount();
+    late.resolve({ result: "Signed in to Home Connect." });
+    await finishing;
+    expect(panel.setState).not.toHaveBeenCalled();
+  });
+
   it("the developer access renders as before: the code, no paste field", () => {
     renderPanel({}, { url: "https://api.home-connect.com/security/oauth/device_verify?user_code=ABCD-1234" });
     expect(screen.getByTestId("hc-user-code").textContent).toBe("ABCD-1234");

@@ -49,6 +49,7 @@ describe("parseMediaItems", () => {
           { identifier: "n", timestamp: 7 },
           { identifier: "q", timestamp: 8, position: 9 },
           "junk",
+          null,
         ],
       }),
     ).toEqual([

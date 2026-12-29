@@ -82,6 +82,13 @@ describe("codeFrom — what the user pastes back", () => {
     });
   });
 
+  it("takes no code out of an argument that is no base64, or out of an address without a query", () => {
+    const refused = { refused: expect.stringContaining("carries no code") };
+    const broken = b64("homeconnect://auth/prod?code=abc123").replace("/", "/!!!!");
+    expect(codeFrom(`https://qr.home-connect.com/authorize/prod/?${broken}`)).toEqual(refused);
+    expect(codeFrom("https://qr.home-connect.com/authorize/prod/&code=abc")).toEqual(refused);
+  });
+
   it("takes a bare code the user picked out", () => {
     expect(codeFrom("  abcDEF123  ")).toEqual({ code: "abcDEF123", form: "bare" });
   });

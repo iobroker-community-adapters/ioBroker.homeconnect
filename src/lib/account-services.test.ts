@@ -96,6 +96,8 @@ describe("parseRecommendation", () => {
     expect(parseRecommendation({ recommendedStartTime: 5 })).toBeUndefined();
     expect(parseRecommendation({ recommendedStartTime: "tomorrow" })).toBeUndefined();
     expect(parseRecommendation({ recommendedStartTime: "2026-12-17T14:30:00" })).toBeUndefined();
+    // a list is no text, even where its text form reads like a moment
+    expect(parseRecommendation({ recommendedStartTime: ["2026-12-17T14:30:00+01:00"] })).toBeUndefined();
     expect(parseRecommendation(null)).toBeUndefined();
   });
 });
@@ -191,6 +193,11 @@ describe("parseFavoriteCommand", () => {
     });
     expect(parseFavoriteCommand(command)).toEqual({ program: "P", options: [{ key: "C", value: "v" }] });
   });
+
+  it("knows nothing from a command that is no text, even a list holding the right one", () => {
+    expect(parseFavoriteCommand(MEASURED_COMMAND)).toBeDefined();
+    expect(parseFavoriteCommand([MEASURED_COMMAND])).toBeUndefined();
+  });
 });
 
 describe("favoriteNames", () => {
@@ -270,6 +277,7 @@ describe("parseUnlocks", () => {
     { key: "Feature.RemoteDiagnostics.Enabled", data: "true", haId: "HA-1" },
     { key: "Feature.Common.Account.Pairing.Logs.Enabled", data: "someone@example.org" },
     { key: "Feature.Dishwasher.EasyStart.Enabled", data: true, haId: null },
+    { key: "Feature.Common.Account.Pairing.Logs", data: "true" },
     "x",
   ];
 
@@ -306,6 +314,14 @@ describe("AccountServices", () => {
     const { services, urls } = client(() => ({ status: 200, body: [] }));
     await services.favorites();
     await services.favorites();
+    expect(urls.map(u => new URL(u).host)).toEqual(["eu.services.home-connect.com", "eu.services.home-connect.com"]);
+  });
+
+  it("asks no other region any more once one answered, also when it refuses later", async () => {
+    const statuses = [200, 404];
+    const { services, urls } = client(() => ({ status: statuses.shift() ?? 200, body: [] }));
+    expect(await services.favorites()).toEqual([]);
+    expect(await services.favorites()).toBeUndefined();
     expect(urls.map(u => new URL(u).host)).toEqual(["eu.services.home-connect.com", "eu.services.home-connect.com"]);
   });
 

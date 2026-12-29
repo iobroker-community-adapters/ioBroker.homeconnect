@@ -852,6 +852,28 @@ describe("Homeconnect stored login", () => {
     await expect(ctx.auths[0].port.loadRefreshToken()).resolves.toBeUndefined();
   });
 
+  it("says nothing of its files while the instance has no data folder", async () => {
+    const { rmSync } = await import("node:fs");
+    rmSync(dataFolder.path, { recursive: true, force: true });
+    dataFolder.path = "";
+    const ctx = setup();
+    await ctx.i.onReady();
+    await expect(ctx.auths[0].port.loadRefreshToken()).resolves.toBeUndefined();
+    await new Promise<void>(resolve => ctx.i.onUnload(resolve));
+    expect(ctx.i.log.warn).not.toHaveBeenCalled();
+    expect(ctx.i.log.debug.mock.calls.filter(([m]) => /request budget|login file/.test(String(m)))).toEqual([]);
+  });
+
+  it("signs in with the previous adapter's cleartext login although it cannot be moved into the file", async () => {
+    const { rmSync } = await import("node:fs");
+    rmSync(dataFolder.path, { recursive: true, force: true });
+    dataFolder.path = "";
+    const ctx = setup();
+    sessionObject(ctx, JSON.stringify({ refresh_token: "LEGACY" }));
+    await ctx.i.onReady();
+    await expect(ctx.auths[0].port.loadRefreshToken()).resolves.toBe("LEGACY");
+  });
+
   it("reports no login for a missing, empty or undecryptable file", async () => {
     const ctx = setup();
     await ctx.i.onReady();
@@ -1287,6 +1309,8 @@ describe("Homeconnect rate limiting", () => {
       await vi.advanceTimersByTimeAsync(100);
       expect(httpMock.getJson).toHaveBeenCalledTimes(60);
       await Promise.all(wide);
+      // the 50 of the real declaration mean nothing here: no line says the reads are spread out
+      expect(ctx.i.log.info.mock.calls.filter(([m]) => String(m).includes("requests per minute"))).toEqual([]);
     } finally {
       limitsMock.widen = 1;
     }
@@ -2117,6 +2141,22 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
     await expect(waiting).resolves.toBeUndefined();
   });
 
+  it("answers a request waiting for its place when the adapter gives out no timer any more", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    answerAfter(() => 0);
+    const first = ctx.i.apiGet("/api/first");
+    await vi.advanceTimersByTimeAsync(0);
+    await first;
+    // js-controller hands out none once the stop began (adapter.ts `setTimeout`, `_stopInProgress`)
+    ctx.i.setTimeout.mockImplementation(() => undefined as never);
+    let answered: unknown = "waiting";
+    void ctx.i.apiGet("/api/second").then(v => (answered = v));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(answered).toBeUndefined();
+    expect(httpMock.getJson).toHaveBeenCalledTimes(1);
+  });
+
   describe("across a restart", () => {
     beforeEach(async () => {
       const { mkdtempSync } = await import("node:fs");
@@ -2146,6 +2186,25 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
       expect(calls).toHaveLength(51);
       // Home Connect counted the old process's first call when it answered, 500 ms after its send.
       expect(calls[50].t - (calls[0].answered ?? 0)).toBe(60_000);
+    });
+
+    it("hands its places over as the stop begins — the host may end the process before it reports done", async () => {
+      const { readFileSync } = await import("node:fs");
+      const ctx = setup();
+      await ctx.i.onReady();
+      const calls = answerAfter(() => 20);
+      const read = ctx.i.apiGet("/api/a");
+      await vi.advanceTimersByTimeAsync(100);
+      await read;
+      ctx.auths[0].settle.mockImplementation(() => new Promise<void>(() => {}));
+      let done = false;
+      ctx.i.onUnload(() => (done = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(done).toBe(false);
+      const kept = JSON.parse(readFileSync(join(dataFolder.path, "request-times.json"), "utf8")) as {
+        windows: Record<string, Record<string, unknown>>;
+      };
+      expect(kept.windows["Home Connect REST API"]["86400"]).toEqual({ account: [calls[0].answered] });
     });
 
     it("counts a request still on its way at the stop from the stop", async () => {
@@ -2348,6 +2407,26 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
       );
     });
 
+    it("says a spent day again once it had a minute's requests free in between", async () => {
+      const { writeFileSync } = await import("node:fs");
+      const oldest = NOW - DAY + 120_000;
+      // fifty places free together in two minutes, the rest only hours later
+      const heldFrom = Array.from({ length: 1000 }, (_, k) => (k < 50 ? oldest : NOW - 7_200_000 + k));
+      writeFileSync(join(dataFolder.path, "request-times.json"), JSON.stringify({ heldFrom }));
+      const ctx = setup();
+      await ctx.i.onReady();
+      httpMock.getJson.mockClear();
+      for (let n = 0; n < 51; n++) {
+        void ctx.i.apiGet(`/api/a${n}`);
+      }
+      await vi.advanceTimersByTimeAsync(120_000 - 1);
+      expect(warnings(ctx)).toEqual([HOLD_2_MIN]);
+      await vi.advanceTimersByTimeAsync(70_000);
+      expect(httpMock.getJson).toHaveBeenCalledTimes(50);
+      // the day is full again: news, so a line of its own
+      expect(warnings(ctx)).toEqual([HOLD_2_MIN, expect.stringContaining("(limit: 1000 calls in 1 day)")]);
+    });
+
     it.each([
       [60_000, 1],
       [60_001, 0],
@@ -2470,6 +2549,23 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
       await vi.advanceTimersByTimeAsync(100);
       expect(httpMock.getJson).toHaveBeenCalledTimes(2);
       await Promise.all([first, second]);
+    });
+
+    it("counts no connect of the event stream that ended before it went out", async () => {
+      const ctx = setup();
+      await ctx.i.onReady();
+      await ctx.auths[0].port.onSignedIn();
+      type Place = { sent(): void; ended(): void } | undefined;
+      const takeSlot = ctx.streams[0].deps.takeSlot as () => Promise<Place>;
+      const host = (ctx.i as unknown as { reportHost(): { adapterState(): Record<string, unknown> } }).reportHost();
+      const counted = (): unknown => host.adapterState().requestsLastMinute;
+      const before = Number(counted());
+      const asked = takeSlot();
+      await vi.advanceTimersByTimeAsync(100);
+      const place = await asked;
+      expect(counted()).toBe(before + 1);
+      place?.ended();
+      expect(counted()).toBe(before);
     });
 
     it("drops a write that waits when the day fills, instead of sending it when a place frees later", async () => {
@@ -3847,6 +3943,11 @@ describe("Homeconnect connection test (settings panel button)", () => {
     const ctx = setup();
     await ctx.i.onReady();
     ctx.auths[0].accessToken = undefined;
+    await expect(ctx.i.checkConnection()).resolves.toMatchObject({
+      error: expect.stringContaining("no Home Connect login is stored"),
+    });
+    // an emptied link is none
+    ctx.i.states.set("auth.verificationUrl", { val: "", ack: true });
     await expect(ctx.i.checkConnection()).resolves.toMatchObject({
       error: expect.stringContaining("no Home Connect login is stored"),
     });
@@ -5402,7 +5503,12 @@ describe("Homeconnect app access (beta)", () => {
       const favorites = servicesOf(ctx)?.favorites();
       await vi.advanceTimersByTimeAsync(1_000);
       await expect(favorites).resolves.toEqual([]);
-      expect(httpMock.getAccountJson.mock.calls.map(c => c[1])).toEqual(["AT", "AT2"]);
+      // the same address with the new token, not the other region
+      const address = "https://eu.services.home-connect.com/api/favorites/v2/favorites";
+      expect(httpMock.getAccountJson.mock.calls.map(c => c.slice(0, 2))).toEqual([
+        [address, "AT"],
+        [address, "AT2"],
+      ]);
       expect(auth.refreshNow).not.toHaveBeenCalled();
     });
 
@@ -5416,6 +5522,21 @@ describe("Homeconnect app access (beta)", () => {
       // Each asked both regions, none twice.
       expect(httpMock.getAccountJson).toHaveBeenCalledTimes(4);
       expect(ctx.auths[0].refreshNow).not.toHaveBeenCalled();
+    });
+
+    it("gives the place of a request that did not go out back to the next one", async () => {
+      const ctx = setup(APP_SETTINGS);
+      await ctx.i.onReady();
+      const services = servicesOf(ctx);
+      ctx.auths[0].accessToken = undefined;
+      const signedOut = services?.favorites();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await signedOut).toBeUndefined();
+      expect(httpMock.getAccountJson).not.toHaveBeenCalled();
+      ctx.auths[0].accessToken = "AT";
+      void services?.favorites();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(httpMock.getAccountJson).toHaveBeenCalledTimes(1);
     });
 
     it("sends nothing after the stop", async () => {
@@ -5547,6 +5668,24 @@ describe("Homeconnect app access (beta)", () => {
     });
   });
 
+  it("points at the log when the start ended before the sign-in", async () => {
+    const ctx = setup(APP_SETTINGS);
+    withSync(ctx, s => s.sortOutLegacyTrees.mockRejectedValue(new Error("objects db down")));
+    await ctx.i.onReady();
+    expect(ctx.auths).toHaveLength(0);
+    await ask(ctx, "appSignInLink");
+    expect(answerOf(ctx)).toEqual({ error: "The sign-in did not start — look at the adapter's log." });
+  });
+
+  it("answers a sign-in step that broke with its error, and says it in the log", async () => {
+    const ctx = setup(APP_SETTINGS);
+    await ctx.i.onReady();
+    ctx.auths[0].completeAppSignIn.mockRejectedValueOnce(new Error("objects db down"));
+    await ask(ctx, "appSignInComplete", { address: PASTED });
+    expect(answerOf(ctx)).toEqual({ error: "objects db down" });
+    expect(ctx.i.log.error).toHaveBeenCalledWith("onMessage failed: objects db down");
+  });
+
   it("names the access, the token times and the form of the pasted address in the report, never a token", async () => {
     const ctx = setup(APP_SETTINGS);
     await ctx.i.onReady();
@@ -5600,6 +5739,16 @@ describe("Homeconnect files of the instance (camera pictures)", () => {
     await port.removeOwnFiles("ofen-o");
     await port.removeOwnFiles("gone");
     expect(i.files.size).toBe(0);
+  });
+
+  it("hands on why a folder could not be removed — only a missing one is no failure", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    const port = ctx.syncs[0].port as unknown as { removeOwnFiles(folder: string): Promise<void> };
+    (ctx.i as unknown as { delFileAsync: ReturnType<typeof vi.fn> }).delFileAsync.mockRejectedValueOnce(
+      new Error("Connection is closed."),
+    );
+    await expect(port.removeOwnFiles("ofen-o")).rejects.toThrow("Connection is closed.");
   });
 
   it("answers false when the file cannot be written", async () => {

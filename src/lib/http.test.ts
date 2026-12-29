@@ -628,6 +628,19 @@ describe("getAccountBytes", () => {
     expect(res.answeredAt).toBeGreaterThanOrEqual(before);
   });
 
+  it("refuses a body its headers announce as too large without reading it", async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream({ start: c => c.enqueue(new Uint8Array([1])), cancel });
+    const headers = { "content-length": String(64 * 1024 * 1024) };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { status: 200, headers })));
+    const res = await Promise.race([
+      getAccountBytes(URL_, "TOK"),
+      new Promise(r => setTimeout(r, 200, "still reading")),
+    ]);
+    expect(res).toMatchObject({ status: 200, error: "response too large" });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
   it("stamps a refusal and a body that broke off after its headers, but no answer that never came", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 404 })));
     expect(await getAccountBytes(URL_, "TOK")).toMatchObject({ status: 404, answeredStatus: 404 });

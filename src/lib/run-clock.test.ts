@@ -290,6 +290,22 @@ describe("RunClock", () => {
     expect(clock.value("oven", "Cooking.Oven.Option.SetpointTemperature", 200)).toBe(200);
     pass(60);
     expect(shown).toEqual([]);
+    // no time, so no end at 0 either — whatever the appliance says about its counting
+    const freezer = "Refrigeration.FridgeFreezer.Setting.SetpointTemperatureFreezer";
+    clock.flag("freezer", freezer, true);
+    expect(clock.value("freezer", freezer, -18)).toBe(-18);
+  });
+
+  it("forgets what an appliance said about its counting together with the appliance, and nothing of another one", () => {
+    for (const device of ["washer", "washer2"]) {
+      clock.flag(device, ELAPSED, true);
+    }
+    clock.forget("washer");
+    for (const device of ["washer", "washer2"]) {
+      clock.value(device, ELAPSED, device === "washer" ? 0 : 600);
+    }
+    pass(60);
+    expect(shown).toEqual([["ElapsedProgramTime", 660]]);
   });
 });
 
