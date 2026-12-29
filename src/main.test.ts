@@ -3249,6 +3249,17 @@ describe("Homeconnect onUnload", () => {
     await new Promise<void>(resolve => ctx.i.onUnload(() => (order.push("callback"), resolve())));
     expect(order).toEqual(["diagnostics stopped", "callback"]);
   });
+
+  it("stops the diagnostics report jobs when the start fails, before the exit code", async () => {
+    const ctx = setup();
+    withSync(ctx, s => s.sortOutLegacyTrees.mockRejectedValue(new Error("objects db down")));
+    const order: string[] = [];
+    const jobs = (ctx.i as unknown as { diagnostics: { stop: () => void } }).diagnostics;
+    jobs.stop = () => order.push("diagnostics stopped");
+    vi.mocked(ctx.i.terminate).mockImplementation((() => order.push("terminated")) as never);
+    await ctx.i.onReady();
+    expect(order).toEqual(["diagnostics stopped", "terminated"]);
+  });
 });
 
 describe("Homeconnect port wiring", () => {

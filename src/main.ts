@@ -563,7 +563,10 @@ class Homeconnect extends utils.Adapter {
       await failStart(this, e, {
         stopping: this.terminating,
         // Without waiting for what is underway: the start itself is, and it waits for this cleanup.
-        cleanup: () => new Promise<void>(resolve => this.shutDown(resolve, false)),
+        cleanup: () => {
+          this.diagnostics.stop();
+          return new Promise<void>(resolve => this.shutDown(resolve, false));
+        },
       });
     } finally {
       this.startEnded();
@@ -2652,6 +2655,8 @@ class Homeconnect extends utils.Adapter {
    * @param callback function to invoke once teardown is complete
    */
   private onUnload(callback: () => void): void {
+    // A report still being made ends after its current step, and no message starts a new one (round 165).
+    this.diagnostics.stop();
     this.shutDown(callback, true);
   }
 
@@ -2697,8 +2702,6 @@ class Homeconnect extends utils.Adapter {
         this.handOverTimer = undefined;
       }
       this.handOverRequestBudget();
-      // A report still being made ends after its current step, and no message starts a new one (round 165).
-      this.diagnostics.stop();
       this.signedIn = false;
       this.streamUp = false;
       const authCtl = this.authCtl;
