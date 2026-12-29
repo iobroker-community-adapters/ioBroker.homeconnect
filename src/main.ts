@@ -1189,12 +1189,8 @@ class Homeconnect extends utils.Adapter {
    * @returns the refresh token, or undefined if none is stored
    */
   private async loadRefreshToken(): Promise<string | undefined> {
+    // "" = never signed in: it decrypts to "" and carries no token.
     const raw = this.storedSession() ?? this.unmovedSession ?? "";
-    // Fast exit for the common "never signed in" case. (Both readers below would
-    // also return undefined for "", so this is clarity, not a guard.)
-    if (raw.length === 0) {
-      return undefined;
-    }
     // Previous adapter: cleartext JSON — extractRefreshToken reads it directly. Our format: encrypted JSON.
     let plain = raw;
     if (!extractRefreshToken(raw)) {
@@ -1882,7 +1878,7 @@ class Homeconnect extends utils.Adapter {
    */
   private async apiGet(path: string): Promise<unknown> {
     const token = this.authCtl?.accessToken;
-    if (this.terminating || !token) {
+    if (!token) {
       return undefined;
     }
     const source = `GET ${path}`;
@@ -2614,7 +2610,7 @@ class Homeconnect extends utils.Adapter {
    * @returns a BSH locale like "de-DE", or undefined to let the API default
    */
   private acceptLanguage(): string | undefined {
-    return this.systemLanguage ? SYSTEM_TO_BSH_LOCALE[this.systemLanguage] : undefined;
+    return SYSTEM_TO_BSH_LOCALE[this.systemLanguage ?? ""];
   }
 
   /**

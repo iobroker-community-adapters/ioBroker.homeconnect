@@ -4323,13 +4323,7 @@ export class ApplianceSync {
         deviceId,
         channel,
         id,
-        {
-          name: own.common.name,
-          desc: own.common.desc,
-          type: "string",
-          role: "text",
-          states: { [shown]: this.programLabel(deviceId, program) },
-        },
+        { ...own.common, states: { [shown]: this.programLabel(deviceId, program) } },
         shown,
         undefined,
         key,
@@ -5323,8 +5317,9 @@ export class ApplianceSync {
       knownKeys.length > 0 ||
       this.knownStates.has(`${deviceId}.programs.selectedProgram`)
     ) {
-      // Without a usable program list the item runs as value-only, so the
-      // existing allowed-values metadata survives untouched.
+      // Without a usable program list the selection keeps the list it has: applyBshItem
+      // reads it from the datapoint. As a REST answer it never puts a program back over
+      // one the stream delivered meanwhile.
       await this.applyBshItem(
         deviceId,
         {
@@ -5332,7 +5327,7 @@ export class ApplianceSync {
           value: selectedKey,
           ...(knownKeys.length > 0 ? { constraints: { allowedvalues: knownKeys } } : {}),
         },
-        knownKeys.length > 0 ? "sync" : "values",
+        "sync",
       );
     }
     // The write gate for the selected program is armed inside applyBshItem above:
@@ -5917,7 +5912,8 @@ export class ApplianceSync {
       return;
     }
     const { channel, id, common, nameSource } = firmwareUpdateButton();
-    await this.ensureButton(deviceId, channel, id, common.name, nameSource, key, common.desc);
+    const { name, desc } = common;
+    await this.ensureButton(deviceId, channel, id, name, nameSource, key, desc);
     const button = this.knownStates.get(`${deviceId}.info.firmwareUpdate`);
     if (button && button.bshKey !== key) {
       // The appliance now offers the preferred command (or only the other one): the button sends that.
@@ -6893,12 +6889,11 @@ export class ApplianceSync {
     if (!res) {
       return;
     }
-    // `req.body?.key` is a type guard: resolveWrite only returns a selectedProgram
-    // request WITH a key, so it never actually filters at runtime.
-    if (channel === "programs" && stateId === "selectedProgram" && res.ok && req.body?.key) {
+    if (channel === "programs" && stateId === "selectedProgram" && res.ok) {
       // Re-arm the write gate for the new program — from the cache, so a program
-      // change normally costs no definition request at all.
-      await this.activateProgramOptions(deviceId, haId, req.body.key);
+      // change normally costs no definition request at all. resolveWrite sends a
+      // selection only with its key, the fallback is for the type alone.
+      await this.activateProgramOptions(deviceId, haId, req.body?.key ?? "");
       return;
     }
     if (channel === "programs" && stateId === "start") {

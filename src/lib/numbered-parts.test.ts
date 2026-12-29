@@ -96,6 +96,12 @@ describe("numbered parts (H-15)", () => {
       "BSH.Common.Option.RemainingProgramTime",
     ]);
     expect(lookupKeys("BSH.Common.Status.OperationState")).toEqual(["BSH.Common.Status.OperationState"]);
+    // an event of a cavity: without its number, then the name the app gives it for the whole appliance
+    expect(lookupKeys("Cooking.Oven.Event.Cavity.001.CavityHeatup")).toEqual([
+      "Cooking.Oven.Event.Cavity.001.CavityHeatup",
+      "Cooking.Oven.Event.Cavity.<n>.CavityHeatup",
+      "Cooking.Oven.Event.CavityHeatup",
+    ]);
     const appliance = { "BSH.Common.Option.RemainingProgramTime": "appliance" };
     expect(lookUp(appliance, key)).toBe("appliance");
     expect(lookUp({ ...appliance, "Cooking.Hob.Status.Zone.<n>.RemainingProgramTime": "kind" }, key)).toBe("kind");

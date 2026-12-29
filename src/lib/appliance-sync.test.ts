@@ -7062,6 +7062,19 @@ describe("findings of the 2026-09-24 audit — write path", () => {
     expect(port.acks.get("wd-1.programs.selectedProgram")).toBe(true);
   });
 
+  it("keeps the options of the selected program when the appliance refuses another one and nothing answers the read after it", async () => {
+    const port = new FakePort();
+    washerDryer(port);
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    port.writeResults = [{ status: 409, ok: false, data: undefined, error: "SDK.Error.WrongOperationState" }];
+    port.getResponses.delete(`${base}/programs/selected`);
+    await sync.handleWrite(`${NS}.wd-1.programs.selectedProgram`, B);
+    expect(port.writes.at(-1)?.body?.key).toBe(B);
+    await sync.handleWrite(`${NS}.wd-1.options.dryingTarget`, "irondry");
+    expect(port.writes.at(-1)?.body).toEqual({ key: dryerKey, value: dryerValues[0] });
+  });
+
   it("F6: an option goes out with the selected program's own key and value family", async () => {
     const port = new FakePort();
     washerDryer(port);
@@ -7696,6 +7709,28 @@ describe("findings of the 2026-09-24 audit — rules the needle run showed untes
     expect(Object.keys(common.states ?? {})).toEqual(["", "eco50"]);
   });
 
+  it("a program chosen at the appliance stands against an older answer, also when the list is refused", async () => {
+    const port = new FakePort();
+    const sync = new ApplianceSync(port);
+    port.sync = sync;
+    const [a, b] = ["Dishcare.Dishwasher.Program.Eco50", "Dishcare.Dishwasher.Program.Quick45"];
+    appliance(port, "HA-1", "Spueler", { status: [], settings: [], commands: [], available: [a, b] });
+    port.getResponses.set(`${base}/programs/selected`, { key: a, options: [] });
+    await sync.syncAppliances();
+    expect(port.states.get("spueler-1.programs.selectedProgram")).toBe("eco50");
+
+    // The next pass asks, somebody turns the dial, and only then the older answer arrives.
+    port.getResponses.delete(`${base}/programs/available`);
+    const held = hold(port, `${base}/programs/selected`);
+    connected(sync);
+    await flush();
+    await notify(sync, [{ key: "BSH.Common.Root.SelectedProgram", value: b }]);
+    expect(port.states.get("spueler-1.programs.selectedProgram")).toBe("quick45");
+    held.release();
+    await flush();
+    expect(port.states.get("spueler-1.programs.selectedProgram")).toBe("quick45");
+  });
+
   it("B8: resuming an interrupted move keeps what already arrived, with its value", async () => {
     const port = new FakePort();
     const legacyId = "geschirrspueler";
@@ -7966,6 +8001,18 @@ describe("ApplianceSync trees of the previous adapter generation (community 1.6.
     await sync.sortOutLegacyTrees();
     expect(port.objects.has("SIEMENS-B-0022")).toBe(false);
     expect(port.logs).toContain("debug: legacy cleanup: could not delete SIEMENS-A-0011: locked");
+  });
+
+  it("does not call a tree removed that a kept datapoint holds", async () => {
+    const port = new FakePort();
+    communityTree(port, false);
+    port.delObjectRecursive = (id: string): Promise<void> => {
+      port.deleted.push(id);
+      return Promise.resolve();
+    };
+    await new ApplianceSync(port).sortOutLegacyTrees();
+    expect(port.deleted).toEqual([ROOT]);
+    expect(port.logs.filter(l => l.startsWith("info"))).toEqual([]);
   });
 
   it("holds a tree with a room or an alias until its appliance has been read in full", async () => {
@@ -12398,6 +12445,22 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       expect(port.objects.get(id ?? "")?.common).toMatchObject({ type: "string", role: "text", write: false });
     });
 
+    it("asks for no recommendation when only a missing part of the dryer is read", async () => {
+      const port = new AppPort();
+      laundry(port);
+      const sync = new ApplianceSync(port);
+      port.sync = sync;
+      port.missedPaths.add("/api/homeappliances/HA-D/status");
+      await sync.syncAppliances();
+      await flush();
+      expect(port.fake.dryAsked).toEqual(["HA-D"]);
+      port.missedPaths.clear();
+      await sync.readMissed();
+      await flush();
+      expect(sync.missesReads()).toBe(false);
+      expect(port.fake.dryAsked).toEqual(["HA-D"]);
+    });
+
     it("stays empty without a recommendation and asks again when a wash finishes", async () => {
       const port = new AppPort();
       laundry(port);
@@ -14172,5 +14235,194 @@ describe("the shape of single datapoints around the core decisions", () => {
     });
     await new ApplianceSync(port).syncAppliances();
     expect(below(port, "settings")).toEqual(["iDos1BaseLevel", "iDos2BaseLevel"]);
+  });
+});
+
+describe("ApplianceSync: what a list, a name and a first value may overwrite", () => {
+  const base = "/api/homeappliances/HA-1";
+  const PHASE = "Dishcare.Dishwasher.Status.SomethingNew";
+  const phase = (v: string): string => `Dishcare.Dishwasher.EnumType.SomethingNew.${v}`;
+  const ID = "dishwasher-1.status.somethingNew";
+  const statesOf = (port: FakePort, id: string): unknown =>
+    (port.objects.get(id)?.common as ioBroker.StateCommon | undefined)?.states;
+
+  it("keeps every program in the selection when the list is refused and a program is selected", async () => {
+    const port = new FakePort();
+    const [a, b] = ["Dishcare.Dishwasher.Program.Eco50", "Dishcare.Dishwasher.Program.Quick45"];
+    appliance(port, "HA-1", "Dishwasher", { status: [], settings: [], commands: [], available: [a, b] });
+    port.getResponses.set(`${base}/programs/selected`, { key: a, options: [] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    const id = "dishwasher-1.programs.selectedProgram";
+    expect(Object.keys(statesOf(port, id) as object)).toEqual(["", "eco50", "quick45"]);
+
+    port.getResponses.delete(`${base}/programs/available`);
+    port.getResponses.set(`${base}/programs/selected`, { key: b, options: [] });
+    await sync.syncAppliances();
+    expect(port.states.get(id)).toBe("quick45");
+    expect(Object.keys(statesOf(port, id) as object)).toEqual(["", "eco50", "quick45"]);
+  });
+
+  it("drops a value the appliance no longer names, also when a list of texts came in between", async () => {
+    const port = new FakePort();
+    const sync = new ApplianceSync(port);
+    const status = (value: unknown, allowed?: string[]): unknown[] => [
+      { key: PHASE, value, ...(allowed ? { constraints: { allowedvalues: allowed } } : {}) },
+    ];
+    appliance(port, "HA-1", "Dishwasher", { status: status(phase("One"), [phase("One"), phase("Two")]) });
+    await sync.syncAppliances();
+    expect(Object.keys(statesOf(port, ID) as object)).toEqual(["one", "two"]);
+
+    port.getResponses.set(`${base}/status`, { status: status(["first", "second"]) });
+    await sync.syncAppliances();
+    expect(port.states.get(ID)).toBe("first, second");
+
+    port.getResponses.set(`${base}/status`, { status: status(phase("One"), [phase("One")]) });
+    await sync.syncAppliances();
+    expect(Object.keys(statesOf(port, ID) as object)).toEqual(["one"]);
+  });
+
+  it("empties no list on an object whose list already went with the type", async () => {
+    const port = new FakePort();
+    const sync = new ApplianceSync(port);
+    const status = (value: unknown): unknown => ({ status: [{ key: PHASE, value }] });
+    appliance(port, "HA-1", "Dishwasher", { status: [{ key: PHASE, value: phase("One") }] });
+    await sync.syncAppliances();
+    expect(Object.keys(statesOf(port, ID) as object)).toEqual(["one"]);
+
+    port.getResponses.set(`${base}/status`, status(true));
+    await sync.syncAppliances();
+    expect(port.objects.get(ID)?.common).toMatchObject({ type: "boolean" });
+    expect(port.objects.get(ID)?.common).not.toHaveProperty("states");
+
+    const patches: ioBroker.PartialObject[] = [];
+    const real = port.extendObject.bind(port);
+    port.extendObject = (id, obj) => {
+      if (id === ID) {
+        patches.push(obj);
+      }
+      return real(id, obj);
+    };
+    port.getResponses.set(`${base}/status`, status(phase("One")));
+    await sync.syncAppliances();
+    expect(Object.keys(statesOf(port, ID) as object)).toEqual(["one"]);
+    // One write brings the list; there was none to clear first.
+    expect(patches).toHaveLength(1);
+  });
+
+  it("lets a derived name follow the adapter, it never passes for a name of the cloud", async () => {
+    const port = new FakePort();
+    port.primeDevices = {
+      [`${NS}.dishwasher-1`]: {
+        _id: "",
+        type: "device",
+        common: { name: "Dishwasher" },
+        native: { haId: "HA-1", type: "Dishwasher" },
+      } as unknown as ioBroker.Object,
+    };
+    port.primeStates = {
+      [`${NS}.${ID}`]: {
+        _id: "",
+        type: "state",
+        common: { name: "Label of an earlier version", type: "string", role: "text", read: true, write: false },
+        native: { bshKey: PHASE, nameSource: "derived" },
+      } as unknown as ioBroker.Object,
+    };
+    port.objects.set(ID, structuredClone(port.primeStates[`${NS}.${ID}`]));
+    await new ApplianceSync(port).primeFromObjects();
+    expect(port.objects.get(ID)?.common?.name).toBe("Something new");
+    expect(port.objects.get(ID)?.native).toMatchObject({ nameSource: "derived" });
+  });
+
+  it("writes the default of a new option only when it changes the value that stands", async () => {
+    const port = new FakePort();
+    const sync = new ApplianceSync(port);
+    // The object is gone, its value still stands and is the default already.
+    port.states.set("w.options.one", 3);
+    port.acks.set("w.options.one", true);
+    port.getResponses.set(`${base}/programs/available/P.A`, {
+      key: "P.A",
+      options: [
+        { key: "X.Option.One", type: "Int", constraints: { default: 3 } },
+        { key: "X.Option.Two", type: "Int", constraints: { default: 5 } },
+      ],
+    });
+    await sync.activateProgramOptions("w", "HA-1", "P.A");
+    expect(port.objects.has("w.options.one")).toBe(true);
+    expect(port.stateWrites).toEqual([{ id: "w.options.two", val: 5 }]);
+  });
+});
+
+describe("ApplianceSync: the unit of a reported number and the order of its writes", () => {
+  const unitOf = (port: FakePort, id: string): string | undefined =>
+    (port.objects.get(id)?.common as ioBroker.StateCommon | undefined)?.unit;
+
+  it("keeps the unit of a setting when an event names none", async () => {
+    const port = new FakePort();
+    const key = "Refrigeration.FridgeFreezer.Setting.SetpointTemperatureRefrigerator";
+    appliance(port, "HA-1", "Kuehl", { type: "FridgeFreezer", status: [], settings: [{ key, value: 4, unit: "°C" }] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    await notify(sync, [{ key, value: 5 }]);
+    const id = "kuehl-1.settings.setpointTemperatureRefrigerator";
+    expect(port.states.get(id)).toBe(5);
+    expect(unitOf(port, id)).toBe("°C");
+  });
+
+  it("keeps the unit of an option when an event names none", async () => {
+    const port = new FakePort();
+    const key = "Cooking.Oven.Option.SetpointTemperature";
+    appliance(port, "HA-1", "Ofen", { type: "Oven", status: [], available: ["P.A"] });
+    port.getResponses.set("/api/homeappliances/HA-1/programs/selected", { key: "P.A", options: [] });
+    port.getResponses.set("/api/homeappliances/HA-1/programs/available/P.A", {
+      key: "P.A",
+      options: [{ key, type: "Double", unit: "°C", constraints: { min: 30, max: 250 } }],
+    });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    await notify(sync, [{ key, value: 180 }]);
+    const id = "ofen-1.options.setpointTemperature";
+    expect(port.states.get(id)).toBe(180);
+    expect(unitOf(port, id)).toBe("°C");
+  });
+
+  it("writes the object once when the answer names another unit", async () => {
+    const port = new FakePort();
+    const key = "Cooking.Oven.Status.SomethingNew";
+    const id = "ofen-1.status.somethingNew";
+    appliance(port, "HA-1", "Ofen", { type: "Oven", status: [{ key, value: 5, unit: "°C" }] });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    port.getResponses.set("/api/homeappliances/HA-1/status", { status: [{ key, value: 41, unit: "°F" }] });
+    port.extendCalls.length = 0;
+    await sync.syncAppliances();
+    expect(unitOf(port, id)).toBe("°F");
+    expect(port.states.get(id)).toBe(41);
+    expect(port.extendCalls.filter(x => x === id)).toHaveLength(1);
+  });
+
+  it("a third write waits for the second, also when the first ends in between", async () => {
+    const sync = new ApplianceSync(new FakePort()) as unknown as {
+      oneAfterAnother(id: string, write: () => Promise<unknown>): Promise<unknown>;
+    };
+    const order: string[] = [];
+    const ends: Array<() => void> = [];
+    const write = (name: string) => (): Promise<void> => {
+      order.push(name);
+      return new Promise(resolve => ends.push(resolve));
+    };
+    const first = sync.oneAfterAnother("x", write("first"));
+    void sync.oneAfterAnother("x", write("second"));
+    await flush();
+    ends[0]();
+    await first;
+    await flush();
+    void sync.oneAfterAnother("x", write("third"));
+    await flush();
+    expect(order).toEqual(["first", "second"]);
+    ends[1]();
+    await flush();
+    expect(order).toEqual(["first", "second", "third"]);
+    ends[2]();
   });
 });

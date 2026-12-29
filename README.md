@@ -169,7 +169,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) New: with the app access (beta), the favourites of your Home Connect app appear under appFavorites with a start button — not yet tested
 - (krobipd) New: with the app access (beta), a dryer shows the program recommended after the last wash — not yet tested
 - (krobipd) New: with the app access (beta), a button loads the newest picture of an appliance's camera — not yet tested
-- (krobipd) New: with the app access (beta), the events come from the appliance's own description
+- (krobipd) New: with the app access (beta), you see exactly the events your appliance can report
 - (krobipd) Improved: the customer service, energy manager and hob values have readable names and explanations
 - (krobipd) Improved: lists and programs the adapter does not know yet are shown in readable words
 - (krobipd) Changed: the login is kept in an encrypted file; the datapoint auth.session is removed
@@ -188,7 +188,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 - (krobipd) Fixed: a delayed start is sent together with the program start
 - (krobipd) Fixed: a program start refused because of one option goes out again without only that option — not yet tested
 - (krobipd) Fixed: Home Connect's request limits per minute and per day are kept, also across a restart (#327, #58)
-- (krobipd) Fixed: when Home Connect blocks requests, the log names the limit and the duration in one line
+- (krobipd) Fixed: while Home Connect blocks requests, you now see why commands do nothing and for how long
 - (krobipd) Fixed: values missed during a block or an outage are read again automatically
 - (krobipd) Fixed: no event is lost any more while the appliances are read at the start
 - (krobipd) Fixed: with the app access (beta), an event that ended while the adapter was not connected no longer stays on

@@ -27,6 +27,15 @@ describe("planLegacyCleanup", () => {
     expect(planLegacyCleanup(objects)).toEqual([]);
   });
 
+  it("keeps auth and info whatever a user put below them", () => {
+    const objects = {
+      "info.connection": state(),
+      "info.My_Own_Note": state(),
+      "auth.My_Own_Note": state(),
+    };
+    expect(planLegacyCleanup(objects)).toEqual([]);
+  });
+
   it("catches a legacy tree via its underscored raw-key leaves even with a lower-case root", () => {
     const objects = {
       "somedevice.status.BSH_Common_Status_DoorState": state(),

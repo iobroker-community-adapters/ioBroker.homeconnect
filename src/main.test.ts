@@ -51,6 +51,9 @@ vi.mock("@iobroker/adapter-core", async () => {
     /** Reversible on purpose: the encrypted and the legacy cleartext form must stay distinguishable. */
     public encrypt = vi.fn((s: string) => `enc:${Buffer.from(s, "utf8").toString("base64")}`);
     public decrypt = vi.fn((s: string) => {
+      if (s === "") {
+        return ""; // js-controller 8 tools.ts: an empty text takes decryptLegacy, which returns it empty
+      }
       if (!s.startsWith("enc:")) {
         throw new Error("not encrypted with this instance's secret");
       }
@@ -4071,6 +4074,7 @@ describe("Homeconnect event-stream outage", () => {
     vi.setSystemTime(Date.now() + 120_000);
     onConnected(true);
     await settle();
+    expect(ctx.i.log.debug).toHaveBeenCalledWith("re-read after the stream outage deferred by 3480 s (request quota).");
     await fireLastTimer(ctx);
     expect(ctx.i.log.debug).toHaveBeenCalledWith(
       "Live updates were interrupted for 120 s — re-read the appliances (held back 58 min to protect the daily request quota).",
@@ -6016,7 +6020,7 @@ describe("Homeconnect reads later what it missed", () => {
   it("asks for a list Home Connect failed to give after a growing wait, an hour at most, until it comes", async () => {
     const good = answers[LIST];
     answers[LIST] = failResult(503);
-    await start();
+    const ctx = await start();
     await vi.advanceTimersByTimeAsync(5 * HOUR);
     const waits = listTimes().map((at, n, all) => Math.round((at - (all[n - 1] ?? at)) / MIN));
     expect(waits).toEqual([0, 1, 2, 4, 8, 16, 32, 60, 60, 60]);
@@ -6025,6 +6029,9 @@ describe("Homeconnect reads later what it missed", () => {
     answers[LIST] = good;
     await vi.advanceTimersByTimeAsync(HOUR);
     expect(paths().slice(-4)).toEqual([LIST, PART("status"), PART("settings"), PART("commands")]);
+    // No outage was behind it, and the log does not speak of one.
+    expect(ctx.i.log.debug).toHaveBeenCalledWith("The appliance list came on a later attempt — read the appliances.");
+    expect(ctx.i.log.warn).not.toHaveBeenCalledWith(expect.stringContaining("after the stream outage"));
     const count = asked.length;
     await vi.advanceTimersByTimeAsync(24 * HOUR);
     expect(asked).toHaveLength(count);
@@ -6092,6 +6099,48 @@ describe("Homeconnect reads later what it missed", () => {
     await vi.advanceTimersByTimeAsync(HOUR);
     await stopped;
     expect(paths()).toEqual([LIST]);
+  });
+
+  it("arranges nothing for a read that fails after the stop", async () => {
+    const ctx = await start();
+    let fail: (res: JsonResult) => void = () => undefined;
+    httpMock.getJson.mockImplementationOnce(() => new Promise<JsonResult>(resolve => (fail = resolve)));
+    const read = ctx.i.apiGet(PART("status"));
+    await vi.advanceTimersByTimeAsync(2_000);
+    ctx.i.onUnload(() => undefined);
+    fail(failResult(503));
+    await read;
+    expect(ctx.i.resyncTimer).toBeUndefined();
+  });
+
+  it("does not call a read the stop ended held back by a block", async () => {
+    const ctx = await start();
+    const reads = [1, 2, 3].map(() => ctx.i.apiGet(PART("status")));
+    ctx.i.onUnload(() => undefined);
+    const [, second, third] = await Promise.all(reads); // the first went out at once
+    expect([second, third]).toEqual([undefined, undefined]);
+    expect(ctx.i.log.debug).not.toHaveBeenCalledWith(expect.stringContaining("REST paused"));
+  });
+
+  it("does not count an attempt that met a block: the wait after it starts at a minute", async () => {
+    answers[LIST] = failResult(429, { retryAfterMs: 2 * MIN });
+    await start();
+    await vi.advanceTimersByTimeAsync(2 * MIN);
+    expect(listTimes()).toHaveLength(2); // the second one met the next block
+    answers[LIST] = failResult(503);
+    await vi.advanceTimersByTimeAsync(5 * MIN);
+    const waits = listTimes().map((at, n, all) => Math.round((at - (all[n - 1] ?? at)) / MIN));
+    expect(waits).toEqual([0, 2, 2, 2]);
+  });
+
+  it("asks for the missing list at once when the stream comes back", async () => {
+    answers[LIST] = failResult(503);
+    const ctx = await start();
+    await up(ctx, false);
+    await vi.advanceTimersByTimeAsync(10 * MIN);
+    const before = listTimes().length;
+    await up(ctx, true);
+    expect(listTimes()).toHaveLength(before + 1);
   });
 
   it("asks nothing without a sign-in, and what is missing stays missing", async () => {

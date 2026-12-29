@@ -79,12 +79,7 @@ export class SseParser {
    * @param line the line (without the trailing newline)
    */
   private parseLine(line: string): void {
-    if (line.startsWith(":")) {
-      // Comment / heartbeat line. (A comment would fall out below anyway — its
-      // colon is at index 0, so the field name is empty and matches nothing —
-      // but naming the case beats relying on that.)
-      return;
-    }
+    // A comment (heartbeat) line starts with the colon: its field name is empty and matches nothing below.
     const colon = line.indexOf(":");
     const field = colon >= 0 ? line.slice(0, colon) : line;
     let value = colon >= 0 ? line.slice(colon + 1) : "";
