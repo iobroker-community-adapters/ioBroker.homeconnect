@@ -6500,7 +6500,7 @@ export class ApplianceSync {
       keep.add(base);
       this.appFavorites.set(base, favorite);
       const label = cleanLabel(favorite.name);
-      const part = tName("partAppFavorite", (names.get(favorite.id) ?? segment).replace(/\$/g, "$$$$"));
+      const part = tName("partAppFavorite", names.get(favorite.id) ?? segment);
       if (!this.appFavoriteFolders.has(deviceId)) {
         await this.port.extendObject(`${deviceId}.appFavorites`, {
           type: "folder",

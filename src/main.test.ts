@@ -21,7 +21,7 @@ vi.mock("@iobroker/adapter-core", async () => {
     string
   >;
   const fill = (text: string, args: unknown[]): string =>
-    args.reduce<string>((s, a) => s.replace("%s", String(a)), text);
+    args.reduce<string>((s, a) => s.replace("%s", () => String(a)), text);
   class Adapter {
     // The adapter hooks its diagnostics log ring onto these methods (LogRing.hook); the assignment is
     // ignored here, so the spies stay what every test reads.

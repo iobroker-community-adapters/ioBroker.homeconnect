@@ -1,29 +1,16 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { vi, describe, it, expect, afterEach, beforeEach } from "vitest";
 
-// adapter-core's I18n needs init() with a real adapter; the tests feed it the
-// shipped admin/i18n files directly, so translated names are the real ones.
-vi.mock("@iobroker/adapter-core", () => {
-  const i18nDir = join(__dirname, "../../admin/i18n");
-  const i18nData: Record<string, Record<string, string>> = {};
-  for (const f of readdirSync(i18nDir).filter(f => f.endsWith(".json"))) {
-    i18nData[f.replace(".json", "")] = JSON.parse(readFileSync(join(i18nDir, f), "utf8"));
-  }
-  const fill = (text: string, args: unknown[]): string =>
-    args.reduce<string>((t, a) => t.replace("%s", String(a)), text);
-  return {
-    I18n: {
-      getTranslatedObject: (key: string, ...args: unknown[]) => {
-        const result: Record<string, string> = {};
-        for (const [lang, translations] of Object.entries(i18nData)) {
-          result[lang] = fill(translations[key] ?? key, args);
-        }
-        return result;
-      },
-      translate: (key: string, ...args: unknown[]) => fill(i18nData.en?.[key] ?? key, args),
-    },
-  };
+// The package itself looks for a js-controller, its text module does not: every name in these tests is filled by the code
+// that fills it in the running adapter, with the shipped admin/i18n files.
+vi.mock("@iobroker/adapter-core", async () => {
+  const require = createRequire(__filename);
+  const texts = join(dirname(require.resolve("@iobroker/adapter-core")), "i18n.js");
+  const I18n = require(texts) as { init(rootDir: string, language: string): Promise<unknown> };
+  await I18n.init(join(__dirname, "../../admin"), "en");
+  return { I18n };
 });
 
 import { ApplianceSync, parseAppliancePath, type AccountServiceCalls, type AdapterPort } from "./appliance-sync";

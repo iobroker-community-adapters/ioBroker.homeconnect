@@ -11,7 +11,7 @@ vi.mock("@iobroker/adapter-core", () => {
     i18nData[f.replace(".json", "")] = JSON.parse(readFileSync(join(i18nDir, f), "utf8"));
   }
   const fill = (text: string, args: unknown[]): string =>
-    args.reduce<string>((t, a) => t.replace("%s", String(a)), text);
+    args.reduce<string>((t, a) => t.replace("%s", () => String(a)), text);
   return {
     I18n: {
       getTranslatedObject: (key: string, ...args: unknown[]) => {
