@@ -77,6 +77,68 @@ const common = (url: string): Response | undefined => {
   return url === API ? answer(200, { data: { homeappliances: [appliance] } }) : undefined;
 };
 
+/** The words that name the user's command: one of them stands in every line about it. */
+const COMMAND = "command stop stops stopped stopping program press pressed button action".split(" ");
+/** What else a line may say that speaks of the command alone: whose it was, for which appliance, and that it came to nothing. */
+const BESIDE_COMMAND = new Set(
+  `
+  wt washer dryer washing wash laundry machine appliance device datapoint adapter iobroker user user's you your yourself we
+  request order click push tap write written value attempt problem delete run cycle active
+  the a an of for on in into to from by with via at it its itself this that which and but or so there here
+  is are was were be been being has have had do does did can could will would may able
+  not isn't wasn't hasn't haven't didn't doesn't can't cannot couldn't won't wouldn't unable never
+  carry carried out execute executed perform performed send sent deliver delivered transmitted forwarded pass passed
+  process processed handle handled fulfil fulfill fulfilled complete completed incomplete finish finished unfinished
+  requested asked wanted tried trying attempted try get got go goes went gone through arrive arrived received registered
+  take taken work worked succeed succeeded successful successfully unsuccessful fail fails failed failure
+  react reacts reacted respond responds responded affect affected ignore ignores ignored
+  lost dropped discarded skipped omitted cancel canceled cancelled abort aborted end ended terminate terminated halt halted
+  done undone confirmed possible impossible effective ineffective
+  change changed unchanged continue continues continued remain remains stay stays running runs still yet now right currently
+  again later anyway however instead manually directly check use please unfortunately sorry warning error
+  `
+    .trim()
+    .split(/\s+/),
+);
+
+/**
+ * Whether a line speaks of nothing but the user's command that did not go out. Listed is what such a line may say: any
+ * other word — the limit, the block in whatever words, a reason, a number — makes it a line about more than the command.
+ *
+ * @param message the line
+ * @returns true when it names the command and nothing beside it
+ */
+const ofCommandAlone = (message: string): boolean => {
+  const words = message
+    .toLowerCase()
+    .replaceAll("\u2019", "'")
+    // the request and the datapoint of the command are the command; reading the same path is not
+    .replace(
+      /(?<!get )\/api\/homeappliances\/ha-1\/programs\/active|(?:(?:homeconnect\.0\.)?wt-1\.)?programs\.stop/g,
+      " command ",
+    )
+    .replace(/\b(?:homeconnect\.0\.wt-1|wt-1|ha-1)\b/g, " ")
+    // Home Connect and its cloud as where the command goes, not as the one who does something
+    .replace(
+      /\b(?:to|at|reach|reached) (?:the )?(?:home connect|cloud|server)(?: (?:cloud|server|service|api))?\b/g,
+      " ",
+    )
+    .replace(/\breach(?:ed)? (?:the )?(?:wt|washer|machine|appliance|device)\b/g, " ")
+    // words that say more on their own, in the turns that say only what became of the command
+    .replace(/\b(?:no|without|any) (?:effect|result|success|change)\b|\b(?:took|take|taken) effect\b/g, " ")
+    .replace(
+      /\b(?:came to nothing|did nothing|in vain|nothing (?:happened|(?:was |has |is )?(?:changed|done)|(?=was stopped)))\b/g,
+      " ",
+    )
+    .replace(/\bkeeps? (?:on )?(?:running|going|washing)\b|\bas before\b|\bat the moment\b/g, " ")
+    .replace(/\b(?:(?:state|status) (?:is |was |remains |stays )?unchanged|something went wrong)\b/g, " ")
+    .match(/[\p{L}\p{N}]+(?:'\p{L}+)?/gu);
+  return (
+    !!words?.some(word => COMMAND.includes(word)) &&
+    words.every(word => COMMAND.includes(word) || BESIDE_COMMAND.has(word))
+  );
+};
+
 describe("H-14 a quota block is one clear log line", () => {
   let reply: (method: string) => Response | Promise<Response>;
   /** What Home Connect answers the appliance list and the event stream, if not as usual. */
@@ -134,8 +196,9 @@ describe("H-14 a quota block is one clear log line", () => {
   };
 
   /**
-   * The lines about the block a user sees once Home Connect refused: every warning and error from then on, and every
-   * info line that names the limit, the block, its status or its seconds. Any other info line is not about it.
+   * The lines about the block a user sees once Home Connect refused: every warning and error from then on, but one that
+   * speaks of nothing but the user's command, and every info line that names the limit, the block, its status or its
+   * seconds. Whether a command that did not go out is reported is not this decision's matter.
    */
   const seen = (): string[] => {
     if (before === undefined) {
@@ -145,7 +208,8 @@ describe("H-14 a quota block is one clear log line", () => {
       .slice(before)
       .filter(
         ({ level, message }) =>
-          level === "warn" || level === "error" || (level === "info" && /limit|block|\b429\b|\b54\b/i.test(message)),
+          ((level === "warn" || level === "error") && !ofCommandAlone(message)) ||
+          (level === "info" && /limit|block|\b429\b|\b54\b/i.test(message)),
       )
       .map(line => line.message);
   };
@@ -183,7 +247,7 @@ describe("H-14 a quota block is one clear log line", () => {
     expect(seen()).toHaveLength(1);
   });
 
-  it("Home Connect blocks: a command in that time gets no line of its own", async () => {
+  it("Home Connect blocks: a command in that time brings no second line about the block", async () => {
     reply = refused;
     await adapter.emit("ready");
     await pass(20_000);

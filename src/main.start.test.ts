@@ -201,6 +201,39 @@ describe("the log while Home Connect blocks for longer than it announced", () =>
   });
 });
 
+describe("the log when a command falls into a block of Home Connect", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_700_000_000_000 });
+    installation.config = { accessMode: "api", clientID: OWN_CLIENT, clientSecret: "" };
+    installation.objects = {};
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("writes no line for the command, the one line of the block covers it (beside H-14)", async () => {
+    const description =
+      'The rate limit "50 calls in 1 minute" was reached. Requests are blocked during the remaining period of 54 seconds.';
+    vi.stubGlobal("fetch", (url: URL | string) =>
+      Promise.resolve(
+        common(String(url)) ?? answer(429, { error: { key: "429", description } }, { "retry-after": "54" }),
+      ),
+    );
+    const adapter = new Homeconnect();
+    await adapter.emit("ready");
+    await pass(adapter, 20_000);
+    const before = adapter.lines.length;
+    await adapter.emit("stateChange", "homeconnect.0.wt-1.programs.stop", { val: true, ack: false });
+    await adapter.emit("stateChange", "homeconnect.0.wt-1.programs.stop", { val: true, ack: false });
+    await pass(adapter, 20_000);
+    const since = adapter.lines.slice(before);
+    // Both presses reached the block and were dropped by it.
+    expect(since.filter(line => /programs\/active dropped/.test(line.message))).toHaveLength(2);
+    expect(since.filter(line => line.level !== "debug")).toEqual([]);
+  });
+});
+
 describe("the log while the adapter waits for a limit it keeps itself", () => {
   let reply: (method: string) => Response | Promise<Response>;
   let adapter: FakeAdapter;
