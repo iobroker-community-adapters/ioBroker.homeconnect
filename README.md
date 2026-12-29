@@ -25,8 +25,8 @@ Control and monitor your Bosch, Siemens, NEFF and Gaggenau home appliances throu
 ## Requirements
 
 - Node.js >= 22
-- js-controller >= 7.2.5
-- Admin >= 8.3.15
+- js-controller >= 8.0.2
+- Admin >= 8.3.27
 - A free Home Connect developer account (for a Client ID and Client Secret) — or, with the app access (beta), the account of your Home Connect app
 
 ## Configuration
@@ -140,87 +140,74 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 
 ## Changelog
 
-### **WORK IN PROGRESS**
-- (copilot) Adapter requires node.js >= 22.19.0 now
-- (krobipd) Fixed: switching off sends the off value Home Connect names for the appliance type — an oven is switched off with Standby
-- (krobipd) Fixed: a program chosen at the appliance no longer rewrites the program list of the appliance
-- (krobipd) Fixed: the program selection lists only the programs Home Connect offers for remote selection; a program chosen at the appliance outside that offer leaves the selection empty and shows under the active program
-- (krobipd) Fixed: a setting is writable only once Home Connect has described it as writable; until then it is read-only — also for settings an earlier version created as writable, and a write to such a setting is not sent
-- (krobipd) Fixed: an option is writable as soon as any program lets it be set; a program that only reports the option neither sends it nor takes the control away
-- (krobipd) Fixed: a favourite program Home Connect sends as a program record is shown by its name
-- (krobipd) Improved: a list of texts, values or programs an appliance sends under a name the adapter does not know yet is shown in readable words instead of its raw text
-- (krobipd) Fixed: the washer-dryer's program counters of the program Mix stand under `statistics.mix` from the start; counters an earlier version kept under `statistics.hhmix` move there with everything attached
-- (krobipd) Changed: progress and remaining time explain that they stay empty while the appliance reports none
-- (krobipd) Fixed: a delayed start (start in / finished in) is sent with the program start
-- (krobipd) Fixed: a refused start with a delayed start set is no longer retried without the options, which would start the program at once
-- (krobipd) Fixed: live updates start right after the appliance list, so no event is lost while the appliances are read
-- (krobipd) Fixed: an appliance that connects, disconnects or is removed while the appliances are being read is read and shown by that newer state
-- (krobipd) Fixed: a request now holds its place in the Home Connect quota until a minute after its answer, so the 51st request of a minute no longer draws a 429
-- (krobipd) Fixed: the 1000 requests Home Connect allows per day are now kept, across a restart, a crash and a power cut too; once spent, commands are dropped instead of sent hours later and reads wait
-- (krobipd) Fixed: program starts and stops stay within the 5 per minute Home Connect allows each, and token refreshes within 10 per minute and 100 per day; the log says once which limit holds a request and for how long
-- (krobipd) Fixed: ten error answers in a row hold further requests for up to ten minutes, as Home Connect itself would block them — across a restart too; an answer without an error ends the series
-- (krobipd) Fixed: a sign-in that cannot reach Home Connect no longer tells you to check the Client ID
-- (krobipd) Fixed: a value that ends in a number takes the adapter's own label only within its own family — a hob power level of 9.0 no longer shows "Wash & dry 90'"
-- (krobipd) Fixed: the program statistics of an oven no longer name a dish another oven series numbers the same way — the adapter learns those programs from the finished run
-- (krobipd) New: every cooking zone of a hob has a folder of its own under `zones`, named by its position, where the appliance reports its zones; the name of each value carries the zone's number; the zone's shape, size and position are no datapoints any more — not yet tested with such an appliance
-- (krobipd) Changed: a favourite stored in the appliance has a folder of its own — `settings.favorite001Name` is now `favorites.001.name`, what a press does is `favorites.001.action`, its program `favorites.001.program`; existing ones move there with their rooms, aliases and recording
-- (krobipd) Changed: a second cavity, the light at a cavity door, the presets of a cooling appliance, a group of favourites, a numbered camera and a scheduled task have a folder of their own the same way, the program and the weekdays of a task in readable words — not yet tested with such an appliance
-- (krobipd) Improved: a hob's cooking zone, power level, joined zones, frying sensor level and PowerMove levels get their own names, explanations and value labels in every language
-- (krobipd) Fixed: an ajar door counts as open, no longer as closed
-- (krobipd) Fixed: the diagnostics report blanks the sign-in link and its code, and names Home Connect's last refusal of the sign-in
-- (krobipd) Changed: the login is kept as an encrypted file in the instance's data folder; the datapoint auth.session is removed, an existing login moves along
-- (krobipd) New: app access (beta) — sign in with the account of your Home Connect app instead of a developer account, chosen in the settings
-- (krobipd) Changed: the adapter requires Admin 8.3.15 or newer now
-- (krobipd) New: two settings decide what happens to a datapoint with a recording that the adapter no longer provides — keep it, delete it, or delete its recorded data too
-- (krobipd) Fixed: an appliance Home Connect reports as Cooktop is handled as the hob it is
-- (krobipd) Changed: a missing Client ID ends the start with a notification in the admin; the instance starts again once the settings are saved
-- (krobipd) Fixed: the commands that reset the appliance or its network settings get no button, like switching its Wi-Fi off — one press would cut the appliance off
-- (krobipd) Changed: the appliance's time zone is no datapoint any more — the Home Connect app sets it, and its raw text was of no use; an existing one is removed
-- (krobipd) Fixed: the dishwasher's water hardness gets no button any more — the button could not send the level; set it in the setting water hardness
-- (krobipd) Fixed: program options an appliance described while it was switched off are read again once it is on — a washer-dryer read while off had only its finish time
-- (krobipd) Fixed: a program's options are read while it is the selected program — a washer-dryer describes every program by the selected one, so the temperature stayed read-only
-- (krobipd) New: info shows whether a software update waits and offers a button that installs it, where the appliance offers the install command; an existing commands.allowSoftwareUpdate moves there with its rooms and aliases — not yet tested with a real update
-- (krobipd) New: info shows the appliance's Wi-Fi signal strength in dBm (and the camera's of a cleaning robot), where the appliance reports it; an existing status.wiFiSignalStrength moves there
-- (krobipd) Improved: the customer service values, its access request and the buttons to allow, disallow or end its access get readable names and explanations, as do the energy manager pairing and the hood's connection to the hob
-- (krobipd) Changed: the button that undoes the pairing with an energy manager, the app's Bluetooth presence check and the shop demo mode get no datapoint; existing ones are removed
-- (krobipd) New: with the app access (beta), programs.recommendedStart shows the start time the account recommends for the selected program — not yet tested with a recommendation
-- (krobipd) New: with the app access (beta), the favourites saved in the Home Connect app appear under appFavorites with their name and a start button — not yet tested
-- (krobipd) New: with the app access (beta), a dryer shows the program the account recommends after the last wash — not yet tested with a recommendation
-- (krobipd) New: with the app access, the events are created from the appliance's own description instead of the catalogue of its type; an event Home Connect knows under two names (refrigerator, first cavity of an oven, carbon filter of a hob) has one data point for both, with the same name in both accesses
-- (krobipd) New: with the app access, an oven or cooling appliance with a camera gets a button that loads the newest picture of each camera into the files of the instance, with the time it was taken; the picture is also fetched after a snapshot
-- (krobipd) Improved: with the app access, the diagnostics report also names the events of the appliance's own description, the app features the account is unlocked for and the camera's picture list — never a picture
-- (krobipd) New: a steamer, a range cooker, a handstick vacuum cleaner and a water station show a pictogram of their type in the object tree
-- (krobipd) Fixed: 271 known events of washers, dryers, washer-dryers, dishwashers, ovens, warming drawers, hobs, hoods, coffee makers, cook processors, fridges, freezers and fridge-freezers (spin aborted, Aqua-Stop, lint filter full, core temperature reached, drain pump blocked, water tank nearly empty, software update offered …) were created only when they first happened, now they exist from the first start, each with its own name and explanation in all languages
-- (krobipd) Fixed: a run in progress no longer shows in the program history — history.latest kept the program of the running run beside the start, end and consumption of the run before it
-- (krobipd) Fixed: an event stays on when its message was confirmed at the appliance, until the appliance ends it
-- (krobipd) Fixed: a program start the appliance refuses for one option goes out again without only that option, and the log names it — before, all chosen options were dropped
-- (krobipd) Fixed: the run times of an oven, a hob and a hood no longer stand still — the adapter counts them on between two reports, as the Home Connect app does; not yet tested with such an appliance
-- (krobipd) Fixed: with the app access, an event that ended while the adapter was not connected no longer stands forever
-- (krobipd) New: the stopwatch of a hob gets readable names, explanations and buttons — not yet tested with such an appliance
-- (krobipd) Fixed: progress and remaining time no longer stay empty during a run whose start Home Connect did not report — the adapter reads the operation state once when a program runs without it
-- (krobipd) Fixed: an option changed while a program runs goes to the running program — the fan level of a running hood could not be changed; not yet tested with such an appliance
-- (krobipd) Fixed: a reported number and its unit always belong together — a unit Home Connect no longer names disappears from the datapoint, also after an update
-- (krobipd) Fixed: the water of the last run shows in litres with one decimal, like the water counters
-- (krobipd) Fixed: when Home Connect blocks requests, the log says it in one line per block — with the limit, for how long, and that commands are dropped in that time — and nothing is sent until the block is over
-- (krobipd) Fixed: an appliance list or a value Home Connect did not deliver, during a block or a failure, is read again by itself — before, it stayed missing until the next restart or interruption
-- (krobipd) Fixed: the answer to a button on the sign-in part of the settings stands beside that button — before, the answer to a requested sign-in link stood at the bottom of the panel
-- (krobipd) If you record with the sql adapter, restart it once after the update.
-
 <!--
     Placeholder for the next version (at the beginning of the line): 
     ### **WORK IN PROGRESS**
 -->
 
-### 2.0.0-alpha.0 (2026-10-21)
+### **WORK IN PROGRESS**
 
 - (krobipd) Changed: complete rewrite with a new object tree and new datapoint IDs — breaking for existing scripts and visualizations
-- (krobipd) Changed: readable values with units and labels in the user's language
-- (krobipd) New: program history and the consumption of the last run as readable datapoints
-- (krobipd) Changed: the adapter requires js-controller 7.2.5 and Admin 8.2.0 or newer now
-- (krobipd) New: sign-in panel in the instance settings with a connection test and a reset of the login
+- (krobipd) Changed: the adapter requires Node.js 22.19, js-controller 8.0.2 and Admin 8.3.27 or newer now
+- (krobipd) Changed: values appear as switches, numbers with units and translated lists
 - (krobipd) Improved: an update from 1.x keeps rooms, functions, aliases and the Home Connect sign-in
-- (krobipd) Fixed: the object database no longer grows with every value change (#387), and the start stays within the Home Connect request limits (#327, #58)
+- (krobipd) Changed: if you record with the sql adapter, restart it once after the update
+- (krobipd) New: sign-in panel in the instance settings with a connection test and a reset of the login
+- (krobipd) New: app access (beta) — sign in with the account of your Home Connect app instead of a developer account
 - (krobipd) New: diagnostics report on the Expert tab, with a 'Report a device' issue form for it
+- (krobipd) New: program history and the consumption of the last run as readable datapoints
+- (krobipd) New: all known events of an appliance type exist from the first start, each with a name and an explanation
+- (krobipd) New: two settings decide whether a datapoint with a recording that the adapter no longer provides is kept or deleted
+- (krobipd) New: every cooking zone of a hob has its own folder under zones — not yet tested with such an appliance
+- (krobipd) Changed: a favourite stored in the appliance has its own folder — settings.favorite001Name is now favorites.001.name
+- (krobipd) Changed: a second cavity, cooling presets, favourite groups, numbered cameras and scheduled tasks have their own folders — not yet tested with such an appliance
+- (krobipd) New: info shows whether a firmware update is waiting and offers the button that installs it; commands.allowSoftwareUpdate moves there
+- (krobipd) New: info shows the appliance's Wi-Fi signal strength; status.wiFiSignalStrength moves there
+- (krobipd) New: the stopwatch of a hob has readable datapoints and buttons — not yet tested with such an appliance
+- (krobipd) New: a steamer, a range cooker, a handstick vacuum cleaner and a water station have their own pictogram in the object tree
+- (krobipd) New: with the app access (beta), programs.recommendedStart shows the start time your account recommends — not yet tested
+- (krobipd) New: with the app access (beta), the favourites of your Home Connect app appear under appFavorites with a start button — not yet tested
+- (krobipd) New: with the app access (beta), a dryer shows the program recommended after the last wash — not yet tested
+- (krobipd) New: with the app access (beta), a button loads the newest picture of an appliance's camera — not yet tested
+- (krobipd) New: with the app access (beta), the events come from the appliance's own description
+- (krobipd) Improved: the customer service, energy manager and hob values have readable names and explanations
+- (krobipd) Improved: lists and programs the adapter does not know yet are shown in readable words
+- (krobipd) Changed: the login is kept in an encrypted file; the datapoint auth.session is removed
+- (krobipd) Changed: a missing Client ID ends the start with a notification in the admin
+- (krobipd) Changed: progress and remaining time are empty while no program runs
+- (krobipd) Changed: the program counters of a washer-dryer's program Mix move from statistics.hhmix to statistics.mix
+- (krobipd) Changed: the demo mode, the app's Bluetooth presence check, the time zone and the button that unpairs an energy manager are no datapoints any more
+- (krobipd) Changed: the buttons that reset an appliance or its network settings are gone
+- (krobipd) Changed: the dishwasher's water hardness is set in the setting water hardness; its button is gone
+- (krobipd) Fixed: switching off sends the off value the appliance type expects — an oven goes to standby
+- (krobipd) Fixed: the program selection lists only the programs Home Connect offers for remote selection
+- (krobipd) Fixed: a setting can be changed only where Home Connect allows it
+- (krobipd) Fixed: a program option can be set as soon as a program allows it
+- (krobipd) Fixed: a washer-dryer offers all options of its programs — the temperature could not be set
+- (krobipd) Fixed: an option changed while a program runs goes to the running program — the fan level of a hood, for instance; not yet tested
+- (krobipd) Fixed: a delayed start is sent together with the program start
+- (krobipd) Fixed: a program start refused because of one option goes out again without only that option — not yet tested
+- (krobipd) Fixed: Home Connect's request limits per minute and per day are kept, also across a restart (#327, #58)
+- (krobipd) Fixed: when Home Connect blocks requests, the log names the limit and the duration in one line
+- (krobipd) Fixed: values missed during a block or an outage are read again automatically
+- (krobipd) Fixed: no event is lost any more while the appliances are read at the start
+- (krobipd) Fixed: with the app access (beta), an event that ended while the adapter was not connected no longer stays on
+- (krobipd) Fixed: an event stays on after it was confirmed at the appliance, until the appliance ends it
+- (krobipd) Fixed: the run times of an oven, a hob and a hood keep counting between two reports — not yet tested with such an appliance
+- (krobipd) Fixed: progress and remaining time no longer stay empty during a run
+- (krobipd) Fixed: a program that is still running no longer shows in the program history
+- (krobipd) Fixed: when an appliance reports two opposite values in the same moment, the last one stays
+- (krobipd) Fixed: an ajar door counts as open
+- (krobipd) Fixed: a number is always shown with the unit the appliance reports for it
+- (krobipd) Fixed: the water of the last run shows in litres
+- (krobipd) Fixed: a hob's power level no longer shows a label of another appliance type
+- (krobipd) Fixed: the program statistics of an oven no longer show the name of a different dish
+- (krobipd) Fixed: a favourite program is shown by its name
+- (krobipd) Fixed: an appliance Home Connect reports as Cooktop is handled as a hob
+- (krobipd) Fixed: a sign-in that cannot reach Home Connect no longer tells you to check the Client ID
+- (krobipd) Fixed: the answer to a button of the sign-in panel stands beside that button
+- (krobipd) Fixed: the diagnostics report no longer contains the sign-in link and its code
+- (krobipd) Fixed: the object database no longer grows with every value change (#387)
 
 ### 1.6.1 (2026-05-12) — stable
 
