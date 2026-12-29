@@ -77,8 +77,8 @@ krobi's decisions for this adapter. The register with his verbatim words lives i
 - **H-04** The appliance's connection internals (BackendConnected, AllowBackendConnection, DeactivateWiFi, SoftwareUpdateTransactionID) never become a datapoint; the firmware is `info.firmware` with the version number of DomainFw, every other version part stays out.
 - **H-05** The program history carries speaking names counted back from the newest run (latest, previous, thirdLatest …), never counting numbers.
 - **H-06** An empty leftover object under an old appliance id (an object without a type) is removed by the adapter at start; this is no deletion because of an outage.
-- **H-07** Run values the appliance reports during a run (remaining time, progress, program phase …) are no options — they stand read-only under `run`.
-- **H-08** Every known event of the appliance type exists from the first start on (the cloud cannot list them), documented in README/docs; each event is a plain boolean datapoint `events.<event>` in the channel `events`, no channel per event.
+- **H-07** Run values the appliance reports during a run (remaining time, progress, program phase …) are no options — they stand read-only under `run`; those of a device part with a folder of its own (H-15) stand read-only in that folder.
+- **H-08** Every known event exists from the first start on: in app access every event of the device's own description, in API access every known event of its appliance type from the catalogue (the cloud cannot list them); documented in README/docs; each event is a plain boolean datapoint `events.<event>` in the channel `events`, no channel per event.
 - **H-09** Moving from community 1.6.x keeps rooms, functions and aliases — they move to the successor datapoint.
 - **H-10** An unconfirmed sign-in link is renewed for at most one hour; then no new code is asked for until a new link is requested in the panel or the instance restarts.
 - **H-11** In the developer access every user creates his own Client ID in the Home Connect developer portal; the app access (beta) uses the public client of the Home Connect app; there is no shared Client ID of the adapter, that is no developer account of its own at BSH.
@@ -87,6 +87,7 @@ krobi's decisions for this adapter. The register with his verbatim words lives i
 - **H-14** When a Home Connect quota blocks, the log says which limit and for how long, in one line, without overdoing it.
 - **B-02** An appliance Home Connect reports as removed from the account (DEPAIRED) has its tree deleted; an appliance that is merely switched off keeps its tree.
 - **C-01** Outside a run (operation state not DelayedStart, Run, Pause or Finished) remaining time and progress show no value — not 0.
+- **H-15** A part of a device whose number is a part of its own in the Home Connect key and that has several values gets a folder of its own in the channel of its kind: every cooking zone under zones, every favourite under favourites, likewise a second cavity, refrigerator presets and scheduled jobs; the id is the number of the device, the name its position or label; events stay single datapoints under events; the dosing tanks of a washer and a washer-dryer (IDos1, IDos2) stay settings under settings.
 
 <!-- core-decisions:end -->
 
