@@ -148,7 +148,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 ### **WORK IN PROGRESS**
 
 - (krobipd) Changed: complete rewrite with a new object tree and new datapoint IDs — breaking for existing scripts and visualizations
-- (krobipd) Changed: the adapter requires Node.js 22.19, js-controller 8.0.2 and Admin 8.3.31 or newer now
+- (krobipd) Changed: the adapter requires Node.js 22.22.2, js-controller 8.0.2 and Admin 8.3.31 or newer now
 - (krobipd) Changed: values appear as switches, numbers with units and translated lists
 - (krobipd) Improved: an update from 1.x keeps rooms, functions, aliases and the Home Connect sign-in
 - (krobipd) Changed: if you record with the sql adapter, restart it once after the update
