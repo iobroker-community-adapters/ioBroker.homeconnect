@@ -16,6 +16,18 @@ export const DEFAULT_LABEL_LANGUAGE = "en";
 const LANGUAGE_SETTING_KEY = "BSH.Common.Setting.Language";
 
 /**
+ * One language's text of a row of the table ({@link LABEL_LANGUAGES} order), English where the row has none.
+ *
+ * @param row the texts, one per language
+ * @param lang the ioBroker system language
+ * @returns the text
+ */
+function inLanguage(row: readonly string[], lang: string): string {
+  const col = (LABEL_LANGUAGES as readonly string[]).indexOf(lang);
+  return row[Math.max(col, 0)] ?? row[0];
+}
+
+/**
  * The adapter's own label of one BSH value in one language — by the value's last
  * segment, which names the same thing in every family that uses it
  * ("…WasherDryer.Program.Wool.Wool.Wool" and "…Washer.Program.Wool" are both wool).
@@ -37,8 +49,7 @@ export function ownValueLabel(bshValue: string, lang: string): string | undefine
   if (!row) {
     return undefined;
   }
-  const col = (LABEL_LANGUAGES as readonly string[]).indexOf(lang);
-  return row[col >= 0 ? col : 0] ?? row[0];
+  return inLanguage(row, lang);
 }
 
 /** The label of the idle program ("" in a program list), in every language of the table. */
@@ -63,8 +74,7 @@ const NO_PROGRAM = [
  * @returns the label
  */
 export function noProgramLabel(lang: string): string {
-  const col = (LABEL_LANGUAGES as readonly string[]).indexOf(lang);
-  return NO_PROGRAM[col >= 0 ? col : 0] ?? NO_PROGRAM[0];
+  return inLanguage(NO_PROGRAM, lang);
 }
 
 /** The label of a program the appliance reports only by its number, in every language of the table. */
@@ -91,8 +101,7 @@ const UNKNOWN_PROGRAM = [
  * @returns the label
  */
 export function unknownProgramLabel(uid: number, lang: string): string {
-  const col = (LABEL_LANGUAGES as readonly string[]).indexOf(lang);
-  return (UNKNOWN_PROGRAM[col >= 0 ? col : 0] ?? UNKNOWN_PROGRAM[0]).replace("%s", String(uid));
+  return inLanguage(UNKNOWN_PROGRAM, lang).replace("%s", String(uid));
 }
 
 /**

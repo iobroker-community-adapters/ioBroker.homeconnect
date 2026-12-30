@@ -1,4 +1,5 @@
 import type * as NodeFs from "node:fs";
+import type * as KnownObjectsModule from "./lib/known-objects";
 import { join } from "node:path";
 import { vi } from "vitest";
 
@@ -20,6 +21,7 @@ vi.mock("@iobroker/adapter-core", async () => {
     string,
     string
   >;
+  const { extendedWith } = await vi.importActual<typeof KnownObjectsModule>("./lib/known-objects");
   const fill = (text: string, args: unknown[]): string =>
     args.reduce<string>((s, a) => s.replace("%s", () => String(a)), text);
   class Adapter {
@@ -121,7 +123,11 @@ vi.mock("@iobroker/adapter-core", async () => {
       return Promise.resolve();
     });
     public extendObject = vi.fn((id: string, obj: Record<string, unknown>) => {
-      this.objects.set(this.key(id), { ...(this.objects.get(this.key(id)) ?? {}), ...obj });
+      // merged as js-controller does it: deep, key by key
+      this.objects.set(
+        this.key(id),
+        extendedWith(this.objects.get(this.key(id)) ?? {}, obj) as Record<string, unknown>,
+      );
       return Promise.resolve();
     });
     /** All own states in one call, like the controller's `getStatesAsync("*")` (by full id). */
@@ -194,25 +200,32 @@ vi.mock("@iobroker/adapter-core", async () => {
       ),
     );
     public setForeignStateAsync = vi.fn((id: string, state: unknown) => this.setState(id, state));
+    /**
+     * A deleted object takes its value along, and js-controller takes it out of every room and function.
+     *
+     * @param key the full id
+     */
+    private drop(key: string): void {
+      this.objects.delete(key);
+      this.states.delete(key);
+      for (const obj of this.foreign.values()) {
+        const common = obj.common as { members?: string[] } | undefined;
+        if (Array.isArray(common?.members)) {
+          common.members = common.members.filter(member => member !== `${this.namespace}.${key}`);
+        }
+      }
+    }
     public delObjectAsync = vi.fn((id: string, opts?: { recursive?: boolean }) => {
       const key = this.key(id);
       for (const k of [...this.objects.keys()]) {
         if (k === key || (opts?.recursive && k.startsWith(`${key}.`))) {
-          this.objects.delete(k);
+          this.drop(k);
         }
       }
       return Promise.resolve();
     });
     public delForeignObjectAsync = vi.fn((id: string) => {
-      this.objects.delete(this.key(id));
-      this.states.delete(this.key(id));
-      // js-controller takes a deleted id out of every room and function (`removeIdFromAllEnums`).
-      for (const obj of this.foreign.values()) {
-        const common = obj.common as { members?: string[] } | undefined;
-        if (Array.isArray(common?.members)) {
-          common.members = common.members.filter(member => member !== id);
-        }
-      }
+      this.drop(this.key(id));
       return Promise.resolve();
     });
     public subscribeStatesAsync = vi.fn((pattern: string) => {
@@ -474,15 +487,15 @@ function setup(config: Record<string, unknown> = {}): Ctx {
       options,
       accessToken: "AT",
       start: vi.fn(() => Promise.resolve(undefined)),
-      requestSignIn: vi.fn(() => Promise.resolve("A new sign-in link was requested.")),
-      resetLogin: vi.fn(() => Promise.resolve("A new sign-in link was requested.")),
+      requestSignIn: vi.fn(() => Promise.resolve({ key: "siLinkRequested" })),
+      resetLogin: vi.fn(() => Promise.resolve({ key: "siLinkRequested" })),
       stop: vi.fn(),
       refreshNow: vi.fn(() => Promise.resolve(false)),
       persistPendingToken: vi.fn(() => Promise.resolve(undefined)),
       settle: vi.fn(() => Promise.resolve(undefined)),
       settled: vi.fn(() => Promise.resolve(undefined)),
       appSignInLink: vi.fn(() => Promise.resolve("https://api.home-connect.com/security/oauth/authorize?x=1")),
-      completeAppSignIn: vi.fn(() => Promise.resolve("Signed in to Home Connect.")),
+      completeAppSignIn: vi.fn(() => Promise.resolve({ key: "siSignedIn" })),
       tokenInfo: vi.fn(() => undefined),
       lastPastedForm: undefined,
     };
@@ -991,6 +1004,22 @@ describe("Homeconnect sign-in wiring", () => {
 
     (ctx.auths[0].port.notify as (m: string) => void)("please sign in");
     expect(ctx.i.registerNotification).toHaveBeenCalledWith("homeconnect", "userActionRequired", "please sign in");
+  });
+
+  it("writes the verification URL only when it changes — a start with a stored login clears an empty one", async () => {
+    const ctx = setup();
+    ctx.i.states.set("auth.verificationUrl", { val: "", ack: true });
+    await ctx.i.onReady();
+    const publish = ctx.auths[0].port.setVerificationUrl as (u: string) => Promise<void>;
+    ctx.i.setState.mockClear();
+    await publish("");
+    await publish("https://verify?code=1234");
+    await publish("https://verify?code=1234");
+    await publish("");
+    expect(ctx.i.setState.mock.calls.map(([id, state]) => [id, state])).toEqual([
+      ["auth.verificationUrl", { val: "https://verify?code=1234", ack: true }],
+      ["auth.verificationUrl", { val: "", ack: true }],
+    ]);
   });
 
   it("survives a js-controller without the notification subsystem", async () => {
@@ -4947,6 +4976,26 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     expect(extended(ctx).filter(id => id === "wm-1.status")).toHaveLength(2);
   });
 
+  it("writes an object back to its old text although another write of it is still on its way", async () => {
+    const ctx = setup();
+    await ctx.i.onReady();
+    const port = ctx.syncs[0].port as unknown as {
+      extendObject(id: string, obj: Record<string, unknown>): Promise<unknown>;
+    };
+    const named = (name: string): Record<string, unknown> => ({ type: "channel", common: { name }, native: {} });
+    await port.extendObject("wm-1.status", named("Status"));
+    const real = ctx.i.extendObject.getMockImplementation() as (id: string, obj: object) => Promise<unknown>;
+    ctx.i.extendObject.mockImplementation(async (id: string, obj: object) => {
+      await settle();
+      return real(id, obj);
+    });
+    await Promise.all([
+      port.extendObject("wm-1.status", named("State")),
+      port.extendObject("wm-1.status", named("Status")),
+    ]);
+    expect((ctx.i.objects.get("wm-1.status") as { common: { name: string } }).common.name).toBe("Status");
+  });
+
   it("writes an object again after the sync deleted it", async () => {
     const ctx = setup();
     await ctx.i.onReady();
@@ -5100,6 +5149,33 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     expect([first.status, second.status]).toEqual(["rejected", "fulfilled"]);
     expect(ctx.i.states.get(id)).toEqual({ val: true, ack: true });
   });
+
+  it.each([
+    ["alone", "removeObject", "wm-1.status.door"],
+    ["with its tree", "delObjectRecursive", "wm-1"],
+  ] as const)(
+    "writes the value of a datapoint made anew after it was removed %s, also when the own objects could not be read",
+    async (_case, remove, id) => {
+      const ctx = setup();
+      const door = { type: "state", common: { name: "Door", write: false }, native: {} };
+      ctx.i.objects.set("wm-1.status.door", door);
+      ctx.i.states.set("wm-1.status.door", { val: true, ack: true });
+      const { known } = ctx.i as unknown as { known: { load(): Promise<void> } };
+      vi.spyOn(known, "load").mockRejectedValueOnce(new Error("objects db down"));
+      await ctx.i.onReady();
+      const port = ctx.syncs[0].port as unknown as {
+        removeObject(id: string): Promise<unknown>;
+        delObjectRecursive(id: string): Promise<unknown>;
+        extendObject(id: string, obj: unknown): Promise<unknown>;
+        setStateChanged(id: string, state: unknown): Promise<unknown>;
+      };
+      await port[remove](id);
+      expect(ctx.i.states.has("wm-1.status.door")).toBe(false);
+      await port.extendObject("wm-1.status.door", door);
+      await port.setStateChanged("wm-1.status.door", { val: true, ack: true });
+      expect(ctx.i.states.get("wm-1.status.door")).toEqual({ val: true, ack: true });
+    },
+  );
 
   it("writes everything when the own tree could not be read", async () => {
     const ctx = setup();
@@ -5622,7 +5698,7 @@ describe("Homeconnect app access (beta)", () => {
     for (const message of [{}, { address: 42 }, "just text", null]) {
       await ask(ctx, "appSignInComplete", message);
       expect(answerOf(ctx)).toEqual({
-        error: "nothing was pasted — paste the address of the page the sign-in ended on",
+        error: "Nothing was pasted — paste the address of the page the sign-in ended on.",
       });
     }
     expect(ctx.auths[0].completeAppSignIn).not.toHaveBeenCalled();
@@ -5632,16 +5708,14 @@ describe("Homeconnect app access (beta)", () => {
     const ctx = setup(APP_SETTINGS);
     await ctx.i.onReady();
     ctx.auths[0].completeAppSignIn.mockRejectedValueOnce(
-      new AppSignInError("Home Connect refused the sign-in: invalid_grant (code already used)"),
+      new AppSignInError({ key: "siRefused", args: ["invalid_grant (code already used)"] }),
     );
     await ask(ctx, "appSignInComplete", { address: PASTED });
     expect(answerOf(ctx)).toEqual({ error: "Home Connect refused the sign-in: invalid_grant (code already used)" });
-    ctx.auths[0].requestSignIn.mockRejectedValueOnce(
-      new AppSignInError("The instance uses the Home Connect app access — open the sign-in page instead."),
-    );
+    ctx.auths[0].requestSignIn.mockRejectedValueOnce(new AppSignInError({ key: "siAppAccess" }));
     await ask(ctx, "requestSignIn");
     expect(answerOf(ctx)).toEqual({
-      error: "The instance uses the Home Connect app access — open the sign-in page instead.",
+      error: "The instance uses the Home Connect app access — open the sign-in page instead of requesting a link.",
     });
     expect(ctx.i.log.error).not.toHaveBeenCalled();
   });
@@ -5650,9 +5724,7 @@ describe("Homeconnect app access (beta)", () => {
     const ctx = setup(APP_SETTINGS);
     await ctx.i.onReady();
     await ask(ctx, "appSignInComplete", { address: PASTED });
-    ctx.auths[0].completeAppSignIn.mockRejectedValueOnce(
-      new AppSignInError("no sign-in link is open — request a new one"),
-    );
+    ctx.auths[0].completeAppSignIn.mockRejectedValueOnce(new AppSignInError({ key: "siNoOpenLink" }));
     await ask(ctx, "appSignInComplete", { address: PASTED });
     ctx.auths[0].completeAppSignIn.mockRejectedValueOnce(new Error("objects db down"));
     await ask(ctx, "appSignInComplete", { address: PASTED });

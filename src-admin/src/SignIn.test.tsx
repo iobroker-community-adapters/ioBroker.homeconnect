@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type React from "react";
-import { I18n } from "@iobroker/gui-components";
+import { I18n, Utils } from "@iobroker/gui-components";
 import type { ConfigGenericProps } from "@iobroker/json-config";
 
 import SignIn, { isRefusal, userCodeOf } from "./SignIn";
@@ -86,6 +86,15 @@ function renderPanel(data: Record<string, unknown>, state: PanelState): Panel {
 /** The sign-in page the adapter publishes in the app access — a code in it must never show as a device-flow code. */
 const APP_LINK =
   "https://api.home-connect.com/security/oauth/authorize?client_id=X&redirect_uri=https%3A%2F%2Fqr.home-connect.com%2Fauthorize%2Fprod%2F&user_code=ABCD-1234";
+
+describe("SignIn: copying the sign-in link", () => {
+  it("copies it on an admin opened over plain http, where the browser offers no clipboard of its own", () => {
+    const copied = vi.spyOn(Utils, "copyToClipboard").mockReturnValue(true);
+    renderPanel({}, { url: "https://verify?code=1234" });
+    fireEvent.click(screen.getByText(I18n.t("hc_copyLink")));
+    expect(copied.mock.calls).toEqual([["https://verify?code=1234"]]);
+  });
+});
 
 describe("SignIn — 2026-11-10: the Home Connect app access (beta)", () => {
   it("app mode shows the paste field and no user code", () => {

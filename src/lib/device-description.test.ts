@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   announcedEventKeys,
   cloudEventKey,
-  describedEvents,
   eventKeysOf,
   featureKeysOf,
   readDescription,
@@ -91,14 +90,14 @@ describe("eventKeysOf", () => {
   });
 });
 
-describe("describedEvents", () => {
+describe("readDescription", () => {
   it("reads the events from the archive, deflated or stored", () => {
     for (const stored of [false, true]) {
       const zip = zipOf([
         { name: "SIEMENS_KG49NSBBF_FeatureMapping.xml", text: MAPPING, stored },
         { name: "SIEMENS_KG49NSBBF_DeviceDescription.xml", text: DESCRIPTION, stored },
       ]);
-      expect(describedEvents(zip)).toEqual([
+      expect(readDescription(zip)?.events).toEqual([
         "Refrigeration.Common.Event.Door.AlarmFreezer",
         "Refrigeration.Common.Event.Freezer.TemperatureAlarm",
       ]);
@@ -106,8 +105,8 @@ describe("describedEvents", () => {
   });
 
   it("knows nothing without both files, or from bytes that are no archive", () => {
-    expect(describedEvents(zipOf([{ name: "x_FeatureMapping.xml", text: MAPPING }]))).toBeUndefined();
-    expect(describedEvents(new Uint8Array([1, 2, 3]))).toBeUndefined();
+    expect(readDescription(zipOf([{ name: "x_FeatureMapping.xml", text: MAPPING }]))).toBeUndefined();
+    expect(readDescription(new Uint8Array([1, 2, 3]))).toBeUndefined();
     expect(unzip(new Uint8Array(0))).toBeUndefined();
   });
 

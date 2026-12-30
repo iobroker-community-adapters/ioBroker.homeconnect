@@ -11,7 +11,7 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import LogoutIcon from "@mui/icons-material/Logout";
 
 import { ConfigGeneric, type ConfigGenericProps, type ConfigGenericState } from "@iobroker/json-config";
-import { I18n } from "@iobroker/gui-components";
+import { I18n, Utils } from "@iobroker/gui-components";
 
 // The adapter's own helpers — the panel imports them rather than keeping a second copy
 // (fleet rule: the helper exists once per repo, `error-text-helper`).
@@ -392,7 +392,7 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
             <Button
               variant="outlined"
               startIcon={<ContentCopyIcon />}
-              onClick={() => void navigator.clipboard?.writeText(this.state.url)}
+              onClick={() => Utils.copyToClipboard(this.state.url)}
             >
               {I18n.t("hc_copyLink")}
             </Button>

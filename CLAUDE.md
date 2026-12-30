@@ -18,7 +18,7 @@
 
 ```
 src/main.ts                     → Lebenszyklus, REST-Transport (`apiGet`/`apiWrite`: 401 → Refresh, 429 → Pause, Antwortklassen Nr. 29), Begrenzer, einziger Schreiber von `info.connection`, Startkette (Nr. 32/33), Nachrichten des Panels
-src/lib/auth-controller.ts      → Anmelde-Lebenszyklus: Gerätefluss samt Poll, App-Anmeldung, Refresh mit Backoff 30 s → 30 min, Neuanmeldung bei `isLoginOver`, `settle()` für `onUnload`
+src/lib/auth-controller.ts      → Anmelde-Lebenszyklus: Gerätefluss samt Poll, App-Anmeldung, Refresh mit Backoff 30 s → 30 min, Neuanmeldung bei `isLoginOver`, `settle()` für `onUnload`; nach dem Zurücksetzen gilt keine ältere Antwort mehr (`login`), nach einem neuen Link vom alten nur noch ein Token (`attempt`); Antworten ans Panel sind Texte aus `admin/i18n` (`TextRef`)
 src/lib/oauth.ts                → Gerätefluss, Code-Tausch, Refresh (rotierender Token); `OAuthError` trennt Ablehnung (Code, Wortlaut, Status) von Ausfall
 src/lib/app-client.ts           → App-Zugang (H-11): öffentliche Client ID, Umleitungsadresse, Scopes, PKCE, Lesen der eingefügten Adresse
 src/lib/sign-in-help.ts         → von Adapter UND Panel genutzt: Ablehnung → Art, Log-Hinweis, Form von `auth.lastError`
@@ -49,7 +49,7 @@ src/lib/device-icons.ts         → Piktogramm je Gerätetyp als Inline-Daten-UR
 src/lib/device-id.ts            → Geräte-Id „Modell + letzte 4 Zeichen“, `ID_SCHEME` (Nr. 36)
 src/lib/legacy-cleanup.ts       → erkennt Bäume der Generation 1.6.x (Nr. 10/37)
 src/lib/settings-migrations.ts  → alte Instanz-Schlüssel, die beim Start geleert werden; `common.nogit` bleibt
-src/lib/object-mirror.ts        → eigene Objekte und Werte im Speicher, geschrieben wird nur eine Änderung (Nr. 46)
+src/lib/state-mirror.ts         → eigene Werte im Speicher, geschrieben wird nur eine Änderung (Nr. 46); die Objekte hält der Master `known-objects`
 src/lib/pending-work.ts         → laufende Arbeit, auf die der Stopp wartet
 src/lib/log-dedup.ts            → Schlüssel und Kategorie der REST-Fehler für `LogOnce`: je Endpunkt-ART, nie je Gerät
 src/lib/pure-helpers.ts         → Typ-Wächter der API-Grenze, `cleanLabel`, `humanizeId`, `coerceForType`
@@ -144,7 +144,7 @@ _Die Nummern stehen fest, Code und Verlauf verweisen auf sie._
 43. **Programmnummern: gelernt vor beschrieben vor Nummer** — das im Lauf gesehene Programm (`native.programUids`) schlägt die Starttabelle, sonst `program<nummer>`; die Statistik-Id ist das Wertende des Programmschlüssels und zieht beim Lernen um. Ein widerlegter Tabellen-Eintrag wird einzeln nach Messung korrigiert, der alte steht in `FORMER_PROGRAM_UIDS`.
 44. **Ein Objekt wird je Start höchstens dreimal geschrieben** — ein Options-Objekt behält den Schlüssel, mit dem es angelegt wurde, ein Kanal wird einmal je Lauf geschrieben.
 45. **Die Wasserzähler stehen in Litern** — die Cloud schickt Milliliter, auch wenn sie `l` als Einheit nennt.
-46. **Geschrieben wird nur, was sich ändert** — Objekte gegen `ObjectMirror`, nur lesbare Zustände gegen `StateMirror`, beschreibbare per `setStateChangedAsync`; Löschungen vergessen, Raum- und Alias-Schreibungen gehen immer hinaus. Schreibvorgänge auf denselben Datenpunkt laufen nacheinander (`inTurn`), sonst fällt der zweite von zwei gegensätzlichen Werten im selben Moment weg.
+46. **Geschrieben wird nur, was sich ändert** — Objekte über den Master `KnownObjects`, nur lesbare Zustände gegen `StateMirror`, beschreibbare per `setStateChangedAsync`; Löschungen vergessen, Raum- und Alias-Schreibungen gehen immer hinaus. Schreibvorgänge auf denselben Datenpunkt laufen nacheinander (`inTurn`), sonst fällt der zweite von zwei gegensätzlichen Werten im selben Moment weg.
 47. **Ein Datenpunkt zeigt seinen Wert so, wie ein Nutzer ihn liest** (Vorbild Home Assistant) — An/Aus ist ein Schalter (H-02), eine Zahl steht in der Einheit aus krobis Tabelle (H-03), umgerechnet nur aus der erwarteten Geräteeinheit und Schreibungen zurück in sie; ein alter Datenpunkt wird beim Start genau einmal umgestellt.
 48. **Der Baum ergibt auf jedem Gerätetyp Sinn.**
     - Verbindung und Firmware-Interna werden nie ein Datenpunkt (H-04); unter `info` stehen `firmware`, `firmwareUpdateAvailable`, der Knopf `firmwareUpdate` (der eine Platz beider Installationsbefehle, nie unter `commands`) und die Signalstärken `wifiSignal`/`cameraWifiSignal` (dBm).

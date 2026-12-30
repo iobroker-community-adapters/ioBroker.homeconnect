@@ -932,10 +932,8 @@ export class ApplianceSync {
   /**
    * device id → setting key → its static definition, persisted in the device
    * object's native. Fetched once per setting per appliance; every later start
-   * and re-sync costs nothing. No generation counter: the cache stores the raw
-   * definition (type, constraints), not a transformed shape, so a transform change
-   * needs no forced refresh — one gets added if a future change ever does, with the
-   * reason.
+   * and re-sync costs nothing, until {@link SETTING_DEF_GENERATION} counts up. The cache
+   * stores the raw definition (type, constraints), not a transformed shape.
    */
   private readonly settingDefs = new Map<string, Record<string, SettingDef>>();
   /**
@@ -6408,10 +6406,18 @@ export class ApplianceSync {
       return;
     }
     const id = `${deviceId}.programs.dryRecommendation`;
-    const offered = this.knownStates.get(`${deviceId}.programs.selectedProgram`)?.bshValues;
-    const states = (
+    const offered = this.knownStates.get(`${deviceId}.programs.selectedProgram`)?.bshValues ?? [];
+    const selectable = (
       (await this.port.getObject(`${deviceId}.programs.selectedProgram`))?.common as { states?: unknown } | undefined
     )?.states;
+    // The account can recommend a program the appliance does not offer for selection: the list names it all the same.
+    const shown =
+      program === null ? null : shortEnumIn(program, offered.includes(program) ? offered : [...offered, program]);
+    const states: Record<string, string> = { ...(isRecord(selectable) ? (selectable as Record<string, string>) : {}) };
+    if (program !== null && shown !== null) {
+      states[shown] ??= this.programLabel(deviceId, program);
+    }
+    const listed = Object.keys(states).length > 0;
     const common: ioBroker.StateCommon = {
       name: tName("dryRecommendation"),
       desc: tName("dryRecommendationDesc"),
@@ -6419,15 +6425,15 @@ export class ApplianceSync {
       role: "text",
       read: true,
       write: false,
-      ...(isRecord(states) ? { states: states as Record<string, string> } : {}),
+      ...(listed ? { states } : {}),
     };
-    const known = this.knownStates.get(id);
-    if (!known) {
+    if (!this.knownStates.get(id)) {
       await this.createState(deviceId, "programs", "dryRecommendation", common, {}, "i18n");
-    } else if (isRecord(states)) {
-      await this.port.extendObject(id, { common: { states: states as Record<string, string> } });
+    } else if (listed) {
+      // The whole list takes the place of the old one: a merge would keep a program that is gone.
+      await this.replaceWithout(id, [], { states });
     }
-    await this.port.setStateChanged(id, { val: program === null ? null : shortEnumIn(program, offered), ack: true });
+    await this.port.setStateChanged(id, { val: shown, ack: true });
   }
 
   /**

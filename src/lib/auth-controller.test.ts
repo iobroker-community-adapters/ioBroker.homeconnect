@@ -121,11 +121,11 @@ class FakeAuthPort implements AuthPort {
 /**
  * Build a controller with a queued-response OAuth transport and fake timers.
  *
- * @param results the queued form-POST results, consumed in call order
+ * @param results the queued form-POST results, consumed in call order (a promise answers when it settles)
  * @param mode the developer access (device flow) or the app access (beta)
  * @returns the harness pieces
  */
-function harness(results: FormPostResult[], mode: "api" | "app" = "api"): Harness {
+function harness(results: Array<FormPostResult | Promise<FormPostResult>>, mode: "api" | "app" = "api"): Harness {
   const clock = { t: 1_700_000_000_000 };
   const calls: Array<{ path: string; form: Record<string, string> }> = [];
   let i = 0;
@@ -162,6 +162,15 @@ function firePending(h: Harness): void {
   }
   h.timers.splice(h.timers.indexOf(t), 1);
   t.cb();
+}
+
+/** An answer of Home Connect that comes when the test says so. */
+function late(): { answer: Promise<FormPostResult>; arrive: (result: FormPostResult) => void } {
+  let arrive!: (result: FormPostResult) => void;
+  const answer = new Promise<FormPostResult>(resolve => {
+    arrive = resolve;
+  });
+  return { answer, arrive };
 }
 
 /** Let the async chains settle. */
@@ -1104,7 +1113,7 @@ describe("AuthController pauses an unconfirmed sign-in after an hour (krobi 2026
       await flush();
     }
     const before = h.calls.length;
-    await expect(h.ctl.requestSignIn()).resolves.toBe("A new sign-in link was requested.");
+    await expect(h.ctl.requestSignIn()).resolves.toEqual({ key: "siLinkRequested" });
     expect(h.calls.slice(before).map(c => c.path)).toEqual(["/security/oauth/device_authorization"]);
     expect(h.port.urls.at(-1)).toBe("https://verify?code=1234");
     expect(h.port.notifications).toHaveLength(2);
@@ -1124,7 +1133,7 @@ describe("AuthController reset from the settings panel", () => {
     const h = harness([ok(TOKEN_BODY)]);
     h.port.refreshToken = "OLD";
     await h.ctl.start();
-    await expect(h.ctl.requestSignIn()).resolves.toContain("Already signed in");
+    await expect(h.ctl.requestSignIn()).resolves.toEqual({ key: "siAlreadySignedIn" });
     expect(h.calls).toHaveLength(1);
   });
 
@@ -1133,7 +1142,7 @@ describe("AuthController reset from the settings panel", () => {
     h.port.refreshToken = "OLD";
     await h.ctl.start();
     expect(h.timers.filter(t => t.interval)).toHaveLength(1);
-    await expect(h.ctl.resetLogin()).resolves.toBe("A new sign-in link was requested.");
+    await expect(h.ctl.resetLogin()).resolves.toEqual({ key: "siLinkRequested" });
     expect(h.port.cleared).toBe(1);
     expect(h.ctl.accessToken).toBeUndefined();
     expect(h.port.connected.at(-1)).toBe(false);
@@ -1148,9 +1157,346 @@ describe("AuthController reset from the settings panel", () => {
   it("does nothing on a stopped controller", async () => {
     const h = harness([]);
     h.ctl.stop();
-    await expect(h.ctl.requestSignIn()).resolves.toBe("The adapter is stopping.");
-    await expect(h.ctl.resetLogin()).resolves.toBe("The adapter is stopping.");
+    await expect(h.ctl.requestSignIn()).resolves.toEqual({ key: "ctShuttingDown" });
+    await expect(h.ctl.resetLogin()).resolves.toEqual({ key: "ctShuttingDown" });
     expect(h.port.cleared).toBe(0);
+  });
+});
+
+describe("AuthController: an answer to a sign-in that was given up", () => {
+  const PASTED = "https://qr.home-connect.com/authorize/prod/?code=THE-CODE&state=x";
+  const NEXT_TOKEN = { ...TOKEN_BODY, access_token: "AT2", refresh_token: "RT2" };
+  const PENDING = fail(400, { error: "authorization_pending" });
+  const oneShots = (h: Harness): number => h.timers.filter(t => !t.interval).length;
+
+  it("keeps the login forgotten when a refresh answers after the reset", async () => {
+    const refresh = late();
+    const h = harness([ok(TOKEN_BODY), refresh.answer, ok(DEVICE_BODY)]);
+    h.port.refreshToken = "OLD";
+    await h.ctl.start();
+    const refreshed = h.ctl.refreshNow();
+    await h.ctl.resetLogin();
+    refresh.arrive(ok(NEXT_TOKEN));
+    expect(await refreshed).toBe(false);
+    await flush();
+    expect(h.port.savedTokens.map(t => t.refreshToken)).toEqual(["RT"]);
+    expect(h.ctl.accessToken).toBeUndefined();
+    expect(h.port.connected.at(-1)).toBe(false);
+    expect(h.port.urls.at(-1)).toBe("https://verify?code=1234");
+  });
+
+  it.each([
+    ["refuses the login", fail(400, { error: "invalid_grant" })],
+    ["fails", fail(503, {})],
+  ])("leaves the new sign-in alone when the refresh %s after the reset", async (_case, answer) => {
+    const refresh = late();
+    const h = harness([ok(TOKEN_BODY), refresh.answer, ok(DEVICE_BODY), ok(DEVICE_BODY)]);
+    h.port.refreshToken = "OLD";
+    await h.ctl.start();
+    const refreshed = h.ctl.refreshNow();
+    await h.ctl.resetLogin();
+    refresh.arrive(answer);
+    expect(await refreshed).toBe(false);
+    await flush();
+    expect(h.calls.filter(c => c.path.endsWith("device_authorization"))).toHaveLength(1);
+    expect(oneShots(h)).toBe(1);
+    expect(h.port.problems.filter(p => p !== "")).toEqual([]);
+    expect(h.logs.filter(l => l.level === "warn")).toEqual([]);
+  });
+
+  it.each([
+    ["the login", ok(NEXT_TOKEN)],
+    ["a refusal", fail(400, { error: "invalid_grant" })],
+    ["no answer", fail(503, {})],
+  ])("gives up the sign-in of the start when %s comes after the reset", async (_case, answer) => {
+    const refresh = late();
+    const h = harness([refresh.answer, ok(DEVICE_BODY), ok(DEVICE_BODY)]);
+    h.port.refreshToken = "OLD";
+    const starting = h.ctl.start();
+    await flush();
+    await h.ctl.resetLogin();
+    refresh.arrive(answer);
+    await starting;
+    expect(h.port.savedTokens).toEqual([]);
+    expect(h.ctl.accessToken).toBeUndefined();
+    expect(h.port.signedIn).toBe(0);
+    expect(h.calls.filter(c => c.path.endsWith("device_authorization"))).toHaveLength(1);
+    expect(oneShots(h)).toBe(1);
+    expect(h.logs.filter(l => l.level === "warn")).toEqual([]);
+  });
+
+  it.each([
+    ["still pending", PENDING],
+    ["to be asked slower", fail(400, { error: "slow_down" })],
+    ["over", fail(400, { error: "expired_token" })],
+    ["refused", fail(400, { error: "invalid_client" })],
+    ["not answered", fail(503, {})],
+  ])("polls the new code alone when the old one is %s after a new link", async (_case, answer) => {
+    const poll = late();
+    const h = harness([
+      ok(DEVICE_BODY),
+      poll.answer,
+      ok({ ...DEVICE_BODY, device_code: "DC2", verification_uri_complete: "https://verify?code=2" }),
+      PENDING,
+    ]);
+    await h.ctl.start();
+    firePending(h);
+    await flush();
+    await h.ctl.requestSignIn();
+    poll.arrive(answer);
+    await flush();
+    expect(oneShots(h)).toBe(1);
+    expect(h.port.urls.at(-1)).toBe("https://verify?code=2");
+    expect(h.port.savedTokens).toEqual([]);
+    expect(h.port.problems).toEqual([]);
+    firePending(h);
+    await flush();
+    expect(h.calls.at(-1)?.form.device_code).toBe("DC2");
+  });
+
+  it("takes the login of an old code that was confirmed after all, and polls no further", async () => {
+    const [oldPoll, newPoll] = [late(), late()];
+    const h = harness([
+      ok(DEVICE_BODY),
+      oldPoll.answer,
+      ok({ ...DEVICE_BODY, device_code: "DC2", verification_uri_complete: "https://verify?code=2" }),
+      newPoll.answer,
+    ]);
+    await h.ctl.start();
+    firePending(h);
+    await flush();
+    await h.ctl.requestSignIn();
+    firePending(h);
+    await flush();
+    oldPoll.arrive(ok(TOKEN_BODY));
+    await flush();
+    newPoll.arrive(PENDING);
+    await flush();
+    expect(h.port.savedTokens.map(t => t.refreshToken)).toEqual(["RT"]);
+    expect(h.port.connected.at(-1)).toBe(true);
+    expect(h.port.signedIn).toBe(1);
+    expect(h.port.urls.at(-1)).toBe("");
+    expect(oneShots(h)).toBe(0);
+  });
+
+  it("keeps the stored login when it is refreshed after a new link was requested", async () => {
+    const refresh = late();
+    const h = harness([refresh.answer, ok(DEVICE_BODY)]);
+    h.port.refreshToken = "OLD";
+    const starting = h.ctl.start();
+    await flush();
+    await h.ctl.requestSignIn();
+    refresh.arrive(ok(TOKEN_BODY));
+    await starting;
+    expect(h.port.savedTokens.map(t => t.refreshToken)).toEqual(["RT"]);
+    expect(h.ctl.accessToken).toBe("AT");
+    expect(h.port.signedIn).toBe(1);
+    expect(h.port.urls.at(-1)).toBe("");
+    expect(oneShots(h)).toBe(0);
+  });
+
+  /**
+   * Hold the next call of one of the port's writes until the test lets it go.
+   *
+   * @param h Harness of the controller
+   * @param method the write
+   * @returns lets the held call go
+   */
+  function hold(h: Harness, method: "setProblem" | "setConnected"): () => void {
+    const through: (value: never) => Promise<void> = h.port[method].bind(h.port);
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let held = false;
+    h.port[method] = async (value: never) => {
+      const first = !held;
+      held = true;
+      await through(value);
+      await (first ? gate : undefined);
+    };
+    return release;
+  }
+
+  it.each(["invalid_client", "access_denied"])(
+    "leaves the new link alone that was requested while a refused poll (%s) was written down",
+    async error => {
+      const h = harness([
+        ok(DEVICE_BODY),
+        fail(400, { error }),
+        ok({ ...DEVICE_BODY, verification_uri_complete: "https://verify?code=2" }),
+      ]);
+      await h.ctl.start();
+      const release = hold(h, "setProblem");
+      firePending(h);
+      await flush();
+      await h.ctl.requestSignIn();
+      release();
+      await flush();
+      expect(h.port.urls.at(-1)).toBe("https://verify?code=2");
+      expect(oneShots(h)).toBe(1);
+    },
+  );
+
+  it("arms no second start when a new link is requested while a refused start was written down", async () => {
+    const h = harness([fail(400, { error: "invalid_client" }), ok(DEVICE_BODY)]);
+    const release = hold(h, "setProblem");
+    const starting = h.ctl.start();
+    await flush();
+    await h.ctl.requestSignIn();
+    release();
+    await starting;
+    expect(h.timers.map(t => t.ms)).toEqual([5_000]);
+  });
+
+  it("asks for one link when the reset comes while a lost login is written down", async () => {
+    const h = harness([ok(TOKEN_BODY), fail(400, { error: "invalid_grant" }), ok(DEVICE_BODY), ok(DEVICE_BODY)]);
+    h.port.refreshToken = "OLD";
+    await h.ctl.start();
+    const release = hold(h, "setConnected");
+    const refreshed = h.ctl.refreshNow();
+    await flush();
+    await h.ctl.resetLogin();
+    release();
+    expect(await refreshed).toBe(false);
+    await flush();
+    expect(h.calls.filter(c => c.path.endsWith("device_authorization"))).toHaveLength(1);
+    expect(oneShots(h)).toBe(1);
+    expect(h.port.problems.filter(p => p !== "")).toEqual([]);
+    expect(h.logs.filter(l => l.level === "warn")).toEqual([]);
+  });
+
+  it("does not start the adapter for a login that is reset while the sign-in is written down", async () => {
+    const h = harness([ok(DEVICE_BODY), ok(TOKEN_BODY), ok(DEVICE_BODY)]);
+    await h.ctl.start();
+    const release = hold(h, "setProblem");
+    firePending(h);
+    await flush();
+    await h.ctl.resetLogin();
+    release();
+    await flush();
+    expect(h.port.signedIn).toBe(0);
+    expect(h.timers.filter(t => t.interval)).toEqual([]);
+    expect(oneShots(h)).toBe(1);
+  });
+
+  it("takes no address in the app access while the reset is still clearing the login", async () => {
+    const h = harness([ok(TOKEN_BODY)], "app");
+    await h.ctl.start();
+    await h.ctl.appSignInLink();
+    let cleared!: () => void;
+    h.port.clearStoredLogin = () =>
+      new Promise<void>(resolve => {
+        cleared = resolve;
+      });
+    const reset = h.ctl.resetLogin();
+    await flush();
+    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toMatchObject({ text: { key: "siNoOpenLink" } });
+    cleared();
+    await reset;
+    expect(h.calls).toEqual([]);
+  });
+
+  it("cancels the retry of the stored login on a reset in the app access", async () => {
+    const h = harness([fail(503, {})], "app");
+    h.port.refreshToken = "OLD";
+    await h.ctl.start();
+    expect(oneShots(h)).toBe(1);
+    await h.ctl.resetLogin();
+    expect(oneShots(h)).toBe(0);
+  });
+
+  it.each([
+    ["a link", ok(DEVICE_BODY)],
+    ["a refusal", fail(400, { error: "invalid_client" })],
+  ])("follows the newest request when an earlier one brings %s after it", async (_case, answer) => {
+    const first = late();
+    const h = harness([first.answer, ok({ ...DEVICE_BODY, verification_uri_complete: "https://verify?code=2" })]);
+    const starting = h.ctl.start();
+    await flush();
+    await h.ctl.requestSignIn();
+    first.arrive(answer);
+    await starting;
+    expect(h.port.urls.at(-1)).toBe("https://verify?code=2");
+    expect(oneShots(h)).toBe(1);
+    expect(h.port.problems).toEqual([]);
+  });
+
+  it.each([
+    ["the login", ok(TOKEN_BODY)],
+    ["a refusal", fail(400, { error: "invalid_grant" })],
+    ["no answer", fail(503, {})],
+  ])("stays signed out in the app access when the exchange brings %s after the reset", async (_case, answer) => {
+    const exchange = late();
+    const h = harness([exchange.answer], "app");
+    await h.ctl.start();
+    await h.ctl.appSignInLink();
+    const completing = h.ctl.completeAppSignIn(PASTED).catch((e: unknown) => e);
+    await flush();
+    await h.ctl.resetLogin();
+    exchange.arrive(answer);
+    expect(await completing).toMatchObject({ text: { key: "siReset" } });
+    expect(h.port.savedTokens).toEqual([]);
+    expect(h.ctl.accessToken).toBeUndefined();
+    expect(h.port.connected.at(-1)).toBe(false);
+    expect(h.port.signedIn).toBe(0);
+    expect(h.port.problems).toEqual([]);
+    // the link of the given-up sign-in is not open again either
+    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow(AppSignInError);
+    expect(h.calls).toHaveLength(1);
+  });
+
+  it("clears the stored login only after a write of it that is underway", async () => {
+    const h = harness([ok(TOKEN_BODY), ok(NEXT_TOKEN), ok(DEVICE_BODY)]);
+    h.port.refreshToken = "OLD";
+    await h.ctl.start();
+    const order: string[] = [];
+    let stored!: () => void;
+    h.port.saveToken = () =>
+      new Promise<void>(resolve => {
+        stored = () => {
+          order.push("stored");
+          resolve();
+        };
+      });
+    h.port.clearStoredLogin = () => {
+      order.push("cleared");
+      return Promise.resolve();
+    };
+    const refreshed = h.ctl.refreshNow();
+    await flush();
+    const reset = h.ctl.resetLogin();
+    await flush();
+    stored();
+    await reset;
+    expect(await refreshed).toBe(false);
+    expect(order).toEqual(["stored", "cleared"]);
+    expect(h.port.connected.at(-1)).toBe(false);
+    expect(h.ctl.accessToken).toBeUndefined();
+  });
+
+  it("does not store a login later that the database refused before the reset", async () => {
+    const h = harness([ok(TOKEN_BODY), ok(NEXT_TOKEN), ok(DEVICE_BODY)]);
+    h.port.refreshToken = "OLD";
+    await h.ctl.start();
+    let refuse!: () => void;
+    h.port.saveToken = () =>
+      new Promise<void>((_resolve, reject) => {
+        refuse = () => reject(new Error("objects db not writable"));
+      });
+    const refreshed = h.ctl.refreshNow();
+    await flush();
+    const reset = h.ctl.resetLogin();
+    refuse();
+    await reset;
+    await refreshed;
+    const later: StoredToken[] = [];
+    h.port.saveToken = token => {
+      later.push(token);
+      return Promise.resolve();
+    };
+    await h.ctl.persistPendingToken();
+    expect(later).toEqual([]);
   });
 });
 
@@ -1200,11 +1546,11 @@ describe("AuthController in the app access (beta)", () => {
     const h = harness([ok(TOKEN_BODY)], "app");
     h.port.refreshToken = "OLD";
     await h.ctl.start();
-    await expect(h.ctl.appSignInLink()).rejects.toThrow("Already signed in");
+    await expect(h.ctl.appSignInLink()).rejects.toThrow("siAlreadySignedIn");
     expect(h.port.urls.filter(url => url !== "")).toEqual([]);
     const stopping = harness([], "app");
     stopping.ctl.stop();
-    await expect(stopping.ctl.appSignInLink()).rejects.toThrow("The adapter is stopping.");
+    await expect(stopping.ctl.appSignInLink()).rejects.toThrow("ctShuttingDown");
   });
 
   it("waits for the user when the stored login is refused at start", async () => {
@@ -1261,7 +1607,7 @@ describe("AuthController in the app access (beta)", () => {
     const h = harness([], "app");
     await h.ctl.start();
     await expect(h.ctl.requestSignIn()).rejects.toThrow(AppSignInError);
-    await expect(h.ctl.requestSignIn()).rejects.toThrow("open the sign-in page instead");
+    await expect(h.ctl.requestSignIn()).rejects.toThrow("siAppAccess");
     expect(h.calls).toEqual([]);
   });
 
@@ -1270,7 +1616,7 @@ describe("AuthController in the app access (beta)", () => {
     await h.ctl.start();
     const link = await h.ctl.appSignInLink();
     const answer = await h.ctl.completeAppSignIn(PASTED);
-    expect(answer).toBe("Signed in to Home Connect.");
+    expect(answer).toEqual({ key: "siSignedIn" });
     expect(h.calls).toHaveLength(1);
     expect(h.calls[0]?.form).toMatchObject({ grant_type: "authorization_code", code: "THE-CODE" });
     // the verifier belongs to the published challenge
@@ -1292,7 +1638,7 @@ describe("AuthController in the app access (beta)", () => {
       h.port.signedIn++;
       return new Promise<void>(() => {});
     };
-    await expect(h.ctl.completeAppSignIn(PASTED)).resolves.toBe("Signed in to Home Connect.");
+    await expect(h.ctl.completeAppSignIn(PASTED)).resolves.toEqual({ key: "siSignedIn" });
     expect(h.port.signedIn).toBe(1);
     expect(h.port.savedTokens.at(-1)?.mode).toBe("app");
   });
@@ -1302,7 +1648,7 @@ describe("AuthController in the app access (beta)", () => {
     await h.ctl.start();
     await h.ctl.appSignInLink();
     h.port.onSignedIn = () => Promise.reject(new Error("db closed"));
-    await expect(h.ctl.completeAppSignIn(PASTED)).resolves.toBe("Signed in to Home Connect.");
+    await expect(h.ctl.completeAppSignIn(PASTED)).resolves.toEqual({ key: "siSignedIn" });
     await new Promise(resolve => setImmediate(resolve));
     expect(h.logs.some(l => l.level === "debug" && l.msg.includes("db closed"))).toBe(true);
   });
@@ -1323,7 +1669,7 @@ describe("AuthController in the app access (beta)", () => {
   it("says no sign-in link is open without one — after a restart the verifier is gone", async () => {
     const h = harness([], "app");
     await h.ctl.start();
-    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow("no sign-in link is open — request a new one");
+    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow("siNoOpenLink");
     expect(h.calls).toEqual([]);
   });
 
@@ -1332,7 +1678,7 @@ describe("AuthController in the app access (beta)", () => {
     await h.ctl.start();
     await h.ctl.appSignInLink();
     h.clock.t += SIGN_IN_WINDOW_MS;
-    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow("no sign-in link is open — request a new one");
+    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow("siNoOpenLink");
     expect(h.calls).toEqual([]);
     expect(h.port.urls.at(-1)).toBe("");
   });
@@ -1341,31 +1687,35 @@ describe("AuthController in the app access (beta)", () => {
     const h = harness([ok(TOKEN_BODY)], "app");
     await h.ctl.start();
     await h.ctl.appSignInLink();
-    await expect(h.ctl.completeAppSignIn("https://singlekey-id.com/login?foo=1")).rejects.toThrow("carries no code");
-    await expect(h.ctl.completeAppSignIn("https://x/?error=access_denied")).rejects.toThrow("access_denied");
+    await expect(h.ctl.completeAppSignIn("https://singlekey-id.com/login?foo=1")).rejects.toThrow("siNoCode");
+    await expect(h.ctl.completeAppSignIn("https://x/?error=access_denied")).rejects.toMatchObject({
+      text: { key: "siRefused", args: ["access_denied"] },
+    });
     expect(h.calls).toEqual([]);
-    await expect(h.ctl.completeAppSignIn(PASTED)).resolves.toBe("Signed in to Home Connect.");
+    await expect(h.ctl.completeAppSignIn(PASTED)).resolves.toEqual({ key: "siSignedIn" });
   });
 
   it("reports a used code in Home Connect's words, drops the link and stays signed out", async () => {
     const h = harness([fail(400, { error: "invalid_grant", error_description: "code already used" })], "app");
     await h.ctl.start();
     await h.ctl.appSignInLink();
-    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow("invalid_grant (code already used)");
+    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toMatchObject({
+      text: { key: "siRefused", args: ["invalid_grant (code already used)"] },
+    });
     expect(h.port.problems).toEqual(["invalid_grant: code already used"]);
     expect(h.port.urls.at(-1)).toBe("");
     expect(h.ctl.accessToken).toBeUndefined();
     expect(h.port.signedIn).toBe(0);
-    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow("no sign-in link is open");
+    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow("siNoOpenLink");
   });
 
   it("keeps the open link when Home Connect does not answer the exchange", async () => {
     const h = harness([fail(0, { error: "network_error" }), ok(TOKEN_BODY)], "app");
     await h.ctl.start();
     await h.ctl.appSignInLink();
-    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow("did not answer");
+    await expect(h.ctl.completeAppSignIn(PASTED)).rejects.toThrow("siNoAnswer");
     expect(h.port.problems).toEqual([]);
-    await expect(h.ctl.completeAppSignIn(PASTED)).resolves.toBe("Signed in to Home Connect.");
+    await expect(h.ctl.completeAppSignIn(PASTED)).resolves.toEqual({ key: "siSignedIn" });
   });
 
   it("hands on a failure that is no answer of Home Connect as it is, and stays signed out", async () => {
@@ -1386,10 +1736,10 @@ describe("AuthController in the app access (beta)", () => {
       h.ctl.completeAppSignIn(PASTED),
       h.ctl.completeAppSignIn(PASTED),
     ]);
-    expect(first).toEqual({ status: "fulfilled", value: "Signed in to Home Connect." });
+    expect(first).toEqual({ status: "fulfilled", value: { key: "siSignedIn" } });
     expect(second).toMatchObject({
       status: "rejected",
-      reason: { message: "no sign-in link is open — request a new one" },
+      reason: { text: { key: "siNoOpenLink" } },
     });
     expect(h.calls).toHaveLength(1);
     expect(h.port.problems).toEqual([""]);
@@ -1410,7 +1760,7 @@ describe("AuthController in the app access (beta)", () => {
     h.port.refreshToken = "OLD";
     await h.ctl.start();
     const answer = await h.ctl.resetLogin();
-    expect(answer).toBe("Signed out — open the sign-in page to sign in again.");
+    expect(answer).toEqual({ key: "siSignedOut" });
     expect(h.port.cleared).toBe(1);
     expect(h.ctl.accessToken).toBeUndefined();
     expect(h.port.connected.at(-1)).toBe(false);

@@ -41,6 +41,14 @@ export function namedInPart(
   ) as unknown as ioBroker.Translated;
 }
 
+/** A text for the user that is resolved later: who words it knows no language (a unit without the adapter). */
+export interface TextRef {
+  /** The key in admin/i18n/en.json. */
+  key: I18nKey;
+  /** The values for the `%s` placeholders. */
+  args?: (string | number)[];
+}
+
 /**
  * Resolve a key to a text in the system language — for an answer the user reads at once (the connection test), not
  * for an object name.

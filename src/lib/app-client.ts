@@ -11,6 +11,7 @@
  * 75-86`, `auth.py:100-194`). The code is our own.
  */
 import { createHash, randomBytes } from "node:crypto";
+import type { TextRef } from "./i18n";
 
 export const APP_CLIENT_ID = "9B75AC9EC512F36C84256AC47D813E2C1DD0D6520DF774B020E1E6E2EB29B1F3";
 
@@ -38,7 +39,7 @@ export const AUTHORIZE_PATH = "/security/oauth/authorize";
 const HANDED_OVER = ["homeconnect://", "hcalexa://"];
 
 /** The answer when nothing usable was pasted. */
-export const NOTHING_PASTED = "nothing was pasted — paste the address of the page the sign-in ended on";
+export const NOTHING_PASTED: TextRef = { key: "siNothingPasted" };
 
 /** How the pasted address carried the code — for the diagnostics report, never the code itself. */
 export type PastedForm = "parameter" | "handedOver" | "bare";
@@ -145,7 +146,7 @@ function rawQuery(address: string): string {
  * @param pasted what was pasted (unchecked input from the settings panel)
  * @returns the code and the form it came in, or why it was refused
  */
-export function codeFrom(pasted: unknown): { code: string; form: PastedForm } | { refused: string } {
+export function codeFrom(pasted: unknown): { code: string; form: PastedForm } | { refused: TextRef } {
   if (typeof pasted !== "string" || pasted.trim().length === 0) {
     return { refused: NOTHING_PASTED };
   }
@@ -164,10 +165,10 @@ export function codeFrom(pasted: unknown): { code: string; form: PastedForm } | 
   }
   const error = new URLSearchParams(query).get("error");
   if (error !== null) {
-    return { refused: `the sign-in was refused: ${error}` };
+    return { refused: { key: "siRefused", args: [error] } };
   }
   if (text.includes("?") || text.includes("/")) {
-    return { refused: "that address carries no code — paste the address of the page the sign-in ended on" };
+    return { refused: { key: "siNoCode" } };
   }
   return { code: text, form: "bare" };
 }

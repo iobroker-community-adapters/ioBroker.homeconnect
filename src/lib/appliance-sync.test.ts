@@ -12973,6 +12973,50 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       expect(port.objects.get(id ?? "")?.common).toMatchObject({ type: "string", role: "text", write: false });
     });
 
+    /**
+     * The selection list of the recommendation as the database holds it.
+     *
+     * @param port the port
+     * @returns the list
+     */
+    function listOf(port: FakePort): Record<string, string> {
+      const id = [...port.objects.keys()].find(k => k.endsWith(".programs.dryRecommendation")) ?? "";
+      return (port.objects.get(id)?.common as { states?: Record<string, string> } | undefined)?.states ?? {};
+    }
+
+    it("lists a recommended program the appliance does not offer for selection, with its label", async () => {
+      const port = new AppPort();
+      laundry(port);
+      port.fake.dry = "LaundryCare.Dryer.Program.Wool";
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      await flush();
+      const id = [...port.objects.keys()].find(k => k.endsWith(".programs.dryRecommendation")) ?? "";
+      expect(port.states.get(id)).toBe("wool");
+      expect(Object.keys(listOf(port))).toEqual(expect.arrayContaining(["cotton", "synthetic", "wool"]));
+      expect(listOf(port).wool).toMatch(/^Wool/);
+    });
+
+    it("takes a program off the list once it is neither offered nor recommended", async () => {
+      const port = new AppPort();
+      laundry(port);
+      port.fake.dry = "LaundryCare.Dryer.Program.Wool";
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      await flush();
+      port.fake.dry = COTTON;
+      await notify(
+        sync,
+        [{ key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Finished" }],
+        "HA-W",
+      );
+      await flush();
+      expect(Object.keys(listOf(port))).not.toContain("wool");
+      expect(listOf(port).cotton).toBeDefined();
+    });
+
     it("asks for no recommendation when only a missing part of the dryer is read", async () => {
       const port = new AppPort();
       laundry(port);

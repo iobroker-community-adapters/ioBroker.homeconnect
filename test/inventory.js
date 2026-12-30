@@ -95,7 +95,7 @@ async function signInThroughTheApp(harness) {
   const linkOpen = async () => {
     const answer = await ask("appSignInLink", {});
     last = answer?.error ?? "";
-    signedIn = last.startsWith("Already signed in");
+    signedIn = ALREADY_SIGNED_IN.includes(last);
     return signedIn || Boolean(answer?.result);
   };
   if (!(await waitWindow("the app access's sign-in link", 60000, linkOpen, 250))) {
@@ -142,6 +142,12 @@ async function fetchEveryPicture(harness) {
 }
 
 const FIXTURE_DIR = path.join(__dirname, "fixtures", "inventory");
+
+/** The adapter's answer that it is signed in already, in every language it speaks (it answers in the system language). */
+const I18N_DIR = path.join(__dirname, "..", "admin", "i18n");
+const ALREADY_SIGNED_IN = fs
+  .readdirSync(I18N_DIR)
+  .map(file => JSON.parse(fs.readFileSync(path.join(I18N_DIR, file), "utf8")).siAlreadySignedIn);
 
 // What the account services answer in the app access — the same file the fixture hook reads.
 const APP_SERVICES = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "app-services.json"), "utf8"));

@@ -30,7 +30,6 @@ import { EVENTS_PATH, EventStream, type StreamPlace } from "./lib/event-stream";
 import { moveDatapoints, replaceDatapoints, resumeMoves, type MoveResult, type OpenMove } from "./lib/datapoint-move";
 import { errText } from "./lib/err-text";
 import { failStart, SettingsError } from "./lib/start-failure";
-import { removeObject } from "./lib/object-removal";
 import { isRecord } from "./lib/pure-helpers";
 import { looksLikeClientId } from "./lib/sign-in-help";
 import { readDataFile, removeDataFile, setAsideDataFile, writeDataFile } from "./lib/data-file";
@@ -40,9 +39,10 @@ import { categorize, restLogKey } from "./lib/log-dedup";
 import { LogOnce } from "./lib/log-once";
 import { counterparts, countsErrors, countsSeries, fits, limitFor, type LimitedCall } from "./lib/api-limits";
 import { heldPlacesOf, RequestBudget, type CountedWindow, type RequestPlace } from "./lib/request-budget";
-import { ObjectMirror, StateMirror } from "./lib/object-mirror";
+import { coveredBy, KnownObjects } from "./lib/known-objects";
+import { StateMirror } from "./lib/state-mirror";
 import { PendingWork } from "./lib/pending-work";
-import { tName, tText, type I18nKey } from "./lib/i18n";
+import { tName, tText, type I18nKey, type TextRef } from "./lib/i18n";
 import { LogRing } from "./lib/diagnostics/log-ring";
 import { ReportJobs } from "./lib/diagnostics/report-jobs";
 import { HomeConnectReportSource, type LiveAnswer, type ReportHost } from "./lib/diagnostics/report-source";
@@ -300,11 +300,10 @@ class Homeconnect extends utils.Adapter {
    */
   private systemLanguage: string | undefined;
   /**
-   * The own objects as the database holds them, read once in onReady: a write that
-   * would change nothing is left out (tooling round 61 — `extendObject` always
-   * writes and notifies every subscriber).
+   * The own objects as the database holds them, read once in onReady (fleet master): a write that would change nothing
+   * is left out, and overlapping writes of one object follow each other.
    */
-  private objectMirror = new ObjectMirror("");
+  private readonly known = new KnownObjects(this);
   /** The objects without an object type the database held at the start (decision 48). */
   private untypedAtStart: string[] = [];
   /**
@@ -368,7 +367,6 @@ class Homeconnect extends utils.Adapter {
   private startEnded = (): void => undefined;
   /** Whether the instance's file storage has its `meta` object (written with the first picture). */
   private filesReady = false;
-  /** warn-once-per-category dedup for REST failures (keyed on the endpoint kind of the call, category from the status band). */
   /** REST failures: said once per endpoint kind and category, repeats on debug, the return once on info (fleet master). */
   private readonly restLog = new LogOnce({
     debug: message => this.log.debug(message),
@@ -537,8 +535,7 @@ class Homeconnect extends utils.Adapter {
         await this.authCtl.start();
         return;
       }
-      // Pasted from the portal, a Client ID often carries a space or a line break at an end.
-      const clientId = typeof this.config.clientID === "string" ? this.config.clientID.trim() : "";
+      const clientId = this.ownClientId();
       const clientSecret = typeof this.config.clientSecret === "string" ? this.config.clientSecret.trim() : "";
       if (!clientId) {
         throw new SettingsError(
@@ -600,52 +597,42 @@ class Homeconnect extends utils.Adapter {
     });
     // js-controller extends every manifest object itself before onReady; a refresh
     // that matches what it left is not written again.
-    const own = this.objectMirror;
     try {
       let patch = text("authChannel");
-      if (!own.covers("auth", patch)) {
+      if (!coveredBy(patch, this.known.get("auth"))) {
         await this.extendObject("auth", patch);
-        own.wrote("auth", patch);
       }
       patch = text("verificationUrl", "verificationUrlDesc");
-      if (!own.covers("auth.verificationUrl", patch)) {
+      if (!coveredBy(patch, this.known.get("auth.verificationUrl"))) {
         await this.extendObject("auth.verificationUrl", patch);
-        own.wrote("auth.verificationUrl", patch);
       }
       patch = text("signedIn", "signedInDesc");
-      if (!own.covers("auth.signedIn", patch)) {
+      if (!coveredBy(patch, this.known.get("auth.signedIn"))) {
         await this.extendObject("auth.signedIn", patch);
-        own.wrote("auth.signedIn", patch);
       }
       patch = text("lastError", "lastErrorDesc");
-      if (!own.covers("auth.lastError", patch)) {
+      if (!coveredBy(patch, this.known.get("auth.lastError"))) {
         await this.extendObject("auth.lastError", patch);
-        own.wrote("auth.lastError", patch);
       }
       patch = text("channelInfo");
-      if (!own.covers("info", patch)) {
+      if (!coveredBy(patch, this.known.get("info"))) {
         await this.extendObject("info", patch);
-        own.wrote("info", patch);
       }
       patch = text("connection", "connectionDesc");
-      if (!own.covers("info.connection", patch)) {
+      if (!coveredBy(patch, this.known.get("info.connection"))) {
         await this.extendObject("info.connection", patch);
-        own.wrote("info.connection", patch);
       }
       patch = text("devicesTotal", "devicesTotalDesc");
-      if (!own.covers("info.devicesTotal", patch)) {
+      if (!coveredBy(patch, this.known.get("info.devicesTotal"))) {
         await this.extendObject("info.devicesTotal", patch);
-        own.wrote("info.devicesTotal", patch);
       }
       patch = text("devicesOnline", "devicesOnlineDesc");
-      if (!own.covers("info.devicesOnline", patch)) {
+      if (!coveredBy(patch, this.known.get("info.devicesOnline"))) {
         await this.extendObject("info.devicesOnline", patch);
-        own.wrote("info.devicesOnline", patch);
       }
       patch = text("devicesAllOnline", "devicesAllOnlineDesc");
-      if (!own.covers("info.devicesAllOnline", patch)) {
+      if (!coveredBy(patch, this.known.get("info.devicesAllOnline"))) {
         await this.extendObject("info.devicesAllOnline", patch);
-        own.wrote("info.devicesAllOnline", patch);
       }
     } catch (e) {
       // Naming is not worth failing a start over — the adapter works either way.
@@ -658,14 +645,11 @@ class Homeconnect extends utils.Adapter {
    * write can be compared first. Unread (an error), every write goes out as before.
    */
   private async readOwnObjects(): Promise<void> {
-    this.objectMirror = new ObjectMirror(this.namespace);
     try {
-      const list = await this.getObjectListAsync({
-        startkey: `${this.namespace}.`,
-        endkey: `${this.namespace}.\u9999`,
-      });
-      this.objectMirror.load(list.rows);
-      this.untypedAtStart = this.objectMirror.untyped();
+      await this.known.load();
+      this.untypedAtStart = this.known
+        .ids()
+        .filter(id => typeof (this.known.get(id) as { type?: unknown }).type !== "string");
     } catch (e) {
       this.log.debug(`Could not read the own objects — every object write goes out: ${errText(e)}`);
     }
@@ -791,6 +775,28 @@ class Homeconnect extends utils.Adapter {
   }
 
   /**
+   * The full id of an own object.
+   *
+   * @param id a relative or full id
+   * @returns the id with the namespace in front
+   */
+  private fullId(id: string): string {
+    return id.startsWith(`${this.namespace}.`) ? id : `${this.namespace}.${id}`;
+  }
+
+  /**
+   * Whether an own state is read-only (`common.write === false`) — only the adapter writes it, so its value is
+   * compared in memory ({@link StateMirror}); a state that is not known counts as writable.
+   *
+   * @param id a relative or full id
+   * @returns true for a known read-only state
+   */
+  private readOnly(id: string): boolean {
+    const obj = this.known.get(id) as { type?: unknown; common?: { write?: unknown } } | undefined;
+    return obj?.type === "state" && obj.common?.write === false;
+  }
+
+  /**
    * Read one of the own states: a read-only one from what the start-up read and the adapter's own writes hold (the
    * adapter is its only writer — one bulk read at the start, never one by one), a writable one from the database,
    * where a user's write may stand.
@@ -799,8 +805,8 @@ class Homeconnect extends utils.Adapter {
    * @returns the state, or null when there is none
    */
   private async readState(id: string): Promise<ioBroker.State | null | undefined> {
-    if (this.objectMirror.readOnly(id)) {
-      const held = this.stateMirror.held(this.objectMirror.fullId(id));
+    if (this.readOnly(id)) {
+      const held = this.stateMirror.held(this.fullId(id));
       if (held !== undefined) {
         return held as ioBroker.State | null;
       }
@@ -840,9 +846,9 @@ class Homeconnect extends utils.Adapter {
    * @returns what the write returned, or undefined when nothing was written
    */
   private setStateIfChanged(id: string, state: ioBroker.SettableState): Promise<unknown> {
-    const full = this.objectMirror.fullId(id);
+    const full = this.fullId(id);
     return this.inTurn(full, async () => {
-      if (!this.objectMirror.readOnly(id)) {
+      if (!this.readOnly(id)) {
         const result = await this.setStateChangedAsync(id, state);
         this.stateMirror.remember(full, state);
         return result;
@@ -864,7 +870,7 @@ class Homeconnect extends utils.Adapter {
    * @returns what the write returned
    */
   private setStateRemembered(id: string, state: ioBroker.SettableState): Promise<unknown> {
-    const full = this.objectMirror.fullId(id);
+    const full = this.fullId(id);
     return this.inTurn(full, async () => {
       const result = await this.setState(id, state);
       this.stateMirror.remember(full, state);
@@ -873,36 +879,23 @@ class Homeconnect extends utils.Adapter {
   }
 
   /**
-   * `extendObject` for ApplianceSync: left out when it would change nothing.
-   *
-   * @param id the namespace-relative id
-   * @param patch what to merge into the object
-   * @returns what extendObject returned, or undefined when nothing was written
-   */
-  private async extendChangedObject(id: string, patch: ioBroker.PartialObject): Promise<unknown> {
-    if (this.objectMirror.covers(id, patch)) {
-      return undefined;
-    }
-    const result = await this.extendObject(id, patch);
-    this.objectMirror.wrote(id, patch);
-    return result;
-  }
-
-  /**
    * Remove an own object the adapter no longer provides — through the fleet master, which reads the user's two
-   * deletion options — and forget exactly what it deleted: a datapoint with a recording the user keeps stays known.
+   * deletion options — and forget the values of what it deleted: a datapoint with a recording the user keeps stays.
+   * What the start-up read did not bring (it failed) is forgotten too, else the value of a datapoint made anew under
+   * the same id counted as written.
    *
    * @param id a relative or full id
    * @param recursive whether everything below it goes as well
    * @returns how many objects were deleted
    */
   private async removeOwn(id: string, recursive: boolean): Promise<number> {
-    const { removed } = await removeObject(this, id, { recursive });
-    for (const full of removed) {
-      this.objectMirror.forget(full);
-      this.stateMirror.forget(full, false);
-    }
-    return removed.length;
+    const held = [this.fullId(id), ...(recursive ? this.known.ids(id) : [])].filter(
+      full => this.known.get(full) !== undefined,
+    );
+    await this.known.remove(id, { recursive });
+    const gone = (full: string): boolean => this.known.get(full) === undefined;
+    this.stateMirror.forget(this.fullId(id), recursive, full => !gone(full));
+    return held.filter(gone).length;
   }
 
   /** Build the port ApplianceSync talks to the adapter through. */
@@ -913,7 +906,7 @@ class Homeconnect extends utils.Adapter {
       namespace: this.namespace,
       log: this.log,
       language: this.systemLanguage,
-      extendObject: (id, obj) => unlessClosed(id, () => this.extendChangedObject(id, obj)),
+      extendObject: (id, obj) => unlessClosed(id, () => this.known.extend(id, obj)),
       setState: (id, state) => unlessClosed(id, () => this.setStateRemembered(id, state)),
       setStateChanged: (id, state) => unlessClosed(id, () => this.setStateIfChanged(id, state)),
       getState: id => this.readState(id),
@@ -925,7 +918,7 @@ class Homeconnect extends utils.Adapter {
       },
       delState: async id => {
         await unlessClosed(id, () => this.delStateAsync(id));
-        this.stateMirror.forget(this.objectMirror.fullId(id), false);
+        this.stateMirror.forget(this.fullId(id), false);
       },
       delObjectRecursive: async id => {
         if (this.holdsOpenMove(id)) {
@@ -936,13 +929,13 @@ class Homeconnect extends utils.Adapter {
       },
       getForeignObjects: (pattern, type) => this.getForeignObjectsAsync(pattern, type),
       getAdapterObjects: () => this.getAdapterObjectsAsync(),
-      setForeignObject: (id, obj) => unlessClosed(id, () => this.writeWholeObject(id, obj)),
+      setForeignObject: (id, obj) => unlessClosed(id, () => this.known.replace(id, obj)),
       getAliases: () => this.getForeignObjectsAsync("alias.*", "state"),
       getEnums: async () => (await this.getForeignObjectsAsync("enum.*", "enum")) ?? {},
       moveDatapoints: (from, to, options) => this.moveOwn(from, to, options?.fill === true),
       replaceDatapoints: (from, successors) =>
-        replaceDatapoints(this, this.objectMirror.fullId(from), oldId => successors.get(oldId) ?? [], errText, {
-          write: (id, obj) => this.writeWholeObject(id, obj),
+        replaceDatapoints(this, this.fullId(from), oldId => successors.get(oldId) ?? [], errText, {
+          write: (id, obj) => this.known.replace(id, obj),
           remove: root => this.removeOwn(root, true),
         }),
       openMove: id => this.openMove(id),
@@ -991,17 +984,6 @@ class Homeconnect extends utils.Adapter {
   }
 
   /**
-   * Write an own object whole and hold it. Never for a room or an alias: only the adapter's own objects are held.
-   *
-   * @param id the full id
-   * @param obj the object
-   */
-  private async writeWholeObject(id: string, obj: ioBroker.SettableObject): Promise<void> {
-    await this.setForeignObject(id, obj);
-    this.objectMirror.replaced(id, obj);
-  }
-
-  /**
    * Move an own datapoint or tree through the fleet's building block, and hold what it wrote and deleted. A plain move
    * that fails leaves the beginning of a tree at the target: nothing more is written there until the next start goes on.
    * A target that is filled was the adapter's own before, so it is written as ever.
@@ -1012,15 +994,14 @@ class Homeconnect extends utils.Adapter {
    * @returns what was carried over, or that nothing moved
    */
   private async moveOwn(from: string, to: string, fill: boolean): Promise<MoveResult> {
-    const [oldId, newId] = [this.objectMirror.fullId(from), this.objectMirror.fullId(to)];
+    const [oldId, newId] = [this.fullId(from), this.fullId(to)];
     try {
       const result = await moveDatapoints(this, oldId, newId, errText, {
         fill,
-        write: (id, obj) => this.writeWholeObject(id, obj),
+        write: (id, obj) => this.known.replace(id, obj),
         remove: async ids => {
           for (const id of ids) {
-            await this.delForeignObjectAsync(id);
-            this.objectMirror.forget(id);
+            await this.known.deleteMoved(id);
             this.stateMirror.forget(id, false);
           }
         },
@@ -1048,7 +1029,7 @@ class Homeconnect extends utils.Adapter {
    * @returns `"source"` while its datapoints still live under it, `"closed"` where nothing is written in this run
    */
   private openMove(id: string): "source" | "closed" | undefined {
-    const full = this.objectMirror.fullId(id);
+    const full = this.fullId(id);
     let root = "";
     let found: "source" | "closed" | undefined;
     for (const { atOldId, ids } of this.openMoves) {
@@ -1070,7 +1051,7 @@ class Homeconnect extends utils.Adapter {
    * @returns true when the id lies under one of its ids or above it
    */
   private holdsOpenMove(id: string): boolean {
-    const full = this.objectMirror.fullId(id);
+    const full = this.fullId(id);
     return (
       this.openMove(full) !== undefined ||
       this.openMoves.some(({ ids }) => ids.some(open => open.startsWith(`${full}.`)))
@@ -1087,6 +1068,17 @@ class Homeconnect extends utils.Adapter {
     return this.config.accessMode === "app" ? "app" : "api";
   }
 
+  /**
+   * The Client ID the user entered (developer access). Pasted from the portal it often carries a space or a line break
+   * at an end.
+   *
+   * @returns the id, "" when none is set
+   */
+  private ownClientId(): string {
+    const clientId = typeof this.config.clientID === "string" ? this.config.clientID.trim() : "";
+    return clientId;
+  }
+
   /** Build the port the AuthController drives the sign-in lifecycle through. */
   private makeAuthPort(): AuthPort {
     return {
@@ -1094,7 +1086,7 @@ class Homeconnect extends utils.Adapter {
       loadRefreshToken: () => this.loadRefreshToken(),
       saveToken: token => Promise.resolve().then(() => this.saveToken(token)),
       setVerificationUrl: async url => {
-        await this.setStateRemembered("auth.verificationUrl", { val: url, ack: true });
+        await this.setStateIfChanged("auth.verificationUrl", { val: url, ack: true });
       },
       setConnected: async connected => {
         // A sign-in that ends during a stop turns nothing green any more.
@@ -1123,7 +1115,7 @@ class Homeconnect extends utils.Adapter {
    * in memory.
    */
   private async moveSessionToFile(): Promise<void> {
-    const held = this.stateMirror.held(this.objectMirror.fullId(SESSION_STATE))?.val;
+    const held = this.stateMirror.held(this.fullId(SESSION_STATE))?.val;
     const session = typeof held === "string" ? held : "";
     if (session.length > 0 && this.storedSession() === undefined) {
       try {
@@ -1136,7 +1128,7 @@ class Homeconnect extends utils.Adapter {
         return;
       }
     }
-    if (this.objectMirror.has(SESSION_STATE)) {
+    if (this.known.get(SESSION_STATE) !== undefined) {
       await this.removeOwn(SESSION_STATE, false);
     }
   }
@@ -1613,34 +1605,35 @@ class Homeconnect extends utils.Adapter {
    * @returns `{ result }` or `{ error }` (the admin's sendTo contract)
    */
   private async answerSignIn(command: string, message: unknown): Promise<{ result: string } | { error: string }> {
+    const inWords = (text: TextRef): string => tText(text.key, ...(text.args ?? []));
     const authCtl = this.authCtl;
     if (!authCtl) {
       if (this.accessMode() === "app") {
-        return { error: "The sign-in did not start — look at the adapter's log." };
+        return { error: tText("siNotStarted") };
       }
       return command === "appSignInLink" || command === "appSignInComplete"
-        ? { error: "The instance runs with the developer access — save the settings first." }
+        ? { error: tText("siDeveloperAccess") }
         : { error: tText("ctNoClientId") };
     }
     try {
       switch (command) {
         case "resetLogin":
-          return { result: await authCtl.resetLogin() };
+          return { result: inWords(await authCtl.resetLogin()) };
         case "appSignInLink":
           return { result: await authCtl.appSignInLink() };
         case "appSignInComplete": {
           const address = isRecord(message) ? message.address : undefined;
           if (typeof address !== "string") {
-            return { error: NOTHING_PASTED };
+            return { error: inWords(NOTHING_PASTED) };
           }
-          return { result: await authCtl.completeAppSignIn(address) };
+          return { result: inWords(await authCtl.completeAppSignIn(address)) };
         }
         default:
-          return { result: await authCtl.requestSignIn() };
+          return { result: inWords(await authCtl.requestSignIn()) };
       }
     } catch (e) {
       if (e instanceof AppSignInError) {
-        return { error: errText(e) };
+        return { error: inWords(e.text) };
       }
       throw e;
     }
@@ -1658,7 +1651,7 @@ class Homeconnect extends utils.Adapter {
    */
   private async checkConnection(): Promise<{ result: string } | { error: string }> {
     const app = this.accessMode() === "app";
-    if (!app && (typeof this.config.clientID !== "string" || this.config.clientID.trim().length === 0)) {
+    if (!app && !this.ownClientId()) {
       return { error: tText("ctNoClientId") };
     }
     if (!this.authCtl?.accessToken) {
@@ -1793,8 +1786,8 @@ class Homeconnect extends utils.Adapter {
         })),
       config: () => ({
         accessMode: this.accessMode(),
-        clientIdSet: typeof this.config.clientID === "string" && this.config.clientID.trim().length > 0,
-        clientIdForm: looksLikeClientId(String(this.config.clientID ?? "").trim()),
+        clientIdSet: this.ownClientId().length > 0,
+        clientIdForm: looksLikeClientId(this.ownClientId()),
         clientSecretSet: typeof this.config.clientSecret === "string" && this.config.clientSecret.length > 0,
       }),
       adapterState: () => {
@@ -1813,7 +1806,7 @@ class Homeconnect extends utils.Adapter {
           limitPlaceFreesInS: this.longHoldUntil > now ? Math.ceil((this.longHoldUntil - now) / 1000) : 0,
           errorStreak: this.errorSeries(now).held,
           lastReconnectSync: this.lastReconnectSync > 0 ? new Date(this.lastReconnectSync).toISOString() : undefined,
-          signInLastError: this.stateMirror.held(this.objectMirror.fullId("auth.lastError"))?.val,
+          signInLastError: this.stateMirror.held(this.fullId("auth.lastError"))?.val,
           // kind and times of the token, never a token; how the last pasted address carried its code, never the code
           token: this.authCtl?.tokenInfo(),
           pastedForm: this.authCtl?.lastPastedForm,
@@ -1822,7 +1815,7 @@ class Homeconnect extends utils.Adapter {
       applianceState: id => this.sync?.reportState(id) ?? {},
       secrets: () => {
         // the mirror holds the own states by full id
-        const link = this.stateMirror.held(this.objectMirror.fullId("auth.verificationUrl"))?.val;
+        const link = this.stateMirror.held(this.fullId("auth.verificationUrl"))?.val;
         const userCode = typeof link === "string" ? /[?&](?:user_)?code=([^&]+)/.exec(link)?.[1] : undefined;
         return [
           this.authCtl?.accessToken ?? "",
@@ -2097,6 +2090,7 @@ class Homeconnect extends utils.Adapter {
     }
     return (await this.authCtl?.refreshNow()) ? this.authCtl?.accessToken : undefined;
   }
+
   /**
    * GET one address of the account services with the app access's token — a 401 is retried once when the token changed
    * on the way, never with a refresh of its own. Each request waits for its place in the services' own window

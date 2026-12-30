@@ -76,6 +76,23 @@ function featureNumber(written: string): number | undefined {
 }
 
 /**
+ * The key each feature number of a mapping stands for.
+ *
+ * @param mapping the text of `…_FeatureMapping.xml`
+ * @returns feature number → key
+ */
+function mappedKeys(mapping: string): Map<number, string> {
+  const keys = new Map<number, string>();
+  for (const match of mapping.matchAll(/<feature\b[^>]*\brefUID="([^"]+)"[^>]*>([^<]+)<\/feature>/g)) {
+    const uid = featureNumber(match[1]);
+    if (uid !== undefined) {
+      keys.set(uid, match[2].trim());
+    }
+  }
+  return keys;
+}
+
+/**
  * The keys of the events a description lists, in its order. An event the mapping does not name, or whose name is no
  * event key, is left out: there is nothing to call it.
  *
@@ -84,13 +101,7 @@ function featureNumber(written: string): number | undefined {
  * @returns the event keys
  */
 export function eventKeysOf(mapping: string, description: string): string[] {
-  const keys = new Map<number, string>();
-  for (const match of mapping.matchAll(/<feature\b[^>]*\brefUID="([^"]+)"[^>]*>([^<]+)<\/feature>/g)) {
-    const uid = featureNumber(match[1]);
-    if (uid !== undefined) {
-      keys.set(uid, match[2].trim());
-    }
-  }
+  const keys = mappedKeys(mapping);
   const out: string[] = [];
   for (const match of description.matchAll(/<(?:[\w-]+:)?event\b[^>]*?\buid="([^"]+)"/g)) {
     const uid = featureNumber(match[1]);
@@ -174,13 +185,7 @@ export function announcedEventKeys(described: readonly string[], type?: string):
  * @returns the keys
  */
 export function featureKeysOf(mapping: string, description: string): Set<string> {
-  const keys = new Map<number, string>();
-  for (const match of mapping.matchAll(/<feature\b[^>]*\brefUID="([^"]+)"[^>]*>([^<]+)<\/feature>/g)) {
-    const uid = featureNumber(match[1]);
-    if (uid !== undefined) {
-      keys.set(uid, match[2].trim());
-    }
-  }
+  const keys = mappedKeys(mapping);
   const out = new Set<string>();
   for (const match of description.matchAll(/<[\w:-]+\b[^>]*?\buid="([^"]+)"/g)) {
     const uid = featureNumber(match[1]);
@@ -223,14 +228,4 @@ export function readDescription(zip: Uint8Array): ApplianceDescription | undefin
     events: eventKeysOf(mappingText, descriptionText),
     keys: featureKeysOf(mappingText, descriptionText),
   };
-}
-
-/**
- * The keys of the events an appliance's description archive lists.
- *
- * @param zip the archive as the account sent it
- * @returns the event keys, or undefined when the archive lacks one of its two files or cannot be read
- */
-export function describedEvents(zip: Uint8Array): string[] | undefined {
-  return readDescription(zip)?.events;
 }
