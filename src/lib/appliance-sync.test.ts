@@ -2282,10 +2282,10 @@ describe("ApplianceSync object churn", () => {
     port.getResponses.set(`${base}/programs/available/P.Wool`, {
       options: [{ key: "LaundryCare.Washer.Option.Temperature", type: "Int", constraints: { min: 0, max: 60 } }],
     });
-    await sync.activateProgramOptions("washer", "HA-1", "P.Cotton");
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", "P.Cotton");
     expect(port.objects.has("washer.options.spinSpeed")).toBe(true);
 
-    await sync.activateProgramOptions("washer", "HA-1", "P.Wool");
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", "P.Wool");
     // The tree holds the union of all programs; which options the SELECTED
     // program accepts is the write gate's business, not the object tree's.
     expect(port.deleted).not.toContain("washer.options.spinSpeed");
@@ -2302,7 +2302,7 @@ describe("ApplianceSync object churn", () => {
         { key: "Cooking.Oven.Option.SetpointTemperature", type: "Int", constraints: { min: 30, max: 300 } },
       ],
     });
-    await sync.activateProgramOptions("oven", "HA-1", "P.Bake");
+    await sync.programOptions.activateProgramOptions("oven", "HA-1", "P.Bake");
     expect(port.objects.has("oven.options.setpointTemperature")).toBe(true);
     expect([...port.objects.keys()].filter(id => /bluetooth/i.test(id))).toEqual([]);
   });
@@ -2326,8 +2326,8 @@ describe("ApplianceSync object churn", () => {
     port.getResponses.set(`${base}/programs/available/P.Wool`, {
       options: [{ key: "LaundryCare.Washer.Option.Temperature", type: "Int" }],
     });
-    await sync.activateProgramOptions("washer", "HA-1", "P.Cotton");
-    await sync.activateProgramOptions("washer", "HA-1", "P.Wool");
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", "P.Cotton");
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", "P.Wool");
     // spinSpeed still EXISTS (union) but belongs to the previous program only —
     // writing it now would just produce a server-side error, so it is not sent.
     await sync.handleWrite(`${NS}.washer.options.spinSpeed`, 800);
@@ -2342,10 +2342,10 @@ describe("ApplianceSync object churn", () => {
     const base = "/api/homeappliances/HA-1";
     port.getResponses.set(`${base}/programs/available/P.Cotton`, { options: [] });
     port.getResponses.set(`${base}/programs/available/P.Wool`, { options: [] });
-    await sync.activateProgramOptions("washer", "HA-1", "P.Cotton");
-    await sync.activateProgramOptions("washer", "HA-1", "P.Wool");
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", "P.Cotton");
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", "P.Wool");
     port.getCalls.length = 0;
-    await sync.activateProgramOptions("washer", "HA-1", "P.Cotton");
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", "P.Cotton");
     expect(port.getCalls).toHaveLength(0);
   });
 });
@@ -2848,7 +2848,7 @@ describe("ApplianceSync failure paths", () => {
     appliance(port, "HA-1", "Oven", { status: [{ value: 1 }, { key: 42, value: 2 }] });
     port.getResponses.set("/api/homeappliances/HA-1/programs/available/P.X", { options: [{ type: "Int" }] });
     await sync.syncAppliances();
-    await sync.activateProgramOptions("oven-1", "HA-1", "P.X");
+    await sync.programOptions.activateProgramOptions("oven-1", "HA-1", "P.X");
     expect([...port.objects.keys()].filter(k => k.startsWith("oven-1.status."))).toEqual([]);
     expect([...port.objects.keys()].filter(k => k.startsWith("oven-1.options."))).toEqual([]);
   });
@@ -2858,11 +2858,11 @@ describe("ApplianceSync failure paths", () => {
     const sync = new ApplianceSync(port);
     const base = "/api/homeappliances/HA-1";
     // First activation: the definition fetch fails (no response configured).
-    await sync.activateProgramOptions("w", "HA-1", "P.A");
+    await sync.programOptions.activateProgramOptions("w", "HA-1", "P.A");
     expect(port.objects.has("w.options.one")).toBe(false);
     // The endpoint recovers → the next activation fetches and creates the option.
     port.getResponses.set(`${base}/programs/available/P.A`, { options: [{ key: "X.Option.One", type: "Int" }] });
-    await sync.activateProgramOptions("w", "HA-1", "P.A");
+    await sync.programOptions.activateProgramOptions("w", "HA-1", "P.A");
     expect(port.objects.has("w.options.one")).toBe(true);
   });
 
@@ -3228,7 +3228,7 @@ describe("ApplianceSync definition cache across restarts", () => {
     };
     const sync = new ApplianceSync(port);
     await sync.primeFromObjects();
-    await sync.activateProgramOptions("washer", "HA-1", "LaundryCare.Washer.Program.Cotton");
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", "LaundryCare.Washer.Program.Cotton");
     // No definition request — the persisted cache answers.
     expect(port.getCalls).toHaveLength(0);
   });
@@ -3260,7 +3260,7 @@ describe("ApplianceSync definition cache across restarts", () => {
     });
     const sync = new ApplianceSync(port);
     await sync.primeFromObjects();
-    await sync.activateProgramOptions("washer", "HA-1", "P.A");
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", "P.A");
     expect(port.getCalls).toHaveLength(1);
     // No clearing is needed: a record written over the old list replaces it in the merge.
     const stored = (port.objects.get("washer")?.native as { programOptions: Record<string, unknown> }).programOptions;
@@ -3272,7 +3272,7 @@ describe("ApplianceSync definition cache across restarts", () => {
     });
     expect(port.objects.get("washer")?.native).toMatchObject({ haId: "HA-1" });
     // The write gate stays armed on the same option id.
-    await sync.activateProgramOptions("washer", "HA-1", "P.A");
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", "P.A");
     expect(port.getCalls).toHaveLength(1);
   });
 
@@ -3283,7 +3283,7 @@ describe("ApplianceSync definition cache across restarts", () => {
     port.getResponses.set("/api/homeappliances/HA-1/programs/available/P.A", {
       options: [{ key: "X.Option.One", type: "Int" }],
     });
-    await sync.activateProgramOptions("washer", "HA-1", "P.A");
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", "P.A");
     const device = port.objects.get("washer");
     expect((device?.native as { programOptions: Record<string, unknown> }).programOptions).toEqual({
       "P.A": { ids: ["one"], keys: { one: "X.Option.One" }, v: 7, off: false, sel: true, ownStart: false },
@@ -3353,7 +3353,7 @@ describe("ApplianceSync definition read while the appliance was off (2026-12-15)
   it("asks nothing again while the appliance stays off", async () => {
     const { port, sync } = await offWasher();
     await sync.syncAppliances();
-    await sync.activateProgramOptions("wt-1", "HA-1", "P.A");
+    await sync.programOptions.activateProgramOptions("wt-1", "HA-1", "P.A");
     expect(defReads(port)).toBe(1);
   });
 
@@ -3507,17 +3507,17 @@ describe("ApplianceSync option a program only reports", () => {
       const sync = new ApplianceSync(port);
       await sync.primeFromObjects();
       for (const program of order) {
-        await sync.activateProgramOptions("w", "HA-1", program);
+        await sync.programOptions.activateProgramOptions("w", "HA-1", program);
       }
       // One program reports the option, another lets it be set: the datapoint offers it as a control.
       expect(port.objects.get("w.options.speed")?.common).toMatchObject({ write: true, role: "level" });
 
       // Under the program that only reports it, a write is not sent.
-      await sync.activateProgramOptions("w", "HA-1", "P.Reads");
+      await sync.programOptions.activateProgramOptions("w", "HA-1", "P.Reads");
       await sync.handleWrite(`${NS}.w.options.speed`, 3);
       expect(port.writes).toEqual([]);
       // Under the program that lets it be set, it goes out.
-      await sync.activateProgramOptions("w", "HA-1", "P.Sets");
+      await sync.programOptions.activateProgramOptions("w", "HA-1", "P.Sets");
       await sync.handleWrite(`${NS}.w.options.speed`, 3);
       expect(port.writes).toHaveLength(1);
     });
@@ -3528,7 +3528,7 @@ describe("ApplianceSync option a program only reports", () => {
     port.objects.set("w", { type: "device", common: {}, native: { haId: "HA-1" } });
     port.getResponses.set(`${base}/programs/available/P.Reads`, READS);
     const sync = new ApplianceSync(port);
-    await sync.activateProgramOptions("w", "HA-1", "P.Reads");
+    await sync.programOptions.activateProgramOptions("w", "HA-1", "P.Reads");
     const cache = (port.objects.get("w")?.native as { programOptions: Record<string, { ids: string[] }> })
       .programOptions;
     expect(cache["P.Reads"].ids).toEqual([]);
@@ -3742,10 +3742,10 @@ describe("ApplianceSync definition-cache robustness", () => {
     // A record that carries neither an options list nor the program key — a shape
     // we do not understand must be retried, not remembered as an empty program.
     port.getResponses.set(`${base}/programs/available/P.A`, { unexpected: true });
-    await sync.activateProgramOptions("w", "HA-1", "P.A");
+    await sync.programOptions.activateProgramOptions("w", "HA-1", "P.A");
     // The endpoint recovers → the option appears (a cached failure would block this).
     port.getResponses.set(`${base}/programs/available/P.A`, { options: [{ key: "X.Option.One", type: "Int" }] });
-    await sync.activateProgramOptions("w", "HA-1", "P.A");
+    await sync.programOptions.activateProgramOptions("w", "HA-1", "P.A");
     expect(port.objects.has("w.options.one")).toBe(true);
   });
 
@@ -3754,9 +3754,9 @@ describe("ApplianceSync definition-cache robustness", () => {
     const sync = new ApplianceSync(port);
     const base = "/api/homeappliances/HA-1";
     port.getResponses.set(`${base}/programs/available/P.A`, { key: "P.A" });
-    await sync.activateProgramOptions("w", "HA-1", "P.A");
+    await sync.programOptions.activateProgramOptions("w", "HA-1", "P.A");
     port.getCalls.length = 0;
-    await sync.activateProgramOptions("w", "HA-1", "P.A");
+    await sync.programOptions.activateProgramOptions("w", "HA-1", "P.A");
     expect(port.getCalls).toHaveLength(0);
   });
 });
@@ -3916,10 +3916,10 @@ describe("ApplianceSync programs the API does not describe", () => {
     const sync = new ApplianceSync(port);
     port.sync = sync;
     port.unsupportedPaths.add(auto30);
-    await sync.activateProgramOptions("w", "HA-1", "LaundryCare.WasherDryer.Program.Auto30");
+    await sync.programOptions.activateProgramOptions("w", "HA-1", "LaundryCare.WasherDryer.Program.Auto30");
     port.getResponses.set(`${base}/programs/available/P.Cotton`, { key: "P.Cotton", options: [] });
-    await sync.activateProgramOptions("w", "HA-1", "P.Cotton");
-    await sync.activateProgramOptions("w", "HA-1", "LaundryCare.WasherDryer.Program.Auto30");
+    await sync.programOptions.activateProgramOptions("w", "HA-1", "P.Cotton");
+    await sync.programOptions.activateProgramOptions("w", "HA-1", "LaundryCare.WasherDryer.Program.Auto30");
     expect(port.getCalls.filter(p => p === auto30)).toHaveLength(1);
   });
 
@@ -7546,7 +7546,7 @@ describe("findings of the 2026-09-24 audit — sync edges", () => {
       }
     };
     port.extendCalls.length = 0;
-    await sync.activateProgramOptions("spueler", "HA-1", programKey);
+    await sync.programOptions.activateProgramOptions("spueler", "HA-1", programKey);
     expect(port.extendCalls).toEqual([]);
   });
 
@@ -8030,7 +8030,7 @@ describe("findings of the 2026-09-24 audit — rules the needle run showed untes
         sync.stop();
       }
     };
-    await sync.activateProgramOptions("spueler", "HA-1", programKey);
+    await sync.programOptions.activateProgramOptions("spueler", "HA-1", programKey);
     expect([...port.states.keys()].filter(k => k.includes(".options."))).toEqual([]);
   });
 
@@ -9712,7 +9712,10 @@ describe("decoded program records (decision 40)", () => {
     // Every Map and Set of the sync, with the keys that belong to this appliance.
     const traces = (): Record<string, unknown[]> => {
       const found: Record<string, unknown[]> = {};
-      for (const [field, v] of Object.entries(sync as unknown as Record<string, unknown>)) {
+      const own = Object.entries(sync as unknown as Record<string, unknown>);
+      const parts = own.filter(([name, v]) => name !== "port" && typeof v === "object" && v !== null && "host" in v);
+      expect(parts).toHaveLength(12);
+      for (const [field, v] of [...own, ...parts.flatMap(([, part]) => Object.entries(part as object))]) {
         if (!(v instanceof Map) && !(v instanceof Set)) {
           continue;
         }
@@ -11506,7 +11509,7 @@ describe("run values the cloud delivers as options (decision 49)", () => {
     };
     const sync = new ApplianceSync(port);
     await sync.primeFromObjects();
-    await sync.activateProgramOptions("washer", "HA-1", COTTON);
+    await sync.programOptions.activateProgramOptions("washer", "HA-1", COTTON);
     await sync.handleWrite(`${NS}.washer.options.remainingProgramTime`, 10);
     expect(port.writes).toHaveLength(0);
   });
@@ -15019,7 +15022,7 @@ describe("ApplianceSync: what a list, a name and a first value may overwrite", (
         { key: "X.Option.Two", type: "Int", constraints: { default: 5 } },
       ],
     });
-    await sync.activateProgramOptions("w", "HA-1", "P.A");
+    await sync.programOptions.activateProgramOptions("w", "HA-1", "P.A");
     expect(port.objects.has("w.options.one")).toBe(true);
     expect(port.stateWrites).toEqual([{ id: "w.options.two", val: 5 }]);
   });

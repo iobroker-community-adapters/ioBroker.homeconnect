@@ -381,7 +381,10 @@ function internalOf(adapter: ioBroker.Adapter): {
   authCtl: FakeAuthCtl | undefined;
   eventStream: FakeStream | undefined;
   sync: FakeSync | undefined;
-  blockedUntil: Map<string, number>;
+  gate: { blockedUntil: Map<string, number> };
+  rest: object;
+  report: object;
+  login: object;
   objects: Map<string, Record<string, unknown>>;
   foreign: Map<string, Record<string, unknown>>;
   states: Map<string, { val: unknown; ack: boolean }>;
@@ -398,7 +401,7 @@ function internalOf(adapter: ioBroker.Adapter): {
   makeEventStream: unknown;
   setTimeout: ReturnType<typeof vi.fn>;
   clearTimeout: ReturnType<typeof vi.fn>;
-  resyncTimer: unknown;
+  live: { resyncTimer: unknown };
   subscribeStatesAsync: ReturnType<typeof vi.fn>;
   getObjectAsync: ReturnType<typeof vi.fn>;
   extendObject: ReturnType<typeof vi.fn>;
@@ -410,7 +413,7 @@ function internalOf(adapter: ioBroker.Adapter): {
   getStateAsync: ReturnType<typeof vi.fn>;
   setState: ReturnType<typeof vi.fn>;
   setStateChangedAsync: ReturnType<typeof vi.fn>;
-  readOwnObjects(): Promise<void>;
+  tree: { readOwnObjects(): Promise<void> };
   refreshManifestObjects(): Promise<void>;
 } {
   return adapter as never;
@@ -1620,7 +1623,9 @@ describe("Homeconnect rate limiting", () => {
     await read;
     expect(slot.place()).toBe("waiting");
     // The place it had goes back: nothing went out with it.
-    const host = (ctx.i as unknown as { reportHost(): { adapterState(): Record<string, unknown> } }).reportHost();
+    const host = (
+      ctx.i.report as unknown as { reportHost(): { adapterState(): Record<string, unknown> } }
+    ).reportHost();
     expect(host.adapterState().requestsLastMinute).toBe(1);
     await vi.advanceTimersByTimeAsync(45_000);
     expect(slot.place()).not.toBe("waiting");
@@ -1646,7 +1651,7 @@ describe("Homeconnect rate limiting", () => {
     "the connection test": (ctx: Ctx) => ctx.i.checkConnection(),
     "a read": (ctx: Ctx) => ctx.i.apiGet("/api/r"),
     "the report": (ctx: Ctx) =>
-      (ctx.i as unknown as { readRaw(path: string): Promise<unknown> }).readRaw("/api/homeappliances/HA/status"),
+      (ctx.i.rest as unknown as { readRaw(path: string): Promise<unknown> }).readRaw("/api/homeappliances/HA/status"),
   };
   /** How many requests went to the transport, the connects of the event stream among them. */
   const wentOut = (): number =>
@@ -2382,7 +2387,7 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
      */
     const refresh = (ctx: Ctx): Promise<{ status: number; body: unknown }> =>
       (
-        ctx.i as unknown as {
+        ctx.i.rest as unknown as {
           sendForm(path: string, form: Record<string, string>): Promise<{ status: number; body: unknown }>;
         }
       ).sendForm("/security/oauth/token", { grant_type: "refresh_token" });
@@ -2499,7 +2504,9 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
       await expect(answer).resolves.toMatchObject({ status: 200 });
       expect(httpMock.postForm).toHaveBeenCalledTimes(1);
       expect(warnings(ctx)).toEqual([]);
-      const host = (ctx.i as unknown as { reportHost(): { adapterState(): Record<string, unknown> } }).reportHost();
+      const host = (
+        ctx.i.report as unknown as { reportHost(): { adapterState(): Record<string, unknown> } }
+      ).reportHost();
       // api-docs: "Every HTTPS request to the Home Connect REST API counts toward the daily limit" — the token endpoint
       // has its own quota (src/lib/api-limits.json)
       expect(host.adapterState()).toMatchObject({ requestsLastDay: 1000 });
@@ -2509,7 +2516,7 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
       const ctx = setup();
       await ctx.i.onReady();
       httpMock.postForm.mockClear();
-      ctx.i.blockedUntil.set(API, Date.now() + 5 * 3_600_000);
+      ctx.i.gate.blockedUntil.set(API, Date.now() + 5 * 3_600_000);
       let answer: unknown = "pending";
       void refresh(ctx).then(res => (answer = res));
       await vi.advanceTimersByTimeAsync(1_000);
@@ -2586,7 +2593,9 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
       await ctx.auths[0].port.onSignedIn();
       type Place = { sent(): void; ended(): void } | undefined;
       const takeSlot = ctx.streams[0].deps.takeSlot as () => Promise<Place>;
-      const host = (ctx.i as unknown as { reportHost(): { adapterState(): Record<string, unknown> } }).reportHost();
+      const host = (
+        ctx.i.report as unknown as { reportHost(): { adapterState(): Record<string, unknown> } }
+      ).reportHost();
       const counted = (): unknown => host.adapterState().requestsLastMinute;
       const before = Number(counted());
       const asked = takeSlot();
@@ -2685,7 +2694,9 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
       await seedDay(1000, 120_000);
       const ctx = setup();
       await ctx.i.onReady();
-      const host = (ctx.i as unknown as { reportHost(): { adapterState(): Record<string, unknown> } }).reportHost();
+      const host = (
+        ctx.i.report as unknown as { reportHost(): { adapterState(): Record<string, unknown> } }
+      ).reportHost();
       expect(host.adapterState()).toMatchObject({
         requestsLastMinute: 0,
         requestsLastDay: 1000,
@@ -2734,7 +2745,7 @@ describe("Homeconnect request budget counted to the answer (tooling round 170)",
      */
     const signIn = (ctx: Ctx, grant: string): Promise<{ status: number }> =>
       (
-        ctx.i as unknown as {
+        ctx.i.rest as unknown as {
           sendForm(path: string, form: Record<string, string>): Promise<{ status: number }>;
         }
       ).sendForm("/security/oauth/token", { grant_type: grant });
@@ -3213,26 +3224,28 @@ describe("Homeconnect onUnload", () => {
     ["the move of the stored login", "moveSessionToFile", "refreshManifestObjects"],
   ])("ends the start at its next step when the stop comes during %s", async (_case, during, next) => {
     const ctx = setup();
-    const i = ctx.i as unknown as Record<string, (...args: unknown[]) => unknown>;
+    type Steps = Record<string, (...args: unknown[]) => unknown>;
+    const ownerOf = (step: string): Steps =>
+      [ctx.i, ctx.i.tree, ctx.i.login].find(owner => step in owner) as unknown as Steps;
     let called = false;
-    const stopIn = (real: (...args: unknown[]) => unknown) => {
+    const stopIn = (real: (...args: unknown[]) => unknown, owner: unknown = ctx.i) => {
       let stopped = false;
       return (...args: unknown[]): unknown => {
         if (!stopped) {
           stopped = true;
           ctx.i.onUnload(() => (called = true));
         }
-        return real.apply(ctx.i, args);
+        return real.apply(owner, args);
       };
     };
     if (during === "I18n.init") {
       const core = (await import("@iobroker/adapter-core")) as unknown as { I18n: { init: ReturnType<typeof vi.fn> } };
       core.I18n.init.mockImplementationOnce(stopIn(() => undefined));
     } else {
-      i[during] = stopIn(i[during]);
+      ownerOf(during)[during] = stopIn(ownerOf(during)[during], ownerOf(during));
     }
-    const after = vi.fn(i[next]);
-    i[next] = after;
+    const after = vi.fn(ownerOf(next)[next]);
+    ownerOf(next)[next] = after;
     await ctx.i.onReady();
     await settle();
     expect(after).not.toHaveBeenCalled();
@@ -3954,7 +3967,7 @@ describe("Homeconnect connection test (settings panel button)", () => {
 
   it("does not spend a request during a rate-limit pause, and says so", async () => {
     const ctx = await signedIn();
-    ctx.i.blockedUntil.set(API, Date.now() + 30_000);
+    ctx.i.gate.blockedUntil.set(API, Date.now() + 30_000);
     httpMock.getJson.mockClear();
     await expect(ctx.i.checkConnection()).resolves.toMatchObject({
       error: expect.stringContaining("paused after a rate limit"),
@@ -4429,13 +4442,13 @@ describe("Homeconnect event-stream outage", () => {
     vi.setSystemTime(Date.now() + 120_000);
     onConnected(true);
     await settle();
-    expect(ctx.i.resyncTimer).toBeDefined();
+    expect(ctx.i.live.resyncTimer).toBeDefined();
 
     await new Promise<void>(resolve => ctx.i.onUnload(resolve));
     // A timer left running fires into a stopped instance ("setTimeout called,
     // but adapter is shutting down").
     expect(ctx.i.clearTimeout).toHaveBeenCalled();
-    expect(ctx.i.resyncTimer).toBeUndefined();
+    expect(ctx.i.live.resyncTimer).toBeUndefined();
   });
 
   it("opens no event stream when the stop arrives while it is still subscribing", async () => {
@@ -4615,7 +4628,9 @@ describe("Homeconnect §7 improvements (2026-09-15)", () => {
       ctx.i.setTimeout.mockClear();
       // The gap after /api/a is still open — the adapter's timer refuses during shutdown and its promise would
       // never settle, so the queue must not wait at all.
-      const place = (ctx.i as unknown as { spaceRequests(kind?: string): Promise<unknown> }).spaceRequests("write");
+      const place = (ctx.i.gate as unknown as { spaceRequests(kind?: string): Promise<unknown> }).spaceRequests(
+        "write",
+      );
       await vi.advanceTimersByTimeAsync(0);
       await expect(place).resolves.toBeUndefined();
       expect(ctx.i.setTimeout).not.toHaveBeenCalled();
@@ -4771,12 +4786,12 @@ describe("Homeconnect findings of the 2026-09-24 audit (rate pause)", () => {
     await vi.waitFor(() => expect(answers).toHaveLength(2));
     answers[0](failResult(429, { retryAfterMs: 3_600_000 }));
     await both[0];
-    const long = ctx.i.blockedUntil.get(API);
+    const long = ctx.i.gate.blockedUntil.get(API);
     expect(long).toBeGreaterThan(Date.now() + 3_500_000);
     // The request that was already in flight comes back with a header-less 429 (60 s).
     answers[1](failResult(429));
     await both[1];
-    expect(ctx.i.blockedUntil.get(API)).toBe(long);
+    expect(ctx.i.gate.blockedUntil.get(API)).toBe(long);
   });
 
   it("C9: a request queued for its slot does not go out after a 429 armed the pause", async () => {
@@ -4792,7 +4807,7 @@ describe("Homeconnect findings of the 2026-09-24 audit (rate pause)", () => {
     await ctx.i.onReady();
     httpMock.getJson.mockResolvedValueOnce(failResult(429, { retryAfterMs: 30_000 }));
     await ctx.i.checkConnection();
-    expect(ctx.i.blockedUntil.get(API) ?? 0).toBeGreaterThan(Date.now() + 25_000);
+    expect(ctx.i.gate.blockedUntil.get(API) ?? 0).toBeGreaterThan(Date.now() + 25_000);
   });
 
   it("the connection test adds Home Connect's own words to any other refusal", async () => {
@@ -4826,7 +4841,7 @@ describe("Homeconnect findings of the 2026-09-24 audit (rate pause)", () => {
     await ctx.i.onReady();
     await ctx.auths[0].port.onSignedIn();
     (ctx.streams[0].deps.onRateLimited as (ms: number) => void)(120_000);
-    expect(ctx.i.blockedUntil.get(API) ?? 0).toBeGreaterThan(Date.now() + 115_000);
+    expect(ctx.i.gate.blockedUntil.get(API) ?? 0).toBeGreaterThan(Date.now() + 115_000);
   });
 });
 
@@ -4917,7 +4932,7 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     const ctx = setup();
     await ctx.i.onReady();
     // js-controller extends every manifest object before onReady — on the next start the texts are there.
-    await ctx.i.readOwnObjects();
+    await ctx.i.tree.readOwnObjects();
     ctx.i.extendObject.mockClear();
     await ctx.i.refreshManifestObjects();
     expect(extended(ctx)).toEqual([]);
@@ -4956,7 +4971,7 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     const ctx = setup();
     await ctx.i.onReady();
     (ctx.i.objects.get("info.connection") as { common: Record<string, unknown> }).common.name = { en: "Old name" };
-    await ctx.i.readOwnObjects();
+    await ctx.i.tree.readOwnObjects();
     ctx.i.extendObject.mockClear();
     await ctx.i.refreshManifestObjects();
     expect(extended(ctx)).toEqual(["info.connection"]);
@@ -5131,7 +5146,7 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     await Promise.all([second, port.setStateChanged(id, { val: true, ack: true })]);
     expect(ctx.i.states.get(id)?.val).toBe(true);
     // nothing is left of the turn: the next value goes out as ever
-    expect((ctx.i as unknown as { stateWrites: Map<string, unknown> }).stateWrites.size).toBe(0);
+    expect((ctx.i.tree as unknown as { stateWrites: Map<string, unknown> }).stateWrites.size).toBe(0);
   });
 
   it("writes a value although the write before it failed", async () => {
@@ -5182,7 +5197,7 @@ describe("Homeconnect writes an object only when it changes (tooling round 61)",
     await ctx.i.onReady();
     // The objects carry their texts, but this start could not read them: nothing may be left out.
     ctx.i.getObjectListAsync.mockImplementation(() => Promise.reject(new Error("objects db down")));
-    await ctx.i.readOwnObjects();
+    await ctx.i.tree.readOwnObjects();
     ctx.i.extendObject.mockClear();
     await ctx.i.refreshManifestObjects();
     expect(extended(ctx)).toHaveLength(9);
@@ -5202,7 +5217,7 @@ describe("Homeconnect diagnostics report", () => {
   const diag = (
     ctx: Ctx,
   ): {
-    readRaw(path: string): Promise<{ status: number; error?: string }>;
+    rest: { readRaw(path: string): Promise<{ status: number; error?: string }> };
     recorder: {
       snapshot(haId: string): { rest: Array<{ content?: Record<string, unknown> }>; stream: unknown[] };
       account(): { rest: Array<{ content?: Record<string, unknown> }>; stream: Array<{ content?: unknown }> };
@@ -5250,7 +5265,9 @@ describe("Homeconnect diagnostics report", () => {
 
   it("asks the account services for the report only with the app access", async () => {
     const ctx = await ready();
-    const host = (ctx.i as unknown as { reportHost(): { readServices(id: string): Promise<unknown[]> } }).reportHost();
+    const host = (
+      ctx.i.report as unknown as { reportHost(): { readServices(id: string): Promise<unknown[]> } }
+    ).reportHost();
     expect(await host.readServices("wn54c2a40-3456")).toEqual([]);
     const reportAnswers = vi.fn(() => Promise.resolve([{ path: "/account/assets/otherAssets", status: 200 }]));
     (ctx.i as unknown as { accountServices: unknown }).accountServices = { reportAnswers, stop: vi.fn() };
@@ -5283,7 +5300,7 @@ describe("Homeconnect diagnostics report", () => {
       ok: false,
       body: { error: "invalid_grant", access_token: "SECRET" },
     });
-    await (ctx.i as unknown as { sendForm(p: string, f: Record<string, string>): Promise<unknown> }).sendForm(
+    await (ctx.i.rest as unknown as { sendForm(p: string, f: Record<string, string>): Promise<unknown> }).sendForm(
       "/security/oauth/token",
       {},
     );
@@ -5297,9 +5314,9 @@ describe("Homeconnect diagnostics report", () => {
     httpMock.getJson.mockResolvedValueOnce(
       failResult(409, { error: "SDK.Error.HomeAppliance.Connection.Initialization.Failed" }),
     );
-    await diag(ctx).readRaw(`/api/homeappliances/${HA}/status`);
+    await diag(ctx).rest.readRaw(`/api/homeappliances/${HA}/status`);
     httpMock.getJson.mockResolvedValueOnce(failResult(403));
-    await diag(ctx).readRaw(`/api/homeappliances/${HA}/programs/available/X`);
+    await diag(ctx).rest.readRaw(`/api/homeappliances/${HA}/programs/available/X`);
     expect(ctx.syncs[0].noteNotReady).not.toHaveBeenCalled();
     expect(ctx.syncs[0].noteRefused).not.toHaveBeenCalled();
     expect(diag(ctx).recorder.snapshot(HA).rest).toEqual([]);
@@ -5307,9 +5324,9 @@ describe("Homeconnect diagnostics report", () => {
 
   it("the live read sends nothing while Home Connect blocks requests", async () => {
     const ctx = await ready();
-    ctx.i.blockedUntil.set(API, Date.now() + 60_000);
+    ctx.i.gate.blockedUntil.set(API, Date.now() + 60_000);
     httpMock.getJson.mockClear();
-    await expect(diag(ctx).readRaw(`/api/homeappliances/${HA}/status`)).resolves.toMatchObject({ status: 0 });
+    await expect(diag(ctx).rest.readRaw(`/api/homeappliances/${HA}/status`)).resolves.toMatchObject({ status: 0 });
     expect(httpMock.getJson).not.toHaveBeenCalled();
   });
 
@@ -5332,7 +5349,7 @@ describe("Homeconnect diagnostics report", () => {
     const ctx = await ready();
     const host = (): { liveReadBlocked(): string | undefined; secrets(): string[] } =>
       (
-        ctx.i as unknown as { reportHost(): { liveReadBlocked(): string | undefined; secrets(): string[] } }
+        ctx.i.report as unknown as { reportHost(): { liveReadBlocked(): string | undefined; secrets(): string[] } }
       ).reportHost();
     expect(host().liveReadBlocked()).toBeUndefined();
     httpMock.getJson.mockResolvedValue(failResult(409, { error: "SDK.Error.Refused", answeredAt: Date.now() }));
@@ -5343,11 +5360,11 @@ describe("Homeconnect diagnostics report", () => {
     httpMock.getJson.mockResolvedValue({ ...okResult(), answeredAt: Date.now() });
     await ctx.i.apiGet(`/api/homeappliances/${HA}/ok`);
     expect(host().liveReadBlocked()).toBeUndefined();
-    ctx.i.blockedUntil.set(API, Date.now() + 40_000);
+    ctx.i.gate.blockedUntil.set(API, Date.now() + 40_000);
     expect(host().liveReadBlocked()).toMatch(/Home Connect blocks requests for another 4\d s/);
-    ctx.i.blockedUntil.clear();
+    ctx.i.gate.blockedUntil.clear();
     // the adapter's own hold of a spent day is no block of Home Connect — and a live read would wait hours for it
-    const inner = ctx.i as unknown as {
+    const inner = ctx.i.gate as unknown as {
       budget: { restore(kept: { windows: object; earlier: number[] }, now: number, call: object): void };
       noteLongHold(now: number, waitMs: number, window: object, kind: string): void;
       spentWindows: Map<string, unknown>;
@@ -5387,13 +5404,13 @@ describe("Homeconnect diagnostics report", () => {
       ctx.auths[0].accessToken = "FRESH";
       return Promise.resolve(true);
     });
-    await expect(diag(ctx).readRaw(`/api/homeappliances/${HA}/status`)).resolves.toMatchObject({ status: 200 });
+    await expect(diag(ctx).rest.readRaw(`/api/homeappliances/${HA}/status`)).resolves.toMatchObject({ status: 200 });
     expect(httpMock.getJson.mock.calls[1][2]).toBe("FRESH");
   });
 
   it("hands the report every secret it must blank — token, client id and secret", async () => {
     const ctx = await ready();
-    const secrets = (ctx.i as unknown as { reportHost(): { secrets(): string[] } }).reportHost().secrets();
+    const secrets = (ctx.i.report as unknown as { reportHost(): { secrets(): string[] } }).reportHost().secrets();
     expect(secrets).toEqual(expect.arrayContaining(["AT", CLIENT_ID, "sec"]));
   });
 
@@ -5406,7 +5423,7 @@ describe("Homeconnect diagnostics report", () => {
     await port.setVerificationUrl("https://verify.example/?user_code=WXYZ-1234");
     await port.setProblem("invalid_client: client unknown");
     const host = (
-      ctx.i as unknown as { reportHost(): { secrets(): string[]; adapterState(): Record<string, unknown> } }
+      ctx.i.report as unknown as { reportHost(): { secrets(): string[]; adapterState(): Record<string, unknown> } }
     ).reportHost();
     // the link and its code are blanked in the report, and the refusal is told
     expect(host.secrets()).toEqual(
@@ -5418,8 +5435,8 @@ describe("Homeconnect diagnostics report", () => {
   it("a 429 during the live read pauses every request like any other 429", async () => {
     const ctx = await ready();
     httpMock.getJson.mockResolvedValueOnce(failResult(429, { retryAfterMs: 30_000 }));
-    await diag(ctx).readRaw(`/api/homeappliances/${HA}/status`);
-    expect(ctx.i.blockedUntil.get(API) ?? 0).toBeGreaterThan(Date.now() + 20_000);
+    await diag(ctx).rest.readRaw(`/api/homeappliances/${HA}/status`);
+    expect(ctx.i.gate.blockedUntil.get(API) ?? 0).toBeGreaterThan(Date.now() + 20_000);
   });
 });
 
@@ -5517,7 +5534,7 @@ describe("Homeconnect app access (beta)", () => {
     it("a block of the Home Connect API holds back no request of the services", async () => {
       const ctx = setup(APP_SETTINGS);
       await ctx.i.onReady();
-      ctx.i.blockedUntil.set(API, Date.now() + 54_000);
+      ctx.i.gate.blockedUntil.set(API, Date.now() + 54_000);
       expect(await servicesOf(ctx)?.favorites()).toEqual([]);
       expect(httpMock.getAccountJson).toHaveBeenCalledTimes(1);
     });
@@ -5770,7 +5787,7 @@ describe("Homeconnect app access (beta)", () => {
     });
     ctx.auths[0].lastPastedForm = "handedOver";
     const host = (
-      ctx.i as unknown as {
+      ctx.i.report as unknown as {
         reportHost(): { config(): Record<string, unknown>; adapterState(): Record<string, unknown> };
       }
     ).reportHost();
@@ -6314,9 +6331,9 @@ describe("Homeconnect reads later what it missed", () => {
   it("asks nothing more once the adapter stopped during the wait", async () => {
     answers[LIST] = failResult(503);
     const ctx = await start();
-    expect(ctx.i.resyncTimer).toBeDefined();
+    expect(ctx.i.live.resyncTimer).toBeDefined();
     const stopped = new Promise<void>(resolve => ctx.i.onUnload(resolve));
-    expect(ctx.i.resyncTimer).toBeUndefined();
+    expect(ctx.i.live.resyncTimer).toBeUndefined();
     await vi.advanceTimersByTimeAsync(HOUR);
     await stopped;
     expect(paths()).toEqual([LIST]);
@@ -6331,7 +6348,7 @@ describe("Homeconnect reads later what it missed", () => {
     ctx.i.onUnload(() => undefined);
     fail(failResult(503));
     await read;
-    expect(ctx.i.resyncTimer).toBeUndefined();
+    expect(ctx.i.live.resyncTimer).toBeUndefined();
   });
 
   it("does not call a read the stop ended held back by a block", async () => {
@@ -6414,7 +6431,7 @@ describe("Homeconnect reads later what it missed", () => {
     }
     expect(listTimes()).toHaveLength(2); // the start and the first outage; the second waits
     asked = [];
-    const later = ctx.i.resyncTimer;
+    const later = ctx.i.live.resyncTimer;
     const good = answers[PART("status")];
     answers[PART("status")] = failResult(500);
     void ctx.i.apiGet(PART("status"));
