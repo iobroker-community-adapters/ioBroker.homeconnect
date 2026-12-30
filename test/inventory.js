@@ -211,7 +211,7 @@ async function waitForEveryAppliance(harness) {
   await waitWindow("the appliance trees settle", Infinity, settled, 1000);
 }
 
-// The options that let an appliance's start be moved (START_DELAY_KEYS in src/lib/appliance-sync.ts).
+// The options that let an appliance's start be moved (START_DELAY_KEYS in src/lib/account-datapoints.ts).
 const START_DELAY_KEYS = ["BSH.Common.Option.StartInRelative", "BSH.Common.Option.FinishInRelative"];
 
 // The values that tell how long the selected program takes (noteForAccountServices there).

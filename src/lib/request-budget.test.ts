@@ -378,7 +378,7 @@ describe("a place holds while its request is on its way, then a window's length 
 });
 
 // The adapter writes `{ windows: heldPlaces(now) }` into the budget file and reads it back through the fleet master
-// data-file.ts (main.ts); here the file is its JSON text.
+// data-file.ts (request-gate.ts); here the file is its JSON text.
 describe("the request budget across a restart", () => {
   /**
    * The budget file's text as the adapter writes it.

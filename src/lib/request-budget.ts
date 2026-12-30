@@ -17,7 +17,7 @@
 // The places outlive a restart. Home Connect counts per account, not per process: a restart right after the start — a
 // changed setting, the host's own restart — began with a fresh budget, and the new process's first reads stacked on
 // the minute the old one had just spent. The file lives in the instance's data folder, which the host keeps across a
-// restart, and the adapter reads and writes it through the fleet master `data-file.ts` (main.ts); it holds for each
+// restart, and the adapter reads and writes it through the fleet master `data-file.ts` (request-gate.ts); it holds for each
 // window of each counterpart and each lane the times its places count from (`windows`), never a request's path or body.
 // The forms earlier versions wrote — `heldFrom` (2.0.0-alpha.1 and later) and `sentAt` (2.0.0-alpha.0), one list for
 // every request — are read as places of a REST read.

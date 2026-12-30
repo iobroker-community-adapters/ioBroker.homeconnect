@@ -14,10 +14,16 @@
 
 ## Architektur
 
-`main.ts` verdrahtet drei Kollaborateure über Ports (AuthController, ApplianceSync, EventStream), damit jeder ohne Adapter testbar ist; alles darunter sind reine Bausteine.
+`main.ts` verdrahtet drei Kollaborateure über Ports (AuthController, ApplianceSync, EventStream), damit jeder ohne Adapter testbar ist; alles darunter sind reine Bausteine. Die Adapterklasse und `ApplianceSync` halten nur, was mehrere Themen brauchen; jedes Thema ist eine eigene Klasse in eigener Datei und nennt in `<Klasse>Host`, was es von ihnen nutzt.
 
 ```
-src/main.ts                     → Lebenszyklus, REST-Transport (`apiGet`/`apiWrite`: 401 → Refresh, 429 → Pause, Antwortklassen Nr. 29), Begrenzer, einziger Schreiber von `info.connection`, Startkette (Nr. 32/33), Nachrichten des Panels
+src/main.ts                     → Lebenszyklus, Ports, einziger Schreiber von `info.connection`, Startkette (Nr. 32/33); nimmt die Nachrichten des Panels an (`onMessage` bleibt hier, der Paket-Check `handler-guard` liest es dort)
+src/lib/request-gate.ts         → der Begrenzer: die eine Stelle, die jede Anfrage passiert (`spaceRequests`/`pumpSlots`, Sperren, H-14)
+src/lib/rest-transport.ts       → `apiGet`/`apiWrite`: Token, 401 → Refresh, 429 → Pause, Antwortklassen (Nr. 29)
+src/lib/live-updates.ts         → Ereignisstrom öffnen, Nachlesen nach Ausfall, Sperre oder Fehler (Nr. 20)
+src/lib/login-store.ts          → der gespeicherte Login (`login.json`, Nr. 3)
+src/lib/own-tree.ts             → eigene Objekte, Werte und Dateien: einmal gelesen, nur Änderungen geschrieben, `removeOwn`, `moveOwn` (Nr. 46)
+src/lib/panel-messages.ts       → Antworten auf die Knöpfe der Einstellungsseite
 src/lib/auth-controller.ts      → Anmelde-Lebenszyklus: Gerätefluss samt Poll, App-Anmeldung, Refresh mit Backoff 30 s → 30 min, Neuanmeldung bei `isLoginOver`, `settle()` für `onUnload`; nach dem Zurücksetzen gilt keine ältere Antwort mehr (`login`), nach einem neuen Link vom alten nur noch ein Token (`attempt`); Antworten ans Panel sind Texte aus `admin/i18n` (`TextRef`)
 src/lib/oauth.ts                → Gerätefluss, Code-Tausch, Refresh (rotierender Token); `OAuthError` trennt Ablehnung (Code, Wortlaut, Status) von Ausfall
 src/lib/app-client.ts           → App-Zugang (H-11): öffentliche Client ID, Umleitungsadresse, Scopes, PKCE, Lesen der eingefügten Adresse
@@ -27,7 +33,20 @@ src/lib/event-stream.ts         → EINE dauerhafte SSE-Verbindung: Aufbau-Wäch
 src/lib/sse-parser.ts           → inkrementeller SSE-Zeilen-Parser, Puffer gedeckelt (1 MB), trennt auch an einzelnem CR
 src/lib/request-budget.ts       → die Plätze des Begrenzers je Fenster und Gegenstelle, überleben einen Neustart
 src/lib/api-limits.ts           → liest `api-limits.json`, die eine Quelle aller Grenzen; `fits`/`limitKey` zählen wie der Richter `test/fleet-suites.js`
-src/lib/appliance-sync.ts       → Gerätebaum, Schreibpfad, Migrationen, Laufzeit-Zustand je Gerät (EIN Port, injizierte Timer)
+src/lib/appliance-sync.ts       → Durchgang über die Geräte, Datenpunkte anlegen und schreiben, Erreichbarkeit, Laufzeit-Zustand je Gerät (EIN Port, injizierte Timer)
+src/lib/appliance-model.ts      → was mindestens zwei Teile von `appliance-sync` brauchen (`KnownState`, Pfade, Schlüssel)
+src/lib/device-commands.ts      → Schreibpfad des Nutzers und die Knöpfe (Nr. 7, 8, 34, 54)
+src/lib/program-options.ts      → Programme, ihre Definitionen, welche Optionen setzbar sind (Nr. 7, 21, 31)
+src/lib/setting-definitions.ts  → ob und wie eine Einstellung schreibbar ist (Nr. 27)
+src/lib/run-state.ts            → ob ein Programm läuft und was daran hängt: Restzeit, Fortschritt, Hochzählen (C-01, Nr. 53)
+src/lib/program-history.ts      → Verlauf, Statistik, letzter Lauf (H-01, Nr. 40, 43, 48)
+src/lib/channels.ts             → Kanäle und Ordner nummerierter Teile mit Namen (H-15)
+src/lib/event-states.ts         → die Ereignis-Datenpunkte ab dem ersten Start (H-08)
+src/lib/account-datapoints.ts   → nur App-Zugang: Datenpunkte der Kontodienste und der Kamera (Nr. 51/52)
+src/lib/not-ready.ts            → erneutes Lesen eines Geräts, das noch startet (H-13)
+src/lib/stored-objects.ts       → gespeicherte Objekte beim Start auf den heutigen Stand (Nr. 18, 47)
+src/lib/own-moves.ts            → Umzüge eigener Datenpunkte beim Start (Geräte-Id, umbenannt, Verlauf)
+src/lib/legacy-adoption.ts      → Bäume der Generation 1.6.x wegräumen oder übernehmen (H-09, Nr. 10/37)
 src/lib/value-transformer.ts    → BSH-Schlüssel und -Wert → Datenpunkt (`expandBshItem`, `stateIdForKey`, Definitionen, Einheiten, Rollen)
 src/lib/tree-layout.ts          → welcher Datenpunkt unter `run`, `counters` oder `status` steht
 src/lib/numbered-parts.ts       → welcher Schlüssel zu einem nummerierten Geräteteil gehört (Nr. 56, H-15): Kanal, Id, Lage, was wegfällt; `lookUp` fragt die Tabellen auch ohne Nummer
@@ -57,11 +76,11 @@ src/lib/i18n.ts                 → `tName()` mit `I18nKey` aus `admin/i18n/en.j
 src/lib/account-services.ts     → nur App-Zugang (Nr. 51/52): Dienste auf `{eu|na}.services.home-connect.com`, eine Anfrage zugleich, jede Formabweichung = nichts, bei 401 nie ein eigener Refresh
 src/lib/device-description.ts   → nur App-Zugang: die eigene Gerätebeschreibung (iddf, ZIP mit XML) → Ereignisse und Merkmale; ohne Beschreibung nichts vorab, nie der Katalog; `cloudEventKey` = der eine Name eines Ereignisses, in beiden Zugängen gleich (erster Garraum ohne Nummer, jeder weitere mit)
 src/lib/camera.ts               → nur App-Zugang: Kamerabild als Datei `<gerät>/camera/<kamera>.jpg` der Instanz, gelesen auf Knopfdruck und nach Schnappschuss (10/20/40 s), nie im Takt
-src/lib/diagnostics/            → Diagnosebericht (Nr. 50): eigen `traffic-recorder.ts` (Mitschnitt nur im Speicher, nie Kopfzeilen oder Token) und `report-source.ts` (Live-Lesen, Platzhalter für Geheimnisse, haId, Namen), der Rest Flotten-Master
+src/lib/diagnostics/            → Diagnosebericht (Nr. 50): eigen `traffic-recorder.ts` (Mitschnitt nur im Speicher, nie Kopfzeilen oder Token), `report-host.ts` (was der Bericht vom laufenden Adapter liest) und `report-source.ts` (Live-Lesen, Platzhalter für Geheimnisse, haId, Namen), der Rest Flotten-Master
 src-admin/                      → Anmelde-Panel (`SignIn.tsx`) und Diagnosekarte, React per Module Federation, Admin 8; Build → `admin/custom` (getrackt)
 ```
 
-**Flotten-Master, byte-gleich samt Test, hier nie ändern:** `adapter-fake` (Test-Attrappe), `data-file`, `datapoint-move` (jeder Umzug und jede Ablösung läuft darüber: `moveOwn` und `replaceDatapoints` in `main.ts`, `resumeMoves` vor dem ersten Lesen; ein offener Umzug sperrt seine Ids bis zum nächsten Start, `openMove`), `enum-carry`, `err-text`, `known-objects`, `log-once`, `native-key-migration`, `object-removal`, `start-failure`; unter `diagnostics/` `byte-ring`, `log-ring`, `placeholders`, `report-file`, `report-jobs`; im Panel `DiagnosticsPanel`, `diagnosticsApi`, `diagnosticsTexts`.
+**Flotten-Master, byte-gleich samt Test, hier nie ändern:** `adapter-fake` (Test-Attrappe), `data-file`, `datapoint-move` (jeder Umzug und jede Ablösung läuft darüber: `moveOwn` in `own-tree.ts`, `replaceDatapoints` und `resumeMoves` (vor dem ersten Lesen) in `main.ts`; ein offener Umzug sperrt seine Ids bis zum nächsten Start, `openMove`), `enum-carry`, `err-text`, `known-objects`, `log-once`, `native-key-migration`, `object-removal`, `start-failure`; unter `diagnostics/` `byte-ring`, `log-ring`, `placeholders`, `report-file`, `report-jobs`; im Panel `DiagnosticsPanel`, `diagnosticsApi`, `diagnosticsTexts`.
 
 **Dateien im Datenordner der Instanz:** `login.json` (Login, verschlüsselt; unlesbar → beiseite als `login.unreadable.json`, gilt als kein Login) und `request-times.json` (Plätze des Begrenzers, nie ein Pfad oder Körper).
 

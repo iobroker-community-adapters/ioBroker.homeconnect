@@ -1,8 +1,6 @@
-// Appliance sync + write routing — extracted from main.ts so the device-tree
-// building and the write path are a testable unit (a fake AdapterPort stands in
-// for the adapter). main.ts keeps the lifecycle, OAuth, event-stream wiring and
-// the REST transport (apiGet/apiWrite, which own the token + 401-refresh);
-// ApplianceSync holds the object-tree state and turns BSH data ↔ ioBroker states.
+// Appliance sync — the pass over the appliances and the memory of the object tree, testable without an adapter (a
+// fake AdapterPort stands in for it). It turns BSH data into ioBroker states; each topic beside that — a user's
+// write, the programs, the history, the moves at start … — is a class of its own, held in a field below.
 
 import { AccountDatapoints } from "./account-datapoints";
 import type { AppFavorite, ServiceNotification, ShiftRange } from "./account-services";
