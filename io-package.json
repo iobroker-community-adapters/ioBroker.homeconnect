@@ -131,7 +131,7 @@
     ],
     "globalDependencies": [
       {
-        "admin": ">=8.3.27"
+        "admin": ">=8.3.31"
       }
     ],
     "messagebox": true,
