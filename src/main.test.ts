@@ -3959,10 +3959,12 @@ describe("Homeconnect connection test (settings panel button)", () => {
     await expect(ctx.i.checkConnection()).resolves.toEqual({
       error: "Home Connect answered HTTP 503: SDK.Error.Unavailable",
     });
-    httpMock.getJson.mockResolvedValue(okResult({ something: "else" }));
-    await expect(ctx.i.checkConnection()).resolves.toMatchObject({
-      error: expect.stringContaining("not with an appliance list"),
-    });
+    for (const body of [{ something: "else" }, { homeappliances: "none" }]) {
+      httpMock.getJson.mockResolvedValue(okResult(body));
+      await expect(ctx.i.checkConnection()).resolves.toMatchObject({
+        error: expect.stringContaining("not with an appliance list"),
+      });
+    }
   });
 
   it("does not spend a request during a rate-limit pause, and says so", async () => {

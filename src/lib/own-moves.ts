@@ -89,7 +89,7 @@ export class OwnMoves {
   async migrateDeviceIds(): Promise<void> {
     try {
       const devices = await this.port.getForeignObjects(`${this.port.namespace}.*`, "device");
-      type Tree = { id: string; name: string; native: Record<string, unknown> & { haId: string } };
+      type Tree = { id: string; native: Record<string, unknown> & { haId: string } };
       const byHaId = new Map<string, Tree[]>();
       const taken = new Set<string>();
       for (const [fullId, obj] of Object.entries(devices)) {
@@ -99,9 +99,8 @@ export class OwnMoves {
           continue;
         }
         taken.add(id);
-        const name = typeof obj.common?.name === "string" && obj.common.name.length > 0 ? obj.common.name : id;
         const trees = byHaId.get(native.haId) ?? [];
-        trees.push({ id, name, native: native as Tree["native"] });
+        trees.push({ id, native: native as Tree["native"] });
         byHaId.set(native.haId, trees);
       }
       const moves: Array<{ kept: Tree; to: string; leftovers: string[] }> = [];

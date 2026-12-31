@@ -1397,6 +1397,21 @@ describe("AuthController: an answer to a sign-in that was given up", () => {
     expect(h.calls).toEqual([]);
   });
 
+  it("leaves a sign-in alone that came through while the refused login was written down in the app access", async () => {
+    const h = harness([fail(400, { error: "invalid_grant" }), ok(TOKEN_BODY)], "app");
+    h.port.refreshToken = "OLD";
+    const release = hold(h, "setProblem");
+    const starting = h.ctl.start();
+    await flush();
+    await h.ctl.appSignInLink();
+    await h.ctl.completeAppSignIn(PASTED);
+    release();
+    await starting;
+    expect(h.ctl.accessToken).toBe("AT");
+    expect(h.port.connected.at(-1)).toBe(true);
+    expect(h.port.notifications).toEqual([]);
+  });
+
   it("cancels the retry of the stored login on a reset in the app access", async () => {
     const h = harness([fail(503, {})], "app");
     h.port.refreshToken = "OLD";
