@@ -193,22 +193,18 @@ export class DeviceCommands {
       ) {
         const id = stateIdForKey(raw.key).id;
         const texts = stateText(raw.key);
-        // The explanation belongs to the BSH key, not to the path the NAME took:
-        // it is the adapter's own text either way. Computing it per branch meant a
-        // command named from the cloud or from the fallback table silently lost
-        // the description that stood right next to that name in the same table.
-        const desc = texts?.desc ? tName(texts.desc) : undefined;
         if (texts?.name) {
+          const desc = texts.desc ? tName(texts.desc) : undefined;
           await this.ensureButton(deviceId, "commands", id, tName(texts.name), "i18n", raw.key, desc);
           continue;
         }
         const apiName = cleanLabel(raw.name);
         if (apiName.length > 0) {
-          await this.ensureButton(deviceId, "commands", id, apiName, "api", raw.key, desc);
+          await this.ensureButton(deviceId, "commands", id, apiName, "api", raw.key);
           continue;
         }
         // Neither ours nor the cloud's: the English label derived from the key.
-        await this.ensureButton(deviceId, "commands", id, humanizeId(id), "derived", raw.key, desc);
+        await this.ensureButton(deviceId, "commands", id, humanizeId(id), "derived", raw.key);
       }
     }
   }

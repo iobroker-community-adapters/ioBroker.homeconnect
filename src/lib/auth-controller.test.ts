@@ -1223,6 +1223,27 @@ describe("AuthController: an answer to a sign-in that was given up", () => {
     expect(h.calls.filter(c => c.path.endsWith("device_authorization"))).toHaveLength(1);
     expect(oneShots(h)).toBe(1);
     expect(h.logs.filter(l => l.level === "warn")).toEqual([]);
+    // The link of the new sign-in stands, and nobody reads that the forgotten login signed in.
+    expect(h.port.urls.at(-1)).toBe("https://verify?code=1234");
+    expect(h.logs.filter(l => l.msg.includes("signed in"))).toEqual([]);
+  });
+
+  it("never reports a connection for a login that is reset while its token is stored", async () => {
+    const h = harness([ok(TOKEN_BODY), ok(DEVICE_BODY)]);
+    h.port.refreshToken = "OLD";
+    let stored!: () => void;
+    h.port.saveToken = () =>
+      new Promise<void>(resolve => {
+        stored = resolve;
+      });
+    const starting = h.ctl.start();
+    await flush();
+    const reset = h.ctl.resetLogin();
+    stored();
+    await reset;
+    await starting;
+    expect(h.port.connected).not.toContain(true);
+    expect(h.port.signedIn).toBe(0);
   });
 
   it.each([

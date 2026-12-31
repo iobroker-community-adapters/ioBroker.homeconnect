@@ -818,6 +818,24 @@ describe("Homeconnect stored login", () => {
     expect(reads.filter(([id]) => String(id).endsWith("auth.session"))).toEqual([]);
   });
 
+  it("reads a read-only state from the start-up read and a writable one from the database", async () => {
+    const ctx = setup();
+    for (const [id, write] of [
+      ["wm-1.status.doorState", false],
+      ["wm-1.settings.childLock", true],
+    ] as const) {
+      ctx.i.objects.set(id, { type: "state", common: { name: id, type: "boolean", read: true, write }, native: {} });
+      ctx.i.states.set(id, { val: true, ack: true });
+    }
+    await ctx.i.onReady();
+    const read = ctx.syncs[0].port.getState as (id: string) => Promise<{ val: unknown } | null>;
+    ctx.i.getStateAsync.mockClear();
+    expect((await read("wm-1.status.doorState"))?.val).toBe(true);
+    expect(ctx.i.getStateAsync).not.toHaveBeenCalled();
+    expect((await read("wm-1.settings.childLock"))?.val).toBe(true);
+    expect(ctx.i.getStateAsync.mock.calls).toEqual([["wm-1.settings.childLock"]]);
+  });
+
   it("moves the previous adapter's cleartext login encrypted", async () => {
     const ctx = setup();
     // The old generation stored plain JSON. Without this path every existing user has to sign in again after updating.

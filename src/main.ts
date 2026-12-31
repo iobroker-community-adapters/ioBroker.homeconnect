@@ -568,7 +568,7 @@ class Homeconnect extends utils.Adapter {
       // report 2026-10-23). Without a list it opens after the subscription below.
       let streamOpened = false;
       const openStream = (): void => {
-        if (!streamOpened && !this.terminating) {
+        if (!streamOpened) {
           streamOpened = true;
           this.live.startEventStream();
         }

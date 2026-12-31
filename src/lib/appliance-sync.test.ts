@@ -1345,6 +1345,29 @@ describe("ApplianceSync reachability", () => {
     expect(port.objects.has("oven-1.status.operationState")).toBe(true);
     expect(port.objects.get("oven-1.status")?.type).toBe("channel");
   });
+
+  it("shows what the first read of an appliance paired again says, whatever the stream said before the removal", async () => {
+    const key = "BSH.Common.Setting.ChildLock";
+    const port = new FakePort();
+    appliance(port, "HA-1", "Oven", { settings: [{ key, value: true }] });
+    // A clock that stands still: the new read is not later than the old report, only the removal lies between them.
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    try {
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      sync.handleStreamEvent({ event: "NOTIFY", id: "HA-1", data: JSON.stringify({ items: [{ key, value: false }] }) });
+      await flush();
+      expect(port.states.get("oven-1.settings.childLock")).toBe(false);
+      sync.handleStreamEvent({ event: "DEPAIRED", id: "HA-1", data: "{}" });
+      await flush();
+      expect(port.states.has("oven-1.settings.childLock")).toBe(false);
+      sync.handleStreamEvent({ event: "PAIRED", id: "", data: JSON.stringify({ haId: "HA-1" }) });
+      await flush();
+    } finally {
+      now.mockRestore();
+    }
+    expect(port.states.get("oven-1.settings.childLock")).toBe(true);
+  });
 });
 
 describe("ApplianceSync metadata refresh", () => {
@@ -3089,7 +3112,7 @@ describe("ApplianceSync remaining guards", () => {
         throw new Error("frame blew up");
       },
     };
-    expect(() => sync.handleStreamEvent(hostile as never)).not.toThrow();
+    expect(() => sync.handleStreamEvent(hostile)).not.toThrow();
     expect(port.logs.some(l => l.includes("handling stream event failed"))).toBe(true);
   });
 
@@ -5041,6 +5064,26 @@ describe("ApplianceSync upgrade of a tree an older version left behind", () => {
     // Untouched: the label repair wrote nothing at all, so the cloud name and its
     // "api" stamp stand exactly as they were.
     expect(port.extendCalls).not.toContain("washer.status.someKeyNoSourceDocuments");
+  });
+
+  it("keeps the cloud's name of a datapoint written before the names had a source, and marks it", async () => {
+    const port = new FakePort();
+    const id = "washer.status.someKeyNoSourceDocuments";
+    seed(port, {
+      [`${NS}.washer`]: {
+        type: "device",
+        common: { name: "Washer" },
+        native: { haId: "HA-W", type: "Washer", enumber: "washer" },
+      },
+      [`${NS}.${id}`]: {
+        type: "state",
+        common: { name: "Trommelauswuchtung", type: "string", role: "text", read: true, write: false },
+        native: { bshKey: "LaundryCare.Washer.Status.SomeKeyNoSourceDocuments" },
+      },
+    });
+    await new ApplianceSync(port).primeFromObjects();
+    expect(port.objects.get(id)?.common?.name).toBe("Trommelauswuchtung");
+    expect(port.objects.get(id)?.native).toMatchObject({ nameSource: "api" });
   });
 
   it("replaces a label derived from the id once the catalog learns the key", async () => {
@@ -7345,6 +7388,25 @@ describe("findings of the 2026-09-24 audit — write path", () => {
   });
 });
 
+describe("a program list that changes", () => {
+  it("shows the program under the name the new list gives it", async () => {
+    const port = new FakePort();
+    const heat = "Cooking.Oven.Program.HeatingMode.DoughProving";
+    const steam = "Cooking.Oven.Program.SteamModes.DoughProving";
+    appliance(port, "HA-1", "Ov", { type: "Oven", available: [heat, steam] });
+    port.getResponses.set("/api/homeappliances/HA-1/programs/selected", { key: heat });
+    const sync = new ApplianceSync(port);
+    await sync.syncAppliances();
+    expect(port.states.get("ov-1.programs.selectedProgram")).toBe("heatingmode.doughproving");
+    // The second program of that name is gone: the plain name is unique again.
+    port.getResponses.set("/api/homeappliances/HA-1/programs/available", { programs: [{ key: heat }] });
+    await sync.syncAppliances();
+    const list = (port.objects.get("ov-1.programs.selectedProgram")?.common as ioBroker.StateCommon).states;
+    expect(Object.keys(list as object)).toEqual(["", "doughproving"]);
+    expect(port.states.get("ov-1.programs.selectedProgram")).toBe("doughproving");
+  });
+});
+
 describe("findings of the 2026-09-24 audit — re-reads", () => {
   const base = "/api/homeappliances/HA-1";
   const connected = (sync: ApplianceSync, ev = "CONNECTED"): void =>
@@ -8942,7 +9004,10 @@ describe("readable values (2026-09-28)", () => {
     expect(port.getCalls.filter(c => c === defPath)).toHaveLength(1);
   });
 
-  it("relabels a stored cloud label even for a value the current definition no longer lists", async () => {
+  it.each([
+    ["once the start relabelled it", false],
+    ["even when the start could not write it", true],
+  ])("relabels a stored cloud label of a value the definition no longer lists, %s", async (_case, startFails) => {
     // Another program of this generation brought the speed with the cloud's English label; this
     // definition brings a different one, so the union keeps the stored value — with the adapter's label.
     const port = new FakePort();
@@ -8981,7 +9046,13 @@ describe("readable values (2026-09-28)", () => {
       ],
     });
     const sync = new ApplianceSync(port);
+    const extendObject = port.extendObject.bind(port);
+    if (startFails) {
+      port.extendObject = (rel, obj) =>
+        rel === id ? Promise.reject(new Error("the database is gone")) : extendObject(rel, obj);
+    }
     await sync.primeFromObjects();
+    port.extendObject = extendObject;
     await sync.syncAppliances();
     const spin = port.objects.get(id)?.common as ioBroker.StateCommon;
     expect(spin.states).toEqual({ rpm1400: "1400 U/min", rpm1200: "1200 U/min" });
@@ -9764,6 +9835,10 @@ describe("decoded program records (decision 40)", () => {
     expect(port.states.get("wt-1.history.thirdLatest.program")).toBe("cotton");
     expect(port.states.get("wt-1.history.latest.duration")).toBe(12);
     expect(port.states.get("wt-1.history.thirdLatest.duration")).toBe(249);
+    expect(port.objects.get("wt-1.history.thirdLatest.duration")?.common).toMatchObject({
+      role: "time.span",
+      unit: "min",
+    });
     // A duration carries the catalogue's duration role (round 123, D08 duration-role).
     expect(port.objects.get("wt-1.history.latest.duration")?.common).toMatchObject({ role: "time.span", unit: "min" });
     // Each run is a channel with a name that says which run it is, in a history folder (decision 48).
@@ -10794,6 +10869,8 @@ describe("a tree that makes sense on every appliance type (decision 48)", () => 
     send([list[1]]);
     await flush();
     expect(port.states.get("wt-1.history.latest.duration")).toBe(12);
+    // One writer: the list's 11 min never stood there in between.
+    expect(port.stateWrites.filter(w => w.id === "wt-1.history.latest.duration").map(w => w.val)).toEqual([12]);
     // A summary of another program than the list's newest is not that run: the list draws the newest run.
     send([{ key: "BSH.Common.Status.ProgramSessionSummary.Latest", value: summary(31495) }]);
     await flush();
@@ -13064,6 +13141,33 @@ describe("ApplianceSync account services of the app access (2026-12-17)", () => 
       await flush();
       await flush();
       expect(port.fake.dryAsked).toEqual(["HA-D"]);
+      expect([...port.objects.keys()].filter(k => k.endsWith(".programs.dryRecommendation"))).toEqual([]);
+      expect(port.logs.filter(l => l.startsWith("warn"))).toEqual([]);
+    });
+
+    it.each([
+      [
+        "the dryer is removed from the account",
+        (sync: ApplianceSync): void => {
+          sync.handleStreamEvent({ event: "DEPAIRED", id: "HA-D", data: "{}" });
+        },
+      ],
+      ["the adapter stops", (sync: ApplianceSync): void => sync.stop()],
+    ])("creates nothing when %s before the answer comes", async (_case, happens) => {
+      const port = new AppPort();
+      laundry(port);
+      let answer!: (program: string) => void;
+      port.fake.dryRecommendation = () =>
+        new Promise(resolve => {
+          answer = resolve;
+        });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      await flush();
+      happens(sync);
+      await flush();
+      answer(COTTON);
+      await flush();
       expect([...port.objects.keys()].filter(k => k.endsWith(".programs.dryRecommendation"))).toEqual([]);
     });
 
@@ -15719,6 +15823,31 @@ describe("ApplianceSync rules the needle run of 2026-12-31 isolates", () => {
       const { port } = await washerDryer([{ key: SUMMARY_KEY, value: "x".repeat(300) }]);
       const line = port.logs.find(l => l.includes("cannot read yet")) ?? "";
       expect(line).toContain(`so it is not shown: ${"x".repeat(200)} — `);
+    });
+
+    it("goes on with the settings when the status comes without a list", async () => {
+      const port = new FakePort();
+      appliance(port, "HA-1", "Wm", {
+        type: "Washer",
+        settings: [{ key: "BSH.Common.Setting.ChildLock", value: true, constraints: { access: "readWrite" } }],
+      });
+      port.getResponses.set("/api/homeappliances/HA-1/status", {});
+      await new ApplianceSync(port).syncAppliances();
+      expect(port.states.get("wm-1.settings.childLock")).toBe(true);
+      expect(warnings(port)).toEqual([]);
+    });
+
+    it("takes a number written to the selection of an appliance without programs for no program", async () => {
+      const port = new FakePort();
+      appliance(port, "HA-1", "Kuehl", { type: "FridgeFreezer" });
+      const sync = new ApplianceSync(port);
+      await sync.syncAppliances();
+      port.logs.length = 0;
+      await sync.handleWrite(`${NS}.kuehl-1.programs.selectedProgram`, 5);
+      expect(port.writes).toEqual([]);
+      expect(port.logs).toEqual([
+        "debug: Write to kuehl-1.programs.selectedProgram ignored (no matching Home Connect command).",
+      ]);
     });
 
     it("leaves out the explanation of a derived datapoint that has none", async () => {

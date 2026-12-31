@@ -329,7 +329,8 @@
           },
           "v": 7,
           "off": true,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "HeatingVentilationAirConditioning.AirConditioner.Program.Auto": {
           "ids": [
@@ -344,7 +345,8 @@
           },
           "v": 7,
           "off": true,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "HeatingVentilationAirConditioning.AirConditioner.Program.Cool": {
           "ids": [
@@ -359,7 +361,8 @@
           },
           "v": 7,
           "off": true,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "HeatingVentilationAirConditioning.AirConditioner.Program.Dry": {
           "ids": [
@@ -374,7 +377,8 @@
           },
           "v": 7,
           "off": true,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "HeatingVentilationAirConditioning.AirConditioner.Program.Fan": {
           "ids": [
@@ -389,7 +393,8 @@
           },
           "v": 7,
           "off": true,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "HeatingVentilationAirConditioning.AirConditioner.Program.Heat": {
           "ids": [
@@ -404,7 +409,8 @@
           },
           "v": 7,
           "off": true,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -2005,7 +2011,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -2036,7 +2043,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -2067,7 +2075,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -2098,7 +2107,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -2129,7 +2139,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -2160,7 +2171,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -2191,7 +2203,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -2222,7 +2235,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -2253,7 +2267,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -2284,7 +2299,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -2315,7 +2331,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -2346,7 +2363,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -2377,7 +2395,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -2408,7 +2427,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -2439,7 +2459,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -2470,7 +2491,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -2501,7 +2523,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -2532,7 +2555,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -2563,7 +2587,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -2594,7 +2619,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CleaningRobot.Program.Basic.GoHome": {
           "ids": [
@@ -2625,7 +2651,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CleaningRobot.Program.Cleaning.CleanAll": {
           "ids": [
@@ -2656,7 +2683,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CleaningRobot.Program.Cleaning.CleanMap": {
           "ids": [
@@ -2687,7 +2715,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -6371,7 +6400,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -6412,7 +6442,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -6453,7 +6484,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -6494,7 +6526,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -6535,7 +6568,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -6576,7 +6610,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -6617,7 +6652,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -6658,7 +6694,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -6699,7 +6736,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -6740,7 +6778,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -6781,7 +6820,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -6822,7 +6862,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -6863,7 +6904,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -6904,7 +6946,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -6945,7 +6988,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -6986,7 +7030,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -7027,7 +7072,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -7068,7 +7114,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -7109,7 +7156,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -7150,7 +7198,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.CaffeGrande": {
           "ids": [
@@ -7191,7 +7240,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.CaffeLatte": {
           "ids": [
@@ -7232,7 +7282,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.Cappuccino": {
           "ids": [
@@ -7273,7 +7324,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.Coffee": {
           "ids": [
@@ -7314,7 +7366,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.CoffeePot": {
           "ids": [
@@ -7355,7 +7408,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.Espresso": {
           "ids": [
@@ -7396,7 +7450,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.EspressoDoppio": {
           "ids": [
@@ -7437,7 +7492,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.EspressoMacchiato": {
           "ids": [
@@ -7478,7 +7534,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.HotWater": {
           "ids": [
@@ -7519,7 +7576,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.LatteMacchiato": {
           "ids": [
@@ -7560,7 +7618,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.MilkFroth": {
           "ids": [
@@ -7601,7 +7660,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.Ristretto": {
           "ids": [
@@ -7642,7 +7702,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.WarmMilk": {
           "ids": [
@@ -7683,7 +7744,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.Beverage.XLCoffee": {
           "ids": [
@@ -7724,7 +7786,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.ApplianceOffRinsing": {
           "ids": [
@@ -7765,7 +7828,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.ApplianceOnRinsing": {
           "ids": [
@@ -7806,7 +7870,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.AutoClean": {
           "ids": [
@@ -7847,7 +7912,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.AutoDescale": {
           "ids": [
@@ -7888,7 +7954,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.CalcNClean": {
           "ids": [
@@ -7929,7 +7996,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.Clean": {
           "ids": [
@@ -7970,7 +8038,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.CleanBrewingUnitManually": {
           "ids": [
@@ -8011,7 +8080,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.CleanBrewingUnitManuallyDetailed": {
           "ids": [
@@ -8052,7 +8122,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.CleanOutletManually": {
           "ids": [
@@ -8093,7 +8164,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.Descale": {
           "ids": [
@@ -8134,7 +8206,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.FrostProtection": {
           "ids": [
@@ -8175,7 +8248,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.RemoveWaterFilter": {
           "ids": [
@@ -8216,7 +8290,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.ReplaceWaterFilter": {
           "ids": [
@@ -8257,7 +8332,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.RinseMilkSystem": {
           "ids": [
@@ -8298,7 +8374,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CleaningModes.RinseWaterFilter": {
           "ids": [
@@ -8339,7 +8416,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.Americano": {
           "ids": [
@@ -8380,7 +8458,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.BlackEye": {
           "ids": [
@@ -8421,7 +8500,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.CafeAuLait": {
           "ids": [
@@ -8462,7 +8542,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.CafeConLeche": {
           "ids": [
@@ -8503,7 +8584,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.CafeCortado": {
           "ids": [
@@ -8544,7 +8626,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.ColdBrew": {
           "ids": [
@@ -8585,7 +8668,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.ColdBrewMacchiato": {
           "ids": [
@@ -8626,7 +8710,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.Cortado": {
           "ids": [
@@ -8667,7 +8752,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.DeadEye": {
           "ids": [
@@ -8708,7 +8794,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.Doppio": {
           "ids": [
@@ -8749,7 +8836,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.FlatWhite": {
           "ids": [
@@ -8790,7 +8878,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.Galao": {
           "ids": [
@@ -8831,7 +8920,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.Garoto": {
           "ids": [
@@ -8872,7 +8962,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.GrosserBrauner": {
           "ids": [
@@ -8913,7 +9004,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.Kaapi": {
           "ids": [
@@ -8954,7 +9046,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.KleinerBrauner": {
           "ids": [
@@ -8995,7 +9088,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.KoffieVerkeerd": {
           "ids": [
@@ -9036,7 +9130,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.RedEye": {
           "ids": [
@@ -9077,7 +9172,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.SlowBrew": {
           "ids": [
@@ -9118,7 +9214,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.Verlaengerter": {
           "ids": [
@@ -9159,7 +9256,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.VerlaengerterBraun": {
           "ids": [
@@ -9200,7 +9298,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.CoffeeWorld.WienerMelange": {
           "ids": [
@@ -9241,7 +9340,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.MyCoffee.MyCoffee1": {
           "ids": [
@@ -9282,7 +9382,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.MyCoffee.MyCoffee2": {
           "ids": [
@@ -9323,7 +9424,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.MyCoffee.MyCoffee3": {
           "ids": [
@@ -9364,7 +9466,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.MyCoffee.MyCoffee4": {
           "ids": [
@@ -9405,7 +9508,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.MyCoffee.MyCoffee5": {
           "ids": [
@@ -9446,7 +9550,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.MyCoffee.MyCoffee6": {
           "ids": [
@@ -9487,7 +9592,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.MyCoffee.MyCoffee7": {
           "ids": [
@@ -9528,7 +9634,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "ConsumerProducts.CoffeeMaker.Program.MyCoffee.MyCoffee8": {
           "ids": [
@@ -9569,7 +9676,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -19140,7 +19248,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -19161,7 +19270,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -19182,7 +19292,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -19203,7 +19314,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -19224,7 +19336,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -19245,7 +19358,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -19266,7 +19380,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -19287,7 +19402,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -19308,7 +19424,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -19329,7 +19446,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -19350,7 +19468,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -19371,7 +19490,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -19392,7 +19512,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -19413,7 +19534,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -19434,7 +19556,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -19455,7 +19578,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -19476,7 +19600,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -19497,7 +19622,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -19518,7 +19644,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -19539,7 +19666,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Automatic": {
           "ids": [
@@ -19560,7 +19688,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.DelayedShutOff": {
           "ids": [
@@ -19581,7 +19710,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Interval": {
           "ids": [
@@ -19602,7 +19732,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Venting": {
           "ids": [
@@ -19623,7 +19754,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -22579,7 +22711,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -22648,7 +22781,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -22717,7 +22851,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -22786,7 +22921,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -22855,7 +22991,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -22924,7 +23061,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -22993,7 +23131,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -23062,7 +23201,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -23131,7 +23271,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -23200,7 +23341,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -23269,7 +23411,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -23338,7 +23481,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -23407,7 +23551,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -23476,7 +23621,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -23545,7 +23691,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -23614,7 +23761,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -23683,7 +23831,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -23752,7 +23901,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -23821,7 +23971,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -23890,7 +24041,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Auto1": {
           "ids": [
@@ -23959,7 +24111,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Auto2": {
           "ids": [
@@ -24028,7 +24181,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Auto3": {
           "ids": [
@@ -24097,7 +24251,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.AutoHalfLoad": {
           "ids": [
@@ -24166,7 +24321,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Eco50": {
           "ids": [
@@ -24235,7 +24391,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.ExpressSparkle65": {
           "ids": [
@@ -24304,7 +24461,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Glas40": {
           "ids": [
@@ -24373,7 +24531,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.GlassCare": {
           "ids": [
@@ -24442,7 +24601,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.GlassShine": {
           "ids": [
@@ -24511,7 +24671,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Intensiv45": {
           "ids": [
@@ -24580,7 +24741,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Intensiv70": {
           "ids": [
@@ -24649,7 +24811,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.IntensivPower": {
           "ids": [
@@ -24718,7 +24881,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Kurz60": {
           "ids": [
@@ -24787,7 +24951,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.LearningDishwasher": {
           "ids": [
@@ -24856,7 +25021,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.MachineCare": {
           "ids": [
@@ -24925,7 +25091,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.MagicDaily": {
           "ids": [
@@ -24994,7 +25161,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.MaxEfficient": {
           "ids": [
@@ -25063,7 +25231,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.MaximumCleaning": {
           "ids": [
@@ -25132,7 +25301,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.MixedLoad": {
           "ids": [
@@ -25201,7 +25371,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.NightWash": {
           "ids": [
@@ -25270,7 +25441,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Normal45": {
           "ids": [
@@ -25339,7 +25511,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Normal65": {
           "ids": [
@@ -25408,7 +25581,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.PreRinse": {
           "ids": [
@@ -25477,7 +25651,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Quick45": {
           "ids": [
@@ -25546,7 +25721,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Quick65": {
           "ids": [
@@ -25615,7 +25791,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.QuickD": {
           "ids": [
@@ -25684,7 +25861,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.SteamFresh": {
           "ids": [
@@ -25753,7 +25931,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Dishcare.Dishwasher.Program.Super60": {
           "ids": [
@@ -25822,7 +26001,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -31874,7 +32054,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -31909,7 +32090,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -31944,7 +32126,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -31979,7 +32162,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -32014,7 +32198,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -32049,7 +32234,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -32084,7 +32270,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -32119,7 +32306,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -32154,7 +32342,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -32189,7 +32378,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -32224,7 +32414,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -32259,7 +32450,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -32294,7 +32486,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -32329,7 +32522,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -32364,7 +32558,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -32399,7 +32594,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -32434,7 +32630,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -32469,7 +32666,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -32504,7 +32702,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -32539,7 +32738,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.AntiShrink": {
           "ids": [
@@ -32574,7 +32774,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Bedlinens": {
           "ids": [
@@ -32609,7 +32810,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Blankets": {
           "ids": [
@@ -32644,7 +32846,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.BusinessShirts": {
           "ids": [
@@ -32679,7 +32882,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.BusinessShirts.EasyIron": {
           "ids": [
@@ -32714,7 +32918,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.ColdRefresh.1Piece": {
           "ids": [
@@ -32749,7 +32954,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.ColdRefresh.5Piece": {
           "ids": [
@@ -32784,7 +32990,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.ColdRefresh.Business": {
           "ids": [
@@ -32819,7 +33026,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.ColdRefresh.ColdRefresh.ColdRefresh": {
           "ids": [
@@ -32854,7 +33062,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.ConnectedDry": {
           "ids": [
@@ -32889,7 +33098,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Cotton": {
           "ids": [
@@ -32924,7 +33134,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Cotton.CottonEco": {
           "ids": [
@@ -32959,7 +33170,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Cotton.Eco4060": {
           "ids": [
@@ -32994,7 +33206,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Delicates": {
           "ids": [
@@ -33029,7 +33242,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Dessous": {
           "ids": [
@@ -33064,7 +33278,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.DownFeathers": {
           "ids": [
@@ -33099,7 +33314,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.EasyCare.EasyCare": {
           "ids": [
@@ -33134,7 +33350,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Hygiene": {
           "ids": [
@@ -33169,7 +33386,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.InBasket": {
           "ids": [
@@ -33204,7 +33422,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.InBasket.WoolBasket": {
           "ids": [
@@ -33239,7 +33458,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Jeans": {
           "ids": [
@@ -33274,7 +33494,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.MaintenanceCare1.MaintenanceCare1.QuickCare": {
           "ids": [
@@ -33309,7 +33530,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.MaintenanceCare2.MaintenanceCare2.DepthCare": {
           "ids": [
@@ -33344,7 +33566,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Mix": {
           "ids": [
@@ -33379,7 +33602,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.MyTime.MyDryingTime": {
           "ids": [
@@ -33414,7 +33638,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Outdoor": {
           "ids": [
@@ -33449,7 +33674,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Outdoor.Sportswear": {
           "ids": [
@@ -33484,7 +33710,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Pillow": {
           "ids": [
@@ -33519,7 +33746,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Shirts15": {
           "ids": [
@@ -33554,7 +33782,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Super40": {
           "ids": [
@@ -33589,7 +33818,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Synthetic": {
           "ids": [
@@ -33624,7 +33854,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.SyntheticRefresh": {
           "ids": [
@@ -33659,7 +33890,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeCold": {
           "ids": [
@@ -33694,7 +33926,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeCold.AirFluff": {
           "ids": [
@@ -33729,7 +33962,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeColdFix.TimeCold20": {
           "ids": [
@@ -33764,7 +33998,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeColdFix.TimeCold30": {
           "ids": [
@@ -33799,7 +34034,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeColdFix.TimeCold60": {
           "ids": [
@@ -33834,7 +34070,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeWarm": {
           "ids": [
@@ -33869,7 +34106,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeWarmFix.TimeWarm30": {
           "ids": [
@@ -33904,7 +34142,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeWarmFix.TimeWarm40": {
           "ids": [
@@ -33939,7 +34178,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeWarmFix.TimeWarm60": {
           "ids": [
@@ -33974,7 +34214,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Towels": {
           "ids": [
@@ -34009,7 +34250,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.WoolFinish": {
           "ids": [
@@ -34044,7 +34286,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -46732,7 +46975,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -46753,7 +46997,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -46774,7 +47019,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -46795,7 +47041,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -46816,7 +47063,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -46837,7 +47085,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -46858,7 +47107,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -46879,7 +47129,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -46900,7 +47151,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -46921,7 +47173,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -46942,7 +47195,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -46963,7 +47217,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -46984,7 +47239,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -47005,7 +47261,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -47026,7 +47283,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -47047,7 +47305,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -47068,7 +47327,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -47089,7 +47349,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -47110,7 +47371,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -47131,7 +47393,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Automatic": {
           "ids": [
@@ -47152,7 +47415,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.DelayedShutOff": {
           "ids": [
@@ -47173,7 +47437,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Interval": {
           "ids": [
@@ -47194,7 +47459,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Venting": {
           "ids": [
@@ -47215,7 +47481,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Hob.Program.FryingSensorMode": {
           "ids": [
@@ -47236,7 +47503,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Hob.Program.PowerLevelMode": {
           "ids": [
@@ -47257,7 +47525,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Hob.Program.PowerMoveMode": {
           "ids": [
@@ -47278,7 +47547,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -52005,7 +52275,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -52026,7 +52297,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -52047,7 +52319,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -52068,7 +52341,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -52089,7 +52363,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -52110,7 +52385,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -52131,7 +52407,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -52152,7 +52429,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -52173,7 +52451,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -52194,7 +52473,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -52215,7 +52495,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -52236,7 +52517,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -52257,7 +52539,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -52278,7 +52561,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -52299,7 +52583,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -52320,7 +52605,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -52341,7 +52627,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -52362,7 +52649,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -52383,7 +52671,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -52404,7 +52693,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Automatic": {
           "ids": [
@@ -52425,7 +52715,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.DelayedShutOff": {
           "ids": [
@@ -52446,7 +52737,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Interval": {
           "ids": [
@@ -52467,7 +52759,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Venting": {
           "ids": [
@@ -52488,7 +52781,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -55667,7 +55961,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -55710,7 +56005,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -55753,7 +56049,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -55796,7 +56093,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -55839,7 +56137,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -55882,7 +56181,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -55925,7 +56225,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -55968,7 +56269,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -56011,7 +56313,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -56054,7 +56357,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -56097,7 +56401,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -56140,7 +56445,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -56183,7 +56489,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -56226,7 +56533,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -56269,7 +56577,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -56312,7 +56621,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -56355,7 +56665,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -56398,7 +56709,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -56441,7 +56753,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -56484,7 +56797,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Automatic": {
           "ids": [
@@ -56527,7 +56841,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.DelayedShutOff": {
           "ids": [
@@ -56570,7 +56885,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Interval": {
           "ids": [
@@ -56613,7 +56929,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Venting": {
           "ids": [
@@ -56656,7 +56973,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Cleaning.Draining": {
           "ids": [
@@ -56699,7 +57017,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Cleaning.Drying": {
           "ids": [
@@ -56742,7 +57061,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Cleaning.EasyClean": {
           "ids": [
@@ -56785,7 +57105,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Cleaning.Ecolysis": {
           "ids": [
@@ -56828,7 +57149,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Cleaning.Pyrolysis": {
           "ids": [
@@ -56871,7 +57193,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.CleaningModes.AutoSteamCalibration": {
           "ids": [
@@ -56914,7 +57237,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Automatic.Conv.Microwave.PizzaThinCrust1Slice": {
           "ids": [
@@ -56957,7 +57281,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Automatic.Conv.Steam.BonelessPorkNeckJoint": {
           "ids": [
@@ -57000,7 +57325,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Automatic.Microwave.GefluegelteileAuftauen": {
           "ids": [
@@ -57043,7 +57369,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Automatic.Microwave.Haehnchenteile": {
           "ids": [
@@ -57086,7 +57413,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Automatic.Microwave.PommesFrites": {
           "ids": [
@@ -57129,7 +57457,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.FreshLasagne": {
           "ids": [
@@ -57172,7 +57501,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.FruitTartOrCheesecakeWithPastryBase": {
           "ids": [
@@ -57215,7 +57545,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.MeatProbe.GooseBreast": {
           "ids": [
@@ -57258,7 +57589,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.PizzaChilled": {
           "ids": [
@@ -57301,7 +57633,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.PotatoGratinRawIngredients4CmDeep": {
           "ids": [
@@ -57344,7 +57677,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.Steam.MeatProbe.BonelessPorkNeckJoint": {
           "ids": [
@@ -57387,7 +57721,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.Steam.MeatProbe.TurkeyBreast": {
           "ids": [
@@ -57430,7 +57765,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.Steam.PartCookedBreadRollsOrBaguette": {
           "ids": [
@@ -57473,7 +57809,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.FullSteam.Broccoli": {
           "ids": [
@@ -57516,7 +57853,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.SubsequentCooking": {
           "ids": [
@@ -57559,7 +57897,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.2DHotAir": {
           "ids": [
@@ -57602,7 +57941,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.3DHotAir": {
           "ids": [
@@ -57645,7 +57985,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.AirFry": {
           "ids": [
@@ -57688,7 +58029,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.BottomHeating": {
           "ids": [
@@ -57731,7 +58073,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.BreadBaking": {
           "ids": [
@@ -57774,7 +58117,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.Defrost": {
           "ids": [
@@ -57817,7 +58161,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.Desiccation": {
           "ids": [
@@ -57860,7 +58205,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.DoughProving": {
           "ids": [
@@ -57903,7 +58249,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.FrozenHeatupSpecial": {
           "ids": [
@@ -57946,7 +58293,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.FullSurfaceGrill": {
           "ids": [
@@ -57989,7 +58337,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.GrillLargeArea": {
           "ids": [
@@ -58032,7 +58381,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.GrillSmallArea": {
           "ids": [
@@ -58075,7 +58425,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAir": {
           "ids": [
@@ -58118,7 +58469,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAir100Steam": {
           "ids": [
@@ -58161,7 +58513,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAir30Steam": {
           "ids": [
@@ -58204,7 +58557,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAir60Steam": {
           "ids": [
@@ -58247,7 +58601,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAir80Steam": {
           "ids": [
@@ -58290,7 +58645,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAirEco": {
           "ids": [
@@ -58333,7 +58689,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAirGentle": {
           "ids": [
@@ -58376,7 +58733,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAirGrilling": {
           "ids": [
@@ -58419,7 +58777,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.IntensiveHeat": {
           "ids": [
@@ -58462,7 +58821,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.KeepWarm": {
           "ids": [
@@ -58505,7 +58865,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.LetRest": {
           "ids": [
@@ -58548,7 +58909,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.PizzaSetting": {
           "ids": [
@@ -58591,7 +58953,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.PreHeating": {
           "ids": [
@@ -58634,7 +58997,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.PreheatOvenware": {
           "ids": [
@@ -58677,7 +59041,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.Proof": {
           "ids": [
@@ -58720,7 +59085,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.SabbathProgramme": {
           "ids": [
@@ -58763,7 +59129,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.SlowCook": {
           "ids": [
@@ -58806,7 +59173,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.TopBottomHeating": {
           "ids": [
@@ -58849,7 +59217,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.TopBottomHeatingEco": {
           "ids": [
@@ -58892,7 +59261,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.WarmingDrawer": {
           "ids": [
@@ -58935,7 +59305,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.1000Watt": {
           "ids": [
@@ -58978,7 +59349,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.180Watt": {
           "ids": [
@@ -59021,7 +59393,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.360Watt": {
           "ids": [
@@ -59064,7 +59437,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.450Watt": {
           "ids": [
@@ -59107,7 +59481,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.600Watt": {
           "ids": [
@@ -59150,7 +59525,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.900Watt": {
           "ids": [
@@ -59193,7 +59569,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.90Watt": {
           "ids": [
@@ -59236,7 +59613,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.Max": {
           "ids": [
@@ -59279,7 +59657,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SteamModes.DoughProving": {
           "ids": [
@@ -59322,7 +59701,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SteamModes.Reheat": {
           "ids": [
@@ -59365,7 +59745,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SteamModes.Steam": {
           "ids": [
@@ -59408,7 +59789,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SubsequentMode.ContinueCooking": {
           "ids": [
@@ -59451,7 +59833,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SubsequentMode.KeepWarm": {
           "ids": [
@@ -59494,7 +59877,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SubsequentMode.LeaveToRest": {
           "ids": [
@@ -59537,7 +59921,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SubsequentMode.Microwave": {
           "ids": [
@@ -59580,7 +59965,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -63312,7 +63698,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -63355,7 +63742,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -63398,7 +63786,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -63441,7 +63830,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -63484,7 +63874,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -63527,7 +63918,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -63570,7 +63962,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -63613,7 +64006,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -63656,7 +64050,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -63699,7 +64094,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -63742,7 +64138,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -63785,7 +64182,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -63828,7 +64226,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -63871,7 +64270,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -63914,7 +64314,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -63957,7 +64358,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -64000,7 +64402,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -64043,7 +64446,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -64086,7 +64490,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -64129,7 +64534,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Automatic": {
           "ids": [
@@ -64172,7 +64578,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.DelayedShutOff": {
           "ids": [
@@ -64215,7 +64622,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Interval": {
           "ids": [
@@ -64258,7 +64666,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Venting": {
           "ids": [
@@ -64301,7 +64710,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Cleaning.Draining": {
           "ids": [
@@ -64344,7 +64754,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Cleaning.Drying": {
           "ids": [
@@ -64387,7 +64798,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Cleaning.EasyClean": {
           "ids": [
@@ -64430,7 +64842,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Cleaning.Ecolysis": {
           "ids": [
@@ -64473,7 +64886,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Cleaning.Pyrolysis": {
           "ids": [
@@ -64516,7 +64930,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.CleaningModes.AutoSteamCalibration": {
           "ids": [
@@ -64559,7 +64974,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Automatic.Conv.Microwave.PizzaThinCrust1Slice": {
           "ids": [
@@ -64602,7 +65018,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Automatic.Conv.Steam.BonelessPorkNeckJoint": {
           "ids": [
@@ -64645,7 +65062,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Automatic.Microwave.GefluegelteileAuftauen": {
           "ids": [
@@ -64688,7 +65106,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Automatic.Microwave.Haehnchenteile": {
           "ids": [
@@ -64731,7 +65150,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Automatic.Microwave.PommesFrites": {
           "ids": [
@@ -64774,7 +65194,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.FreshLasagne": {
           "ids": [
@@ -64817,7 +65238,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.FruitTartOrCheesecakeWithPastryBase": {
           "ids": [
@@ -64860,7 +65282,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.MeatProbe.GooseBreast": {
           "ids": [
@@ -64903,7 +65326,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.PizzaChilled": {
           "ids": [
@@ -64946,7 +65370,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.PotatoGratinRawIngredients4CmDeep": {
           "ids": [
@@ -64989,7 +65414,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.Steam.MeatProbe.BonelessPorkNeckJoint": {
           "ids": [
@@ -65032,7 +65458,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.Steam.MeatProbe.TurkeyBreast": {
           "ids": [
@@ -65075,7 +65502,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.Conv.Steam.PartCookedBreadRollsOrBaguette": {
           "ids": [
@@ -65118,7 +65546,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.Recommendation.FullSteam.Broccoli": {
           "ids": [
@@ -65161,7 +65590,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Dish.SubsequentCooking": {
           "ids": [
@@ -65204,7 +65634,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.2DHotAir": {
           "ids": [
@@ -65247,7 +65678,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.3DHotAir": {
           "ids": [
@@ -65290,7 +65722,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.AirFry": {
           "ids": [
@@ -65333,7 +65766,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.BottomHeating": {
           "ids": [
@@ -65376,7 +65810,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.BreadBaking": {
           "ids": [
@@ -65419,7 +65854,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.Defrost": {
           "ids": [
@@ -65462,7 +65898,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.Desiccation": {
           "ids": [
@@ -65505,7 +65942,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.DoughProving": {
           "ids": [
@@ -65548,7 +65986,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.FrozenHeatupSpecial": {
           "ids": [
@@ -65591,7 +66030,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.FullSurfaceGrill": {
           "ids": [
@@ -65634,7 +66074,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.GrillLargeArea": {
           "ids": [
@@ -65677,7 +66118,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.GrillSmallArea": {
           "ids": [
@@ -65720,7 +66162,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAir": {
           "ids": [
@@ -65763,7 +66206,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAir100Steam": {
           "ids": [
@@ -65806,7 +66250,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAir30Steam": {
           "ids": [
@@ -65849,7 +66294,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAir60Steam": {
           "ids": [
@@ -65892,7 +66338,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAir80Steam": {
           "ids": [
@@ -65935,7 +66382,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAirEco": {
           "ids": [
@@ -65978,7 +66426,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAirGentle": {
           "ids": [
@@ -66021,7 +66470,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.HotAirGrilling": {
           "ids": [
@@ -66064,7 +66514,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.IntensiveHeat": {
           "ids": [
@@ -66107,7 +66558,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.KeepWarm": {
           "ids": [
@@ -66150,7 +66602,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.LetRest": {
           "ids": [
@@ -66193,7 +66646,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.PizzaSetting": {
           "ids": [
@@ -66236,7 +66690,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.PreHeating": {
           "ids": [
@@ -66279,7 +66734,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.PreheatOvenware": {
           "ids": [
@@ -66322,7 +66778,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.Proof": {
           "ids": [
@@ -66365,7 +66822,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.SabbathProgramme": {
           "ids": [
@@ -66408,7 +66866,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.SlowCook": {
           "ids": [
@@ -66451,7 +66910,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.TopBottomHeating": {
           "ids": [
@@ -66494,7 +66954,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.TopBottomHeatingEco": {
           "ids": [
@@ -66537,7 +66998,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.HeatingMode.WarmingDrawer": {
           "ids": [
@@ -66580,7 +67042,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.1000Watt": {
           "ids": [
@@ -66623,7 +67086,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.180Watt": {
           "ids": [
@@ -66666,7 +67130,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.360Watt": {
           "ids": [
@@ -66709,7 +67174,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.450Watt": {
           "ids": [
@@ -66752,7 +67218,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.600Watt": {
           "ids": [
@@ -66795,7 +67262,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.900Watt": {
           "ids": [
@@ -66838,7 +67306,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.90Watt": {
           "ids": [
@@ -66881,7 +67350,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.Microwave.Max": {
           "ids": [
@@ -66924,7 +67394,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SteamModes.DoughProving": {
           "ids": [
@@ -66967,7 +67438,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SteamModes.Reheat": {
           "ids": [
@@ -67010,7 +67482,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SteamModes.Steam": {
           "ids": [
@@ -67053,7 +67526,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SubsequentMode.ContinueCooking": {
           "ids": [
@@ -67096,7 +67570,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SubsequentMode.KeepWarm": {
           "ids": [
@@ -67139,7 +67614,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SubsequentMode.LeaveToRest": {
           "ids": [
@@ -67182,7 +67658,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Oven.Program.SubsequentMode.Microwave": {
           "ids": [
@@ -67225,7 +67702,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -76934,7 +77412,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -76955,7 +77434,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -76976,7 +77456,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -76997,7 +77478,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -77018,7 +77500,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -77039,7 +77522,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -77060,7 +77544,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -77081,7 +77566,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -77102,7 +77588,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -77123,7 +77610,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -77144,7 +77632,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -77165,7 +77654,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -77186,7 +77676,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -77207,7 +77698,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -77228,7 +77720,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -77249,7 +77742,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -77270,7 +77764,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -77291,7 +77786,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -77312,7 +77808,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -77333,7 +77830,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Automatic": {
           "ids": [
@@ -77354,7 +77852,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.DelayedShutOff": {
           "ids": [
@@ -77375,7 +77874,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Interval": {
           "ids": [
@@ -77396,7 +77896,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "Cooking.Common.Program.Hood.Venting": {
           "ids": [
@@ -77417,7 +77918,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -80499,7 +81001,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -80565,7 +81068,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -80631,7 +81135,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -80697,7 +81202,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -80763,7 +81269,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -80829,7 +81336,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -80895,7 +81403,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -80961,7 +81470,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -81027,7 +81537,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -81093,7 +81604,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -81159,7 +81671,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -81225,7 +81738,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -81291,7 +81805,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -81357,7 +81872,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -81423,7 +81939,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -81489,7 +82006,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -81555,7 +82073,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -81621,7 +82140,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -81687,7 +82207,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -81753,7 +82274,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Auto30": {
           "ids": [
@@ -81819,7 +82341,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Auto40": {
           "ids": [
@@ -81885,7 +82408,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Auto60": {
           "ids": [
@@ -81951,7 +82475,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Chiffon": {
           "ids": [
@@ -82017,7 +82542,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Cotton": {
           "ids": [
@@ -82083,7 +82609,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Cotton.Colour": {
           "ids": [
@@ -82149,7 +82676,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Cotton.CottonEco": {
           "ids": [
@@ -82215,7 +82743,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Cotton.Eco4060": {
           "ids": [
@@ -82281,7 +82810,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Curtains": {
           "ids": [
@@ -82347,7 +82877,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.DarkWash": {
           "ids": [
@@ -82413,7 +82944,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.DelicatesSilk": {
           "ids": [
@@ -82479,7 +83011,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Dessous": {
           "ids": [
@@ -82545,7 +83078,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.DownDuvet.Duvet": {
           "ids": [
@@ -82611,7 +83145,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.DrumClean": {
           "ids": [
@@ -82677,7 +83212,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.DrumClean.DrumClean70.DrumClean70": {
           "ids": [
@@ -82743,7 +83279,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.EasyCare": {
           "ids": [
@@ -82809,7 +83346,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.HygienePlus": {
           "ids": [
@@ -82875,7 +83413,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Mix": {
           "ids": [
@@ -82941,7 +83480,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Mix.NightWash": {
           "ids": [
@@ -83007,7 +83547,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Monsoon": {
           "ids": [
@@ -83073,7 +83614,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.MyTime": {
           "ids": [
@@ -83139,7 +83681,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Outdoor": {
           "ids": [
@@ -83205,7 +83748,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.PlushToy": {
           "ids": [
@@ -83271,7 +83815,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.PowerSpeed59": {
           "ids": [
@@ -83337,7 +83882,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Rinse": {
           "ids": [
@@ -83403,7 +83949,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Rinse.RinseSpinDrain": {
           "ids": [
@@ -83469,7 +84016,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Sensitive": {
           "ids": [
@@ -83535,7 +84083,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.ShirtsBlouses": {
           "ids": [
@@ -83601,7 +84150,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Spin.SpinDrain": {
           "ids": [
@@ -83667,7 +84217,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.SportFitness": {
           "ids": [
@@ -83733,7 +84284,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.SportShoes": {
           "ids": [
@@ -83799,7 +84351,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Steaming.Steaming": {
           "ids": [
@@ -83865,7 +84418,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Super153045.Super15": {
           "ids": [
@@ -83931,7 +84485,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Super153045.Super1530": {
           "ids": [
@@ -83997,7 +84552,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Super153045.Super30": {
           "ids": [
@@ -84063,7 +84619,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Towels": {
           "ids": [
@@ -84129,7 +84686,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.WashAndDry.60": {
           "ids": [
@@ -84195,7 +84753,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.WashAndDry.90": {
           "ids": [
@@ -84261,7 +84820,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.WaterProof": {
           "ids": [
@@ -84327,7 +84887,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.WaterProofIDOS.WaterProofIDOS.WaterProofIDOS": {
           "ids": [
@@ -84393,7 +84954,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Wool": {
           "ids": [
@@ -84459,7 +85021,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -92504,7 +93067,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.002": {
           "ids": [
@@ -92588,7 +93152,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.003": {
           "ids": [
@@ -92672,7 +93237,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.004": {
           "ids": [
@@ -92756,7 +93322,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.005": {
           "ids": [
@@ -92840,7 +93407,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.006": {
           "ids": [
@@ -92924,7 +93492,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.007": {
           "ids": [
@@ -93008,7 +93577,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.008": {
           "ids": [
@@ -93092,7 +93662,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.009": {
           "ids": [
@@ -93176,7 +93747,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.010": {
           "ids": [
@@ -93260,7 +93832,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.011": {
           "ids": [
@@ -93344,7 +93917,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.012": {
           "ids": [
@@ -93428,7 +94002,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.013": {
           "ids": [
@@ -93512,7 +94087,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.014": {
           "ids": [
@@ -93596,7 +94172,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.015": {
           "ids": [
@@ -93680,7 +94257,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.016": {
           "ids": [
@@ -93764,7 +94342,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.017": {
           "ids": [
@@ -93848,7 +94427,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.018": {
           "ids": [
@@ -93932,7 +94512,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.019": {
           "ids": [
@@ -94016,7 +94597,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "BSH.Common.Program.Favorite.020": {
           "ids": [
@@ -94100,7 +94682,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.AntiShrink": {
           "ids": [
@@ -94184,7 +94767,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Bedlinens": {
           "ids": [
@@ -94268,7 +94852,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Blankets": {
           "ids": [
@@ -94352,7 +94937,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.BusinessShirts": {
           "ids": [
@@ -94436,7 +95022,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.BusinessShirts.EasyIron": {
           "ids": [
@@ -94520,7 +95107,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.ColdRefresh.1Piece": {
           "ids": [
@@ -94604,7 +95192,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.ColdRefresh.5Piece": {
           "ids": [
@@ -94688,7 +95277,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.ColdRefresh.Business": {
           "ids": [
@@ -94772,7 +95362,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.ColdRefresh.ColdRefresh.ColdRefresh": {
           "ids": [
@@ -94856,7 +95447,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.ConnectedDry": {
           "ids": [
@@ -94940,7 +95532,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Cotton": {
           "ids": [
@@ -95024,7 +95617,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Cotton.CottonEco": {
           "ids": [
@@ -95108,7 +95702,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Cotton.Eco4060": {
           "ids": [
@@ -95192,7 +95787,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Delicates": {
           "ids": [
@@ -95276,7 +95872,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Dessous": {
           "ids": [
@@ -95360,7 +95957,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.DownFeathers": {
           "ids": [
@@ -95444,7 +96042,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.EasyCare.EasyCare": {
           "ids": [
@@ -95528,7 +96127,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Hygiene": {
           "ids": [
@@ -95612,7 +96212,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.InBasket": {
           "ids": [
@@ -95696,7 +96297,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.InBasket.WoolBasket": {
           "ids": [
@@ -95780,7 +96382,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Jeans": {
           "ids": [
@@ -95864,7 +96467,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.MaintenanceCare1.MaintenanceCare1.QuickCare": {
           "ids": [
@@ -95948,7 +96552,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.MaintenanceCare2.MaintenanceCare2.DepthCare": {
           "ids": [
@@ -96032,7 +96637,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Mix": {
           "ids": [
@@ -96116,7 +96722,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.MyTime.MyDryingTime": {
           "ids": [
@@ -96200,7 +96807,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Outdoor": {
           "ids": [
@@ -96284,7 +96892,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Outdoor.Sportswear": {
           "ids": [
@@ -96368,7 +96977,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Pillow": {
           "ids": [
@@ -96452,7 +97062,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Shirts15": {
           "ids": [
@@ -96536,7 +97147,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Super40": {
           "ids": [
@@ -96620,7 +97232,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Synthetic": {
           "ids": [
@@ -96704,7 +97317,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.SyntheticRefresh": {
           "ids": [
@@ -96788,7 +97402,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeCold": {
           "ids": [
@@ -96872,7 +97487,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeCold.AirFluff": {
           "ids": [
@@ -96956,7 +97572,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeColdFix.TimeCold20": {
           "ids": [
@@ -97040,7 +97657,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeColdFix.TimeCold30": {
           "ids": [
@@ -97124,7 +97742,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeColdFix.TimeCold60": {
           "ids": [
@@ -97208,7 +97827,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeWarm": {
           "ids": [
@@ -97292,7 +97912,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeWarmFix.TimeWarm30": {
           "ids": [
@@ -97376,7 +97997,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeWarmFix.TimeWarm40": {
           "ids": [
@@ -97460,7 +98082,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.TimeWarmFix.TimeWarm60": {
           "ids": [
@@ -97544,7 +98167,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.Towels": {
           "ids": [
@@ -97628,7 +98252,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Dryer.Program.WoolFinish": {
           "ids": [
@@ -97712,7 +98337,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Auto30": {
           "ids": [
@@ -97796,7 +98422,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Auto40": {
           "ids": [
@@ -97880,7 +98507,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Auto60": {
           "ids": [
@@ -97964,7 +98592,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Chiffon": {
           "ids": [
@@ -98048,7 +98677,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Cotton": {
           "ids": [
@@ -98132,7 +98762,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Cotton.Colour": {
           "ids": [
@@ -98216,7 +98847,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Cotton.CottonEco": {
           "ids": [
@@ -98300,7 +98932,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Cotton.Eco4060": {
           "ids": [
@@ -98384,7 +99017,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Curtains": {
           "ids": [
@@ -98468,7 +99102,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.DarkWash": {
           "ids": [
@@ -98552,7 +99187,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.DelicatesSilk": {
           "ids": [
@@ -98636,7 +99272,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Dessous": {
           "ids": [
@@ -98720,7 +99357,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.DownDuvet.Duvet": {
           "ids": [
@@ -98804,7 +99442,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.DrumClean": {
           "ids": [
@@ -98888,7 +99527,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.DrumClean.DrumClean70.DrumClean70": {
           "ids": [
@@ -98972,7 +99612,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.EasyCare": {
           "ids": [
@@ -99056,7 +99697,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.HygienePlus": {
           "ids": [
@@ -99140,7 +99782,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Mix": {
           "ids": [
@@ -99224,7 +99867,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Mix.NightWash": {
           "ids": [
@@ -99308,7 +99952,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Monsoon": {
           "ids": [
@@ -99392,7 +100037,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.MyTime": {
           "ids": [
@@ -99476,7 +100122,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Outdoor": {
           "ids": [
@@ -99560,7 +100207,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.PlushToy": {
           "ids": [
@@ -99644,7 +100292,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.PowerSpeed59": {
           "ids": [
@@ -99728,7 +100377,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Rinse": {
           "ids": [
@@ -99812,7 +100462,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Rinse.RinseSpinDrain": {
           "ids": [
@@ -99896,7 +100547,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Sensitive": {
           "ids": [
@@ -99980,7 +100632,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.ShirtsBlouses": {
           "ids": [
@@ -100064,7 +100717,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Spin.SpinDrain": {
           "ids": [
@@ -100148,7 +100802,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.SportFitness": {
           "ids": [
@@ -100232,7 +100887,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.SportShoes": {
           "ids": [
@@ -100316,7 +100972,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Steaming.Steaming": {
           "ids": [
@@ -100400,7 +101057,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Super153045.Super15": {
           "ids": [
@@ -100484,7 +101142,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Super153045.Super1530": {
           "ids": [
@@ -100568,7 +101227,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Super153045.Super30": {
           "ids": [
@@ -100652,7 +101312,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Towels": {
           "ids": [
@@ -100736,7 +101397,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.WashAndDry.60": {
           "ids": [
@@ -100820,7 +101482,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.WashAndDry.90": {
           "ids": [
@@ -100904,7 +101567,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.WaterProof": {
           "ids": [
@@ -100988,7 +101652,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.WaterProofIDOS.WaterProofIDOS.WaterProofIDOS": {
           "ids": [
@@ -101072,7 +101737,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.Washer.Program.Wool": {
           "ids": [
@@ -101156,7 +101822,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Cotton": {
           "ids": [
@@ -101240,7 +101907,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Cotton.Cotton.Cotton": {
           "ids": [
@@ -101324,7 +101992,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Cotton.Eco4060": {
           "ids": [
@@ -101408,7 +102077,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.DarkWash.DarkWash.DarkWash": {
           "ids": [
@@ -101492,7 +102162,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.DelicatesSilk": {
           "ids": [
@@ -101576,7 +102247,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.DelicatesSilk.DelicatesSilk.DelicatesSilk": {
           "ids": [
@@ -101660,7 +102332,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.DrumCleanAndDry.DrumCare": {
           "ids": [
@@ -101744,7 +102417,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.DrumCleanDry.DrumCare.DrumCare": {
           "ids": [
@@ -101828,7 +102502,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.EasyCare": {
           "ids": [
@@ -101912,7 +102587,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.EasyCare.HHSynthetics.HHSynthetics": {
           "ids": [
@@ -101996,7 +102672,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.FastWashDry.WD45.WD45": {
           "ids": [
@@ -102080,7 +102757,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.LabelEU19.LabelEU19.Eco4060": {
           "ids": [
@@ -102164,7 +102842,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Mix": {
           "ids": [
@@ -102248,7 +102927,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Mix.HHMix.HHMix": {
           "ids": [
@@ -102332,7 +103012,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.MoistRemove.DrumDry.DrumDry": {
           "ids": [
@@ -102416,7 +103097,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.MyTime.MyTime.MyTime": {
           "ids": [
@@ -102500,7 +103182,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.RefreshWD.Refresh.Refresh": {
           "ids": [
@@ -102584,7 +103267,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Rinse": {
           "ids": [
@@ -102668,7 +103352,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Rinse.Rinse.Rinse": {
           "ids": [
@@ -102752,7 +103437,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Sensitive": {
           "ids": [
@@ -102836,7 +103522,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Sensitive.Sensitive.Sensitive": {
           "ids": [
@@ -102920,7 +103607,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.ShirtsBlouses": {
           "ids": [
@@ -103004,7 +103692,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.ShirtsBlouses.ShirtsBlouses.ShirtsBlouses": {
           "ids": [
@@ -103088,7 +103777,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Spin": {
           "ids": [
@@ -103172,7 +103862,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.SportFitness": {
           "ids": [
@@ -103256,7 +103947,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.SportShoes.SportShoes.SportShoes": {
           "ids": [
@@ -103340,7 +104032,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.WashAndDry.60": {
           "ids": [
@@ -103424,7 +104117,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.WashAndDry.90": {
           "ids": [
@@ -103508,7 +104202,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Wool": {
           "ids": [
@@ -103592,7 +104287,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         },
         "LaundryCare.WasherDryer.Program.Wool.Wool.Wool": {
           "ids": [
@@ -103676,7 +104372,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": false
+          "sel": false,
+          "ownStart": false
         }
       }
     },
@@ -112764,7 +113461,8 @@
           },
           "v": 7,
           "off": false,
-          "sel": true
+          "sel": true,
+          "ownStart": false
         }
       }
     },

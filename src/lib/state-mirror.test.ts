@@ -27,6 +27,14 @@ describe("StateMirror", () => {
     expect(m.differs(`${NS}.b`, { val: null, ack: true })).toBe(true);
   });
 
+  it("knows after the start-up read that a state it did not bring does not exist", () => {
+    const m = new StateMirror();
+    // Nothing read yet: whether the state exists is open, so the caller asks the database.
+    expect(m.held(`${NS}.a`)).toBeUndefined();
+    m.load({ [`${NS}.b`]: { val: 1, ack: true } as ioBroker.State });
+    expect(m.held(`${NS}.a`)).toBeNull();
+  });
+
   it("names the states that are on", () => {
     const m = new StateMirror();
     m.load({

@@ -55,9 +55,6 @@ import {
   isSettingKey,
   numberRole,
   parseConstraints,
-  sharesShortValue,
-  shortEnum,
-  shortEnumIn,
   statePathForKey,
 } from "./value-transformer";
 
@@ -1895,41 +1892,11 @@ export class ApplianceSync {
       lockableDoor,
     );
     for (const t of states) {
-      // A value from the stream (or without a list) comes as the bare last
-      // segment; within the datapoint's own list that segment may name two
-      // programs. The list-unique form keeps the value in the dropdown and the
-      // write path unambiguous (see shortEnumIn). Options keep the bare segment.
       if (notOffered) {
         t.value = null;
       }
       if (staleRead) {
         t.value = undefined;
-      }
-      if (
-        !sharesShortValue(raw.key) &&
-        typeof value === "string" &&
-        t.value === shortEnum(value) &&
-        value.includes(".")
-      ) {
-        // The datapoint's list first: a value-only item brings no list, and the
-        // transformer's fallback candidate set is just the value itself.
-        const known = this.knownStates.get(`${deviceId}.${t.channel}.${t.id}`);
-        const candidates = [
-          ...(known?.bshValues ??
-            t.bshValues ??
-            (raw.key === ACTIVE_PROGRAM_KEY
-              ? this.knownStates.get(`${deviceId}.programs.selectedProgram`)?.bshValues
-              : undefined) ??
-            []),
-          ...(raw.key === ACTIVE_PROGRAM_KEY
-            ? this.programOptions.seenPrograms(deviceId)
-            : selection
-              ? []
-              : (known?.seenValues ?? [])),
-        ];
-        if (candidates.length > 0) {
-          t.value = shortEnumIn(value, [...new Set([...candidates, value])]);
-        }
       }
       // A value-less item (key only, or `null` outside the program roots) cannot
       // say what type its datapoint has — the transformer falls back to text. Its

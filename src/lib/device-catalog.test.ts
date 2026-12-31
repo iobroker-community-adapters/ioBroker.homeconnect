@@ -165,6 +165,12 @@ describe("device catalog integrity", () => {
     expect(named.filter(key => !union.has(key))).toEqual([]);
   });
 
+  it("names every command it explains, so no explanation is lost to a name of the cloud", () => {
+    const commands = Object.entries(STATE_TEXTS).filter(([key]) => key.includes(".Command."));
+    expect(commands.length).toBeGreaterThan(0);
+    expect(commands.filter(([, text]) => !text.name || !text.desc)).toEqual([]);
+  });
+
   it("gives every event of a type its own datapoint id", () => {
     for (const [type, keys] of Object.entries(EVENT_CATALOG)) {
       const ids = keys.map(key => stateIdForKey(key).id);

@@ -153,7 +153,7 @@ describe("SignIn — 2026-11-10: the Home Connect app access (beta)", () => {
       address: "https://qr.home-connect.com/authorize/prod/?code=abc&state=s",
     });
     expect(panel.setState).toHaveBeenCalledWith({
-      actionResult: { ok: true, text: "Signed in to Home Connect." },
+      actionAnswer: { ok: true, text: "Signed in to Home Connect." },
       pasted: "",
     });
     expect(panel.setState).toHaveBeenLastCalledWith({ acting: false });
@@ -166,7 +166,7 @@ describe("SignIn — 2026-11-10: the Home Connect app access (beta)", () => {
     panel.state = { ...panel.state, pasted: "https://qr.home-connect.com/authorize/prod/?code=abc" };
     await panel.finishAppSignIn();
     expect(panel.setState).toHaveBeenCalledWith({
-      actionResult: { ok: false, text: "no sign-in link is open — request a new one" },
+      actionAnswer: { ok: false, text: "no sign-in link is open — request a new one" },
     });
     expect(panel.setState).not.toHaveBeenCalledWith(expect.objectContaining({ pasted: "" }));
   });
@@ -181,7 +181,7 @@ describe("SignIn — 2026-11-10: the Home Connect app access (beta)", () => {
     await panel.openAppPage();
     expect(open).not.toHaveBeenCalled();
     expect(panel.setState).toHaveBeenCalledWith({
-      actionResult: { ok: false, text: "The instance runs with the developer access — save the settings first." },
+      actionAnswer: { ok: false, text: "The instance runs with the developer access — save the settings first." },
     });
     expect(panel.setState).toHaveBeenLastCalledWith({ acting: false });
   });
@@ -380,12 +380,12 @@ describe("SignIn — 2026-09-26: the code, the refusal and the sign-in actions",
     expect(socket.sendTo).toHaveBeenCalledWith("homeconnect.0", "requestSignIn", {});
     expect(panel.setState).toHaveBeenCalledWith({
       acting: true,
-      actionResult: null,
+      actionAnswer: null,
       confirmReset: false,
       actionOf: "signIn",
     });
     expect(panel.setState).toHaveBeenCalledWith({
-      actionResult: { ok: true, text: "A new sign-in link was requested." },
+      actionAnswer: { ok: true, text: "A new sign-in link was requested." },
     });
     expect(panel.setState).toHaveBeenLastCalledWith({ acting: false });
   });
@@ -399,7 +399,7 @@ describe("SignIn — 2026-09-26: the code, the refusal and the sign-in actions",
     await panel.runAction("resetLogin");
     expect(socket.sendTo).toHaveBeenCalledWith("homeconnect.0", "resetLogin", {});
     expect(panel.setState).toHaveBeenCalledWith({
-      actionResult: { ok: false, text: "No Client ID configured — enter it above and save first." },
+      actionAnswer: { ok: false, text: "No Client ID configured — enter it above and save first." },
     });
   });
 
@@ -424,7 +424,7 @@ describe("SignIn — 2026-09-26: the code, the refusal and the sign-in actions",
     const action = panel.runAction("resetLogin");
     await vi.advanceTimersByTimeAsync(70_000);
     await action;
-    expect(panel.setState).toHaveBeenCalledWith({ actionResult: { ok: false, text: I18n.t("hc_noAnswer") } });
+    expect(panel.setState).toHaveBeenCalledWith({ actionAnswer: { ok: false, text: I18n.t("hc_noAnswer") } });
     expect(panel.setState).toHaveBeenLastCalledWith({ acting: false });
   });
 });

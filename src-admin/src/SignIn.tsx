@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 
 import { Box, Button, TextField, Typography } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
@@ -36,7 +36,7 @@ interface SignInState extends ConfigGenericState {
   /** Whether the reset waits for its confirmation. */
   confirmReset: boolean;
   /** The last sign-in action's answer — the adapter's own words. */
-  actionResult: { ok: boolean; text: string } | null;
+  actionAnswer: { ok: boolean; text: string } | null;
   /** Which part of the panel the last sign-in action was pressed in — its answer stands there. */
   actionOf: "signIn" | "reset";
   /** The app access: what the user pasted so far (a draft of the panel's own — no setting, never saved). */
@@ -116,7 +116,7 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
       testResult: null,
       acting: false,
       confirmReset: false,
-      actionResult: null,
+      actionAnswer: null,
       actionOf: "signIn",
       pasted: "",
     };
@@ -263,12 +263,12 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
    */
   private async runAction(command: "requestSignIn" | "resetLogin"): Promise<void> {
     const actionOf = command === "resetLogin" ? "reset" : "signIn";
-    this.setState({ acting: true, actionResult: null, confirmReset: false, actionOf });
+    this.setState({ acting: true, actionAnswer: null, confirmReset: false, actionOf });
     const result = await this.ask(command);
     if (this.unmounted) {
       return;
     }
-    this.setState({ actionResult: result });
+    this.setState({ actionAnswer: result });
     this.setState({ acting: false });
   }
 
@@ -277,7 +277,7 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
    * the panel (a browser that blocks the tab leaves the user that link); the new tab gets no handle on the admin.
    */
   private async openAppPage(): Promise<void> {
-    this.setState({ acting: true, actionResult: null, confirmReset: false, actionOf: "signIn" });
+    this.setState({ acting: true, actionAnswer: null, confirmReset: false, actionOf: "signIn" });
     const result = await this.ask("appSignInLink");
     if (this.unmounted) {
       return;
@@ -289,22 +289,22 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
         tab.opener = null;
       }
     } else {
-      this.setState({ actionResult: result });
+      this.setState({ actionAnswer: result });
     }
     this.setState({ acting: false });
   }
 
   /** The app access: hand the pasted address to the adapter; a sign-in that worked empties the field. */
   private async finishAppSignIn(): Promise<void> {
-    this.setState({ acting: true, actionResult: null, confirmReset: false, actionOf: "signIn" });
+    this.setState({ acting: true, actionAnswer: null, confirmReset: false, actionOf: "signIn" });
     const result = await this.ask("appSignInComplete", { address: this.state.pasted });
     if (this.unmounted) {
       return;
     }
     if (result.ok) {
-      this.setState({ actionResult: result, pasted: "" });
+      this.setState({ actionAnswer: result, pasted: "" });
     } else {
-      this.setState({ actionResult: result });
+      this.setState({ actionAnswer: result });
     }
     this.setState({ acting: false });
   }
@@ -487,8 +487,8 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
    * @param of the part being drawn
    * @returns the answer, or null when it belongs to the other part or there is none
    */
-  private renderActionResult(of: SignInState["actionOf"]): React.JSX.Element | null {
-    const { actionResult, actionOf } = this.state;
+  private renderActionAnswer(of: SignInState["actionOf"]): React.JSX.Element | null {
+    const { actionAnswer: actionResult, actionOf } = this.state;
     if (!actionResult || actionOf !== of) {
       return null;
     }
@@ -522,7 +522,7 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
               color="warning"
               startIcon={<LogoutIcon />}
               disabled={!alive || this.state.acting}
-              onClick={() => this.setState({ confirmReset: true, actionResult: null })}
+              onClick={() => this.setState({ confirmReset: true, actionAnswer: null })}
               data-testid="hc-reset"
             >
               {I18n.t("hc_resetLogin")}
@@ -563,7 +563,7 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
             {this.state.testResult.text}
           </Typography>
         ) : null}
-        {this.renderActionResult("reset")}
+        {this.renderActionAnswer("reset")}
       </Box>
     );
   }
@@ -578,7 +578,7 @@ export default class SignIn extends ConfigGeneric<ConfigGenericProps, SignInStat
         {this.renderProblem()}
         <Box data-testid="hc-status">
           {this.renderStatus()}
-          {this.renderActionResult("signIn")}
+          {this.renderActionAnswer("signIn")}
         </Box>
         {this.renderActions()}
       </Box>
