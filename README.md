@@ -241,7 +241,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 
 The MIT License (MIT)
 
-Copyright (c) 2019-2026 TA2k <tombox2020@gmail.com>  
+Copyright (c) 2019-2027 TA2k <tombox2020@gmail.com>  
 Copyright (c) 2024-2026 iobroker-community-adapters <iobroker-community-adapters@gmx.de>  
 Copyright (c) 2026 krobi <krobi@power-dreams.com>
 
