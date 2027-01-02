@@ -761,7 +761,7 @@ describe("display names and descriptions", () => {
       { key: "Refrigeration.Common.Status.Door.Freezer", value: "BSH.Common.EnumType.DoorState.Closed" },
       false,
     );
-    expect(freezer[0]?.common.name).toMatchObject({ en: "Freezer door open", de: "Tür Gefrierfach offen" });
+    expect(freezer[0]?.common.name).toMatchObject({ en: "Freezer door open", de: "Tür Gefrierteil offen" });
     const run = expandBshItem(
       { key: "BSH.Common.Status.OperationState", value: "BSH.Common.EnumType.OperationState.Run" },
       false,
@@ -876,10 +876,10 @@ describe("option names where the cloud sends none", () => {
 describe("compartment doors of a refrigeration appliance", () => {
   it("names every known compartment in every language, not with the raw key segment", () => {
     const expected: Record<string, { de: string; en: string }> = {
-      Refrigerator: { de: "Tür Kühlfach offen", en: "Refrigerator door open" },
-      Freezer: { de: "Tür Gefrierfach offen", en: "Freezer door open" },
+      Refrigerator: { de: "Tür Kühlteil offen", en: "Refrigerator door open" },
+      Freezer: { de: "Tür Gefrierteil offen", en: "Freezer door open" },
       BottleCooler: { de: "Tür Flaschenkühler offen", en: "Bottle cooler door open" },
-      ChillerLeft: { de: "Tür Kaltfach links offen", en: "Left chiller door open" },
+      ChillerLeft: { de: "Tür Kaltlagerfach links offen", en: "Left chiller door open" },
       WineCompartment: { de: "Tür Weinfach offen", en: "Wine compartment door open" },
       FlexCompartment: { de: "Tür Flexfach offen", en: "Flex compartment door open" },
     };
