@@ -125,6 +125,7 @@ Every sign-in answer of Home Connect and its remedy: [documentation](docs/en/REA
 
 ### **WORK IN PROGRESS**
 - (copilot) Adapter requires node.js >= 22.22.2 now
+- (@Apollon77) Revised all texts and the translations
 
 <!--
     Placeholder for the next version (at the beginning of the line): 

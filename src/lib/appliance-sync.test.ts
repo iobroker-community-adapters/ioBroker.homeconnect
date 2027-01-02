@@ -3011,7 +3011,7 @@ describe("ApplianceSync display names", () => {
     await sync.syncAppliances();
     // The adapter's own structure is translated; Admin renders the viewer's language.
     expect(port.objects.get("washer-1.events")?.common?.name).toMatchObject({ en: "Events", de: "Ereignisse" });
-    expect(port.objects.get("washer-1.info")?.common?.name).toMatchObject({ en: "Information", de: "Informationen" });
+    expect(port.objects.get("washer-1.info")?.common?.name).toMatchObject({ en: "Information", de: "Information" });
     expect(port.objects.get("washer-1.programs")?.common?.name).toMatchObject({ en: "Programs", de: "Programme" });
     expect(port.objects.get("washer-1.info.reachable")?.common?.name).toMatchObject({
       en: "Connected to Home Connect",
